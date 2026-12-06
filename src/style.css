@@ -62,7 +62,50 @@ svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; f
 .menu-btns .btn { justify-content: flex-start; }
 .menu-btns .btn.big { justify-content: center; }
 .menu-btns .row { display: flex; gap: 12px; justify-content: center; }
-.foot { font-size: 12px; color: #fff; opacity: .75; text-shadow: 0 1px 4px #000; margin-bottom: 4px; text-align: center; }
+.foot { font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000; margin-bottom: 4px; text-align: center; }
+.foot .tip { opacity: .75; }
+.sign { position: absolute; right: var(--padr); bottom: max(10px, var(--sab)); font: 600 11px/1 var(--f); letter-spacing: .14em; opacity: .45; pointer-events: none; }
+/* invitation to the next difficulty, in place of the controls tip (ui.invite) */
+.invite { display: inline-flex; align-items: stretch; max-width: min(440px, 100%); vertical-align: bottom; border-radius: 16px; background: rgba(10,14,30,.62);
+  border: 1px solid rgba(111,182,255,.55); box-shadow: 0 6px 22px rgba(47,116,208,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); text-shadow: none; animation: inviteIn .6s .45s both; }
+.invite.d-hard { border-color: rgba(255,122,100,.6); box-shadow: 0 6px 22px rgba(200,50,42,.35); }
+.invite button { pointer-events: auto; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.iv-go { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 5px 4px 5px 8px !important; text-align: left; border-radius: 15px 0 0 15px; }
+.iv-go:hover, .iv-x:hover { background: rgba(255,255,255,.07) !important; }
+.iv-go .pt { width: 36px; height: 36px; flex: none; }
+.iv-go > span { min-width: 0; }
+.iv-go b { display: block; font-size: 14px; font-weight: 800; letter-spacing: .03em; white-space: nowrap; }
+.iv-go b .dchip { margin-left: 5px; }
+.iv-go small { display: block; margin-top: 4px; font-size: 12px; color: var(--dim); }
+.iv-go > svg { font-size: 14px; opacity: .6; }
+.iv-x { flex: none; width: 36px; display: flex; align-items: center; justify-content: center; font-size: 12px !important; color: var(--dim) !important; border-left: 1px solid var(--line) !important; border-radius: 0 15px 15px 0; }
+@keyframes inviteIn { from { opacity: 0; transform: translateY(10px); } }
+/* cloud save: account chip on the menu, login panel */
+/* the chip shares the top row with the centred logo (about 4.1em wide), so it may use what is left of it */
+.acct { position: absolute; left: var(--pad); top: max(12px, var(--sat)); pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 7px 9px;
+  max-width: min(190px, calc(50vw - 2.2 * clamp(56px, 11vw, 124px) - var(--pad) - 12px));
+  border-radius: 99px; background: rgba(10,14,30,.55); border: 1px solid var(--line); color: var(--txt); font: 800 14px/1 var(--f); cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.acct i { display: inline-flex; font-size: 17px; color: #cfe4ff; }
+.acct span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sync.s-ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.sync.s-saving { background: var(--gold); animation: blink 1s infinite; }
+.sync.s-offline { background: var(--red); }
+.sync.s-off { display: none; }
+@keyframes blink { 50% { opacity: .3; } }
+.who { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); margin-bottom: 12px; }
+.who i { display: inline-flex; font-size: 30px; color: #cfe4ff; }
+.who b { display: block; font-size: 19px; word-break: break-all; }
+.who small { display: block; margin-top: 5px; font-size: 12px; color: var(--dim); }
+.who small.s-ok { color: #9dffa8; } .who small.s-offline { color: #ffb0a8; }
+.uform { display: flex; gap: 10px; }
+/* 17px keeps iOS from zooming in on focus; #app turns text selection off, inputs need it back */
+.uform input { flex: 1; min-width: 0; pointer-events: auto; font: 700 17px var(--f); color: var(--txt); background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.22); border-radius: 12px;
+  padding: 10px 14px; outline: none; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.uform input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,204,51,.22); }
+.uform input::placeholder { color: rgba(244,241,234,.4); }
+.uerr { min-height: 18px; margin: 6px 2px 0; font-size: 13px; font-weight: 700; color: #ffb0a8; }
+.acct-panel .small { margin-top: 4px; }
 .panel { pointer-events: auto; width: min(560px, 94vw); max-height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 18px;
   box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transform: translateY(10px) scale(.98); transition: transform .3s cubic-bezier(.2,.9,.3,1.15); }
 .scr.in .panel { transform: none; }
@@ -164,6 +207,9 @@ input[type=range] { pointer-events: auto; width: 100%; accent-color: #ffbf2e; he
 .icard b { font-size: 16px; }
 .icard small { font-size: 12px; color: var(--dim); line-height: 1.5; }
 .iskip { font-size: 12px; opacity: .7; letter-spacing: .2em; text-shadow: 0 1px 3px #000; }
+/* keyboard shortcut hints (ui.key), shown on computers only */
+kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; opacity: .5; text-shadow: none; }
+.is-touch kbd, .is-touch .kb-only { display: none; }
 
 /* ---------- HUD ---------- */
 .hud { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
@@ -319,6 +365,8 @@ input[type=range] { pointer-events: auto; width: 100%; accent-color: #ffbf2e; he
   .hint { bottom: calc(max(8px, var(--sab)) + 70px); font-size: 13px; padding: 8px 12px; }
   .toasts { top: calc(max(8px, var(--sat)) + 76px); }
   .logo { font-size: clamp(44px, 15vh, 90px); } .menu .title { margin-top: 1vh; } .menu-btns { gap: 8px; } .btn.big { padding: 12px 20px; font-size: 18px; } .btn { padding: 10px 14px; }
+  .acct { max-width: min(190px, calc(50vw - 2.2 * clamp(44px, 15vh, 90px) - var(--pad) - 12px)); }
+  .iv-go { padding: 4px 4px 4px 7px !important; } .iv-go .pt { width: 32px; height: 32px; } .iv-go small { margin-top: 3px; }
   .icard { width: 150px; } .icard .pt { width: 48px; height: 48px; } .icard small { display: none; }
   .panel { padding: 12px; } .ph-head { margin-bottom: 8px; } .ph-head h2 { font-size: 19px; }
   .btn.sq { width: 40px; height: 40px; font-size: 19px; border-radius: 12px; }
@@ -344,6 +392,11 @@ input[type=range] { pointer-events: auto; width: 100%; accent-color: #ffbf2e; he
   .seg button { padding: 6px 10px; }
   .small { margin-top: 8px; }
 }
+/* the smallest landscape phones (568x320): the invitation keeps to one line, the details wait in level select */
+@media (max-height: 340px) {
+  .iv-go small { display: none; } .iv-go .pt { width: 24px; height: 24px; } .iv-go b { font-size: 13px; }
+  .menu-btns { gap: 6px; } .menu .foot { margin-bottom: 0; }
+}
 @media (max-width: 560px) {
   .hud .tc { top: calc(max(10px, var(--sat)) + 0px); left: 50%; }
   .hud .tr { width: 100px; }
@@ -352,4 +405,7 @@ input[type=range] { pointer-events: auto; width: 100%; accent-color: #ffbf2e; he
   .stats { grid-template-columns: repeat(2, 1fr); }
   .set { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; gap: 12px; } .si { gap: 10px; }
   .lvgrid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .sign { position: static; display: block; margin-top: 8px; } /* the hint line is as wide as the screen */
+  .acct { max-width: 62vw; } /* portrait: the chip sits above the logo, which leaves it room */
+  .menu .title { margin-top: max(4vh, 42px); }
 }

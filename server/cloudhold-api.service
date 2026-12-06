@@ -1,0 +1,23 @@
+# 云海孤城 cloud saves (server/api.mjs from the tower-defense-game repo, installed by scripts/deploy.sh).
+# One JSON file per player in /var/lib/cloudhold/users (systemd keeps it at /var/lib/private/cloudhold).
+# Caddy proxies /api/* of the game sites to 127.0.0.1:8791.
+[Unit]
+Description=Cloudhold (云海孤城) cloud saves
+After=network.target
+
+[Service]
+# --data is explicit: systemd 239 on the server does not set $STATE_DIRECTORY yet (added in 240)
+ExecStart=/usr/bin/node --max-old-space-size=96 /opt/cloudhold-api/server.mjs --data /var/lib/cloudhold
+Environment=PORT=8791 HOST=127.0.0.1
+Restart=always
+RestartSec=3
+# throwaway unprivileged user that can only write its own state directory
+DynamicUser=yes
+StateDirectory=cloudhold
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -21,15 +21,31 @@ export const DIFFS = {
     chests: true, bossBreak: false,
     desc: '敌人更强更密；精英带 1 个词缀；爆破鬼会炸坏防御塔；精英掉落宝箱。',
     tags: ['精英词缀', '爆破鬼', '宝箱'],
+    // main-menu invitation once the difficulty below gets easy: what is new here, and the enemy pictured
+    invite: '新敌人爆破鬼 · 精英词缀 · 修塔和宝箱', face: 'bomber',
   },
   hard: {
     id: 'hard', name: '困难', hp: 1.3, count: 1.22, prep: 0.78, elite: 0.1, affixN: 2, bomberBase: 1, bomberStep: 3, bomberEvery: 1,
     chests: true, bossBreak: true,
     desc: '敌人更强、精英更多且带 2 个词缀；每波都有爆破鬼；首领会摧毁防御塔；准备时间更短。',
     tags: ['双词缀精英', '爆破鬼', '首领破塔', '宝箱'],
+    invite: '首领会拆塔 · 双词缀精英 · 每波都有爆破鬼', face: 'golem',
   },
 };
 export const DIFF_ORDER = ['easy', 'normal', 'hard'];
+
+// The menu invites the player one difficulty up (the result screen says it too) once the current one
+// looks easy for them, i.e. three levels cleared with 3 stars (at most 10% of the castle lost), or all of it
+// is cleared. It stops for good once they pick that difficulty or close the invitation (seen 'invite:<id>'),
+// or have stars on it. p is the saved progress. -> { id, done } or null
+export function nextChallenge(p, nLevels) {
+  const i = DIFF_ORDER.indexOf(p.diff), next = DIFF_ORDER[i + 1];
+  if (!next || p.seen['invite:' + next]) return null;
+  if (DIFF_ORDER.slice(i + 1).some((d) => Object.keys(p.stars[d] || {}).length)) return null;
+  const st = Object.values(p.stars[p.diff] || {});
+  const done = st.length >= nLevels;
+  return done || st.filter((s) => s >= 3).length >= 3 ? { id: next, done } : null;
+}
 
 // Per-level HP multipliers applied on top of DIFFS[id].hp (written by tools/tune.mjs --diff).
 export const HP_TUNE = {

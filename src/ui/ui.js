@@ -2,10 +2,13 @@
 import { ICON, AFFIX_ICON, BUFF_ICON } from './icons.js';
 import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS } from '../core/defs.js';
 import { LEVELS } from '../core/levels.js';
-import { DIFFS, DIFF_ORDER } from '../core/difficulty.js';
+import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
+import { nameError, hasProgress, NAME_MAX } from '../core/progress.js';
 import { PERKS, PERK_COST } from '../save.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const SYNC_TXT = { ok: '已保存到云端', saving: '正在保存…', offline: '暂时连不上服务器，联网后会自动保存', off: '' };
 const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(Math.floor(n)));
 const stars = (n, total = 3) => Array.from({ length: total }, (_, i) => `<i class="st ${i < n ? 'on' : ''}">${ICON.star}</i>`).join('');
 // launched from the home screen: already fullscreen and there is nothing to toggle. (display-mode: fullscreen)
@@ -42,6 +45,25 @@ export class UI {
     this.screen = null;
     this.buildHud();
     root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) app.sound('click'); });
+    window.addEventListener('keydown', (e) => this.key(e), true);
+  }
+
+  // Keyboard shortcuts of the screen on top (el.keys = { Enter: fn, KeyR: fn, ... }, used by the result screen)
+  // and Enter to skip a level intro. Runs in the capture phase, so a key used here never reaches the game's
+  // own hotkeys (Escape would otherwise pause).
+  key(e) {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest('input, textarea, select')) return;
+    const code = e.code === 'NumpadEnter' ? 'Enter' : e.code;
+    // a button focused with Tab presses itself
+    if ((code === 'Enter' || code === 'Space') && t && t.closest('button') && this.screen && this.screen.contains(t)) return;
+    const skip = code === 'Enter' && this.introSkip, f = skip || this.screen?.keys?.[code];
+    if (!f) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!skip) this.app.sound('click');
+    f();
   }
 
   img(kind, type, cls = '') {
@@ -72,6 +94,8 @@ export class UI {
     const total = save.totalStars();
     const D = DIFFS[save.diff];
     const chip = D.id !== 'easy' ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
+    const tip = `<span class="tip">移动：拖动屏幕 / WASD · 站在建筑位上 ${BUILD_DWELL} 秒建造</span>`;
+    const inv = nextChallenge(save.d, LEVELS.length);
     el.innerHTML = `
       <div class="title">
         <div class="logo"><span class="l1">云海</span><span class="l2">孤城</span></div>
@@ -87,7 +111,8 @@ export class UI {
           <button class="btn sq" data-a="help" aria-label="玩法">${ICON.info}</button>
         </div>
       </div>
-      <div class="foot">移动：拖动屏幕 / WASD · 站在建筑位上 ${BUILD_DWELL} 秒建造</div>`;
+      <div class="foot">${inv ? this.invite(inv, D) : tip}<span class="sign">design by wenbo</span></div>
+      ${this.app.cloud.available ? `<button class="acct" data-a="account"><i>${ICON.user}</i><span>${save.user ? esc(save.user.name) : '登录 · 保存进度'}</span><b class="sync s-${this.app.cloud.state}" data-sync></b></button>` : ''}`;
     el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'play') this.app.startLevel(next);
@@ -96,8 +121,79 @@ export class UI {
       else if (a === 'settings') this.settings(save, () => this.menu(save));
       else if (a === 'full') this.app.fullscreen();
       else if (a === 'help') this.help(() => this.menu(save));
+      else if (a === 'account') this.account(save);
+      else if (a === 'invite') { this.pickDiff(save, inv.id); this.levels(save); }
+      else if (a === 'invite-x') {
+        save.seen('invite:' + inv.id);
+        el.querySelector('.invite').outerHTML = tip;
+        this.toast('想挑战时，在「选择关卡」顶部切换难度');
+      }
     });
     this.show(el);
+  }
+  // the menu's invitation to the next difficulty (see nextChallenge). It takes the place of the controls tip,
+  // which a player this far along no longer needs.
+  invite(inv, cur) {
+    const N = DIFFS[inv.id];
+    return `<span class="invite d-${N.id}"><button class="iv-go" data-a="invite">${this.img('enemy', N.face)}
+      <span><b>${cur.name}${inv.done ? '难度已全部通关！' : '难度太轻松了？'}试试<i class="dchip d-${N.id}">${N.name}</i></b><small>${N.invite}</small></span>${ICON.next}</button><button class="iv-x" data-a="invite-x" aria-label="不再提示">${ICON.close}</button></span>`;
+  }
+  // choosing a difficulty also answers the menu's invitation to it (and to any below it)
+  pickDiff(save, id) {
+    for (const k of DIFF_ORDER.slice(1, DIFF_ORDER.indexOf(id) + 1)) save.seen('invite:' + k);
+    save.setDiff(id);
+  }
+  // progress from another device arrived: redraw the menu if it is showing
+  refreshMenu(save) { if (this.screen && this.screen.classList.contains('menu')) this.menu(save); }
+  syncState(state) {
+    for (const e of this.root.querySelectorAll('[data-sync]')) e.className = (e.tagName === 'B' ? 'sync' : '') + ' s-' + state;
+    for (const e of this.root.querySelectorAll('[data-synctxt]')) e.textContent = SYNC_TXT[state] || '';
+  }
+
+  // ---------------------------------------------------------------- cloud save: the username is the account
+  account(save, switching = false) {
+    const cloud = this.app.cloud, el = h('div', 'scr panel-scr');
+    const u = switching ? null : save.user;
+    el.innerHTML = `<div class="panel narrow acct-panel">
+      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>云存档</h2></div>
+      ${u ? `<div class="who"><i>${ICON.user}</i><div><b>${esc(u.name)}</b><small class="s-${cloud.state}" data-sync data-synctxt>${SYNC_TXT[cloud.state] || ''}</small></div></div>
+        <p class="muted">换了设备，输入同一个用户名就能接着玩。</p>
+        <div class="col"><button class="btn" data-a="switch">换个用户名</button><button class="btn ghost" data-a="logout">退出登录</button></div>`
+      : `<p class="muted">输入一个用户名，进度就会保存到云端。换了设备，输入同一个用户名就能接着玩。不需要密码，所以取个别人想不到的名字。</p>
+        <form class="uform"><input type="text" maxlength="${NAME_MAX * 2}" placeholder="用户名" value="${esc(save.user ? '' : save.lastName)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="用户名">
+          <button class="btn gold" type="submit">进入</button></form>
+        <div class="uerr"></div>
+        <p class="muted small">${!save.user && hasProgress(save.d) ? '本机现有的进度会一起存进这个用户名。' : '2~16 个字，可以用中文、字母、数字。'}</p>`}
+    </div>`;
+    const back = () => this.menu(save);
+    el.addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'back') back();
+      else if (a === 'switch') this.account(save, true);
+      else if (a === 'logout') {
+        e.target.closest('button').disabled = true;
+        const ok = await cloud.logout();
+        this.toast(ok ? '已退出登录' : '已退出，没上传的进度留在本机', ok ? '' : 'warn');
+        back();
+      }
+    });
+    el.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = el.querySelector('input'), btn = el.querySelector('form .btn'), err = el.querySelector('.uerr');
+      const bad = nameError(input.value);
+      if (bad) { err.textContent = bad; input.focus(); return; }
+      input.blur();
+      btn.disabled = true; btn.textContent = '连接中…'; err.textContent = '';
+      try {
+        const r = await cloud.enter(input.value);
+        this.toast(r.created ? `已创建存档「${esc(r.name)}」` : `欢迎回来，${esc(r.name)}`, 'good');
+        back();
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = '进入'; }
+    });
+    this.show(el);
+    const input = el.querySelector('input');
+    // a desktop keyboard can type right away; on phones the keyboard would cover the panel before it is read
+    if (input && !document.documentElement.classList.contains('is-touch')) setTimeout(() => input.focus(), 50);
   }
 
   help(back) {
@@ -147,7 +243,7 @@ export class UI {
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-a=back]')) return this.menu(save);
       const d = e.target.closest('[data-d]');
-      if (d) { save.setDiff(d.dataset.d); render(); return; }
+      if (d) { this.pickDiff(save, d.dataset.d); render(); return; }
       const c = e.target.closest('.lv');
       if (c && !c.disabled) this.app.startLevel(+c.dataset.id, save.diff);
     });
@@ -195,7 +291,7 @@ export class UI {
         ${item('镜头震动', onOff('shake'))}
         ${item('伤害数字', onOff('numbers'))}
         ${item('全屏', `<div>${fsOK ? `<button class="btn sm" data-a="full">${ICON.full}<span>切换全屏</span></button>` : '<small class="fs-tip">此浏览器不支持网页全屏。iPhone 请用 Safari「分享 → 添加到主屏幕」，从桌面图标打开即全屏。</small>'}</div>`)}
-        ${item('存档', '<div><button class="btn sm danger" data-a="wipe">清除进度</button></div>')}
+        ${item('存档', save.user ? `<small class="fs-tip">已登录「${esc(save.user.name)}」，进度自动保存到云端，在主菜单左上角可以切换。</small>` : '<div><button class="btn sm danger" data-a="wipe">清除进度</button></div>')}
       </div>
       <div class="muted small">当前画质：${this.app.qualityLabel()} · 分辨率 ${this.app.resInfo()}</div></div>`;
     el.addEventListener('click', (e) => {
@@ -251,6 +347,11 @@ export class UI {
     const D = L.diff || DIFFS.easy;
     const hasNext = r.win && L.id < LEVELS.length;
     const extra = D.id !== 'easy' ? `<div class="rextra"><span>${ICON.wrench} 修理 ${r.stats.repairs} 次</span><span>${ICON.chest} 宝箱 ${r.stats.chests} 个</span></div>` : '';
+    const go = { next: () => this.app.startLevel(L.id + 1, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
+    // keyboard: Enter takes the main button, R plays again, Esc goes to the menu. The key badges show on computers only.
+    const main = hasNext ? 'next' : r.win ? 'quit' : 'restart';
+    const kb = (a) => `<kbd>${a === main ? 'Enter' : a === 'restart' ? 'R' : 'Esc'}</kbd>`;
+    el.keys = { Enter: go[main], KeyR: go.restart, Escape: go.quit };
     el.innerHTML = `<div class="panel narrow">
       <div class="rtitle">${r.win ? '守城成功！' : '城堡失守'}</div>
       <div class="rsub">${L.id} · ${L.name} <i class="dchip d-${D.id}">${D.name}</i></div>
@@ -265,17 +366,12 @@ export class UI {
       ${r.win && r.newBest ? '<div class="newbest">新纪录！获得的星星可用于「工匠天赋」</div>' : ''}
       ${r.win && r.nextDiff ? `<div class="newbest">敢不敢试试「${DIFFS[r.nextDiff].name}」难度？在选择关卡顶部切换</div>` : ''}
       <div class="col">
-        ${hasNext ? `<button class="btn big gold" data-a="next">${ICON.next}<span>下一关</span></button>` : ''}
-        ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>再来一次</span></button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>重玩本关</span></button>`}
-        <button class="btn ghost" data-a="quit">${ICON.home}<span>主菜单</span></button>
+        ${hasNext ? `<button class="btn big gold" data-a="next">${ICON.next}<span>下一关</span>${kb('next')}</button>` : ''}
+        ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>再来一次</span>${kb('restart')}</button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>重玩本关</span>${kb('restart')}</button>`}
+        <button class="btn ghost" data-a="quit">${ICON.home}<span>主菜单</span>${kb('quit')}</button>
       </div></div>`;
     if (r.win) setTimeout(() => el.querySelectorAll('.bs').forEach((s, i) => { if (i < r.stars) { s.classList.add('on'); setTimeout(() => this.app.sound('coin', { rate: 1 + i * 0.2 }), 350 + i * 280); } }), 10);
-    el.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'next') this.app.startLevel(L.id + 1, D.id);
-      else if (a === 'restart') this.app.restart();
-      else if (a === 'quit') this.app.quit();
-    });
+    el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (go[a]) go[a](); });
     this.show(el);
   }
 
@@ -288,11 +384,17 @@ export class UI {
       ...news.towers.map((t) => `<div class="icard"><div class="ik">新防御塔</div>${this.img('tower', t)}<b>${TOWERS[t].name}</b><small>${TOWERS[t].role}</small></div>`),
       ...news.enemies.map((t) => `<div class="icard foe"><div class="ik">新敌人</div>${this.img('enemy', t)}<b>${ENEMIES[t].name}</b><small>${ENEMIES[t].desc}</small></div>`),
     ].join('');
-    el.innerHTML = `<div class="ititle"><span>第 ${L.id} 关${D.id !== 'easy' ? ' · ' + D.name : ''}</span><b>${L.name}</b><em>${L.sub}</em></div>${cards ? `<div class="icards">${cards}</div>` : ''}<div class="iskip">点击任意处继续</div>`;
+    el.innerHTML = `<div class="ititle"><span>第 ${L.id} 关${D.id !== 'easy' ? ' · ' + D.name : ''}</span><b>${L.name}</b><em>${L.sub}</em></div>${cards ? `<div class="icards">${cards}</div>` : ''}<div class="iskip">点击任意处<span class="kb-only">或按 Enter </span>继续</div>`;
     this.root.append(el);
     requestAnimationFrame(() => el.classList.add('in'));
     let done = false;
-    const close = () => { if (done) return; done = true; el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 400); onDone && onDone(); };
+    const close = () => {
+      if (done) return;
+      done = true;
+      if (this.introSkip === close) this.introSkip = null;
+      el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 400); onDone && onDone();
+    };
+    this.introSkip = close; // Enter, see key()
     el.addEventListener('pointerdown', close);
     setTimeout(close, cards ? 6500 : 3000);
     return close;

@@ -25,4 +25,6 @@ const html = fs.readFileSync('src/index.html', 'utf8')
   .replace('/*__JS__*/', () => js);
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/index.html', html);
-console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB in ${Date.now() - t0} ms${dev ? ' (dev)' : ''}`);
+// cloud save server: one file with the shared progress rules inlined, for the server's Node 18
+await esbuild.build({ entryPoints: ['server/api.mjs'], bundle: true, platform: 'node', format: 'esm', target: 'node18', outfile: 'dist/server.mjs', logLevel: 'warning' });
+console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB, dist/server.mjs in ${Date.now() - t0} ms${dev ? ' (dev)' : ''}`);

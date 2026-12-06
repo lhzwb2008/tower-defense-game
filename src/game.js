@@ -4,7 +4,7 @@ import { Sim, DT } from './core/sim.js';
 import { buildLayout } from './core/layout.js';
 import { TOWERS, ENEMIES, AFFIXES, BUFFS, REPAIR_DWELL } from './core/defs.js';
 import { LEVELS } from './core/levels.js';
-import { DIFFS, DIFF_ORDER } from './core/difficulty.js';
+import { DIFFS, nextChallenge } from './core/difficulty.js';
 import { World } from './gfx/world.js';
 import { FX } from './gfx/fx.js';
 import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLayer, HeroView, TowerViews, RangeRing } from './gfx/layers.js';
@@ -478,9 +478,8 @@ export class Game {
     let nextDiff = null;
     if (r.win) {
       newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id);
-      // nudge toward the next difficulty after a clean clear
-      const i = DIFF_ORDER.indexOf(this.D.id);
-      if (r.stars === 3 && i < DIFF_ORDER.length - 1 && app.save.diff === this.D.id) nextDiff = DIFF_ORDER[i + 1];
+      // nudge toward the next difficulty after a clean clear, once the same invitation shows on the menu
+      if (r.stars === 3 && app.save.diff === this.D.id) nextDiff = nextChallenge(app.save.d, LEVELS.length)?.id || null;
       this.hero.cheer = 3; this.audio.music(null); setTimeout(() => this.audio.play('victory'), 300);
     }
     else { this.audio.music(null); this.audio.play('defeat'); }

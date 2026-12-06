@@ -7,8 +7,12 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --dev",
+    "serve": "node dist/server.mjs --static dist",
     "sim": "node tools/sim-test.mjs",
     "e2e": "node tools/e2e-diff.mjs",
+    "e2e:hints": "node tools/e2e-hints.mjs",
+    "e2e:cloud": "node tools/e2e-cloud.mjs",
+    "test:cloud": "node tools/cloud-test.mjs",
     "deploy": "./scripts/deploy.sh"
   },
   "dependencies": {

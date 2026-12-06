@@ -8,6 +8,7 @@ import { AudioSys } from './audio/audio.js';
 import { Input } from './input.js';
 import { UI } from './ui/ui.js';
 import { Save } from './save.js';
+import { Cloud } from './cloud.js';
 import { Game } from './game.js';
 import { LEVELS } from './core/levels.js';
 import { applyDifficulty, DIFFS } from './core/difficulty.js';
@@ -28,6 +29,7 @@ function fatal(msg) {
 class App {
   async boot() {
     this.save = new Save();
+    this.cloud = new Cloud(this.save);
     const s = this.save.settings;
     await step('正在点亮画布…', 0.1);
     this.autoQuality = (params.get('q') || s.quality) === 'auto';
@@ -41,6 +43,10 @@ class App {
     await step('正在雕刻小匠和他的敌人…', 0.3);
     const ui = (this.ui = new UI(document.getElementById('ui'), this));
     ui.portraits = renderPortraits(this.gfx.renderer);
+    // logged in: upload anything made offline and pick up progress from other devices
+    this.cloud.onState = (st) => ui.syncState(st);
+    this.cloud.onRemote = () => ui.refreshMenu(this.save);
+    const synced = this.cloud.start();
     await step('正在搭建浮空岛…', 0.55);
     this.input = new Input(document.getElementById('view'), ui.stick);
     this.input.onAny = () => this.audio.unlock();
@@ -58,6 +64,8 @@ class App {
     document.addEventListener('webkitfullscreenchange', fsChange);
     await step('正在调制音效…', 0.75);
     if (params.get('waitAudio')) await audioDone;
+    // usually done by now; waiting a little lets the menu open with progress from other devices
+    await Promise.race([synced, new Promise((r) => setTimeout(r, 1500))]);
     if (params.get('view') === 'models') { this.viewer = modelViewer(this.gfx, this.rig); }
     else if (params.get('level')) this.startLevel(+params.get('level'));
     else this.menu();

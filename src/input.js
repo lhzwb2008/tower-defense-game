@@ -14,6 +14,7 @@ export class Input {
     this.enabled = true;
     const on = (t, ev, f, o) => { t.addEventListener(ev, f, o); };
     on(window, 'keydown', (e) => {
+      if (e.target instanceof HTMLInputElement && e.target.type === 'text') return; // typing a username, not playing
       if (e.repeat && !/^(Arrow|Key[WASD])/.test(e.code)) return;
       this.keys.add(e.code);
       this.onAny && this.onAny();

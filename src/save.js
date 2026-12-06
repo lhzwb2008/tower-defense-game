@@ -1,53 +1,48 @@
-// Progress, stars, perks and settings in localStorage (fails soft when storage is unavailable).
+// Progress (per player) and settings (per device) in localStorage; fails soft when storage is unavailable.
+// A guest's progress stays under the original key; a logged-in player's copy is kept under KEY@<name key>,
+// so logging out loses nothing and the next login on this device picks it up again.
+import { DIFF_IDS, PERKS, PERK_COST, emptyProgress, sanitize, diffStars, totalStars, spentStars } from './core/progress.js';
+
+export { PERKS, PERK_COST };
+
 const KEY = 'builders-stand.v1'; // named after the working title; kept so existing saves still load
-
-export const PERKS = [
-  { id: 'speed', name: '疾跑靴', desc: '移动速度 +8%', icon: 'boot' },
-  { id: 'dwell', name: '巧手', desc: '建造/升级所需站立时间 -0.35 秒', icon: 'hammer' },
-  { id: 'magnet', name: '金币磁铁', desc: '拾取金币范围 +25%', icon: 'magnet' },
-  { id: 'gold', name: '启动资金', desc: '每关初始金币 +40', icon: 'coin' },
-  { id: 'lives', name: '城墙加固', desc: '城堡生命 +2', icon: 'heart' },
-  { id: 'wrench', name: '投掷大师', desc: '小匠扳手伤害 +40%', icon: 'wrench' },
-];
-export const PERK_COST = [2, 3, 5];
-
-const DIFF_IDS = ['easy', 'normal', 'hard'];
-const defaults = () => ({
-  unlocked: 1, stars: { easy: {}, normal: {}, hard: {} }, diff: 'easy', best: {}, perks: {}, seen: {},
-  settings: { quality: 'auto', music: 0.55, sfx: 0.85, shake: true, numbers: true },
-});
+const DEVICE = 'cloudhold.device';
+const SETTINGS = { quality: 'auto', music: 0.55, sfx: 0.85, shake: true, numbers: true };
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
+const keyOf = (user) => (user ? KEY + '@' + user.key : KEY);
 
 export class Save {
   constructor() {
-    this.d = defaults();
-    try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (raw && typeof raw === 'object') {
-        // v1 saves kept one star count per level: that progress was made on easy
-        let stars = raw.stars || {};
-        if (!DIFF_IDS.some((k) => stars[k] && typeof stars[k] === 'object')) stars = { easy: stars };
-        this.d = { ...this.d, ...raw, settings: { ...this.d.settings, ...(raw.settings || {}) } };
-        this.d.stars = { easy: {}, normal: {}, hard: {}, ...stars };
-        if (!DIFF_IDS.includes(this.d.diff)) this.d.diff = 'easy';
-      }
-    } catch { /* ignore */ }
+    const dev = load(DEVICE) || {};
+    // settings used to live inside the guest save
+    this.settings = { ...SETTINGS, ...(load(KEY)?.settings || {}), ...(dev.settings || {}) };
+    this.user = dev.user && typeof dev.user.key === 'string' && typeof dev.user.name === 'string' ? dev.user : null; // { key, name }
+    this.lastName = typeof dev.lastName === 'string' ? dev.lastName : '';
+    this.d = sanitize(load(keyOf(this.user)));
+    this.sig = JSON.stringify(this.d);
+    this.onChange = null; // progress (not settings) changed; the cloud sync listens
   }
-  write() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch { /* ignore */ } }
-  get settings() { return this.d.settings; }
+  write() {
+    store(DEVICE, { user: this.user, lastName: this.lastName, settings: this.settings });
+    store(keyOf(this.user), this.d);
+    const sig = JSON.stringify(sanitize(this.d));
+    if (sig !== this.sig) { this.sig = sig; this.onChange && this.onChange(); }
+  }
   get diff() { return this.d.diff; }
-  setDiff(id) { if (DIFF_IDS.includes(id)) { this.d.diff = id; this.write(); } }
+  setDiff(id) { if (DIFF_IDS.includes(id) && id !== this.d.diff) { this.d.diff = id; this.d.diffRev++; this.write(); } }
   starsOf(diff, levelId) { return this.d.stars[diff]?.[levelId] || 0; }
-  diffStars(diff) { return Object.values(this.d.stars[diff] || {}).reduce((a, b) => a + b, 0); }
-  totalStars() { return DIFF_IDS.reduce((s, k) => s + this.diffStars(k), 0); }
-  spentStars() { let s = 0; for (const id in this.d.perks) for (let r = 0; r < this.d.perks[id]; r++) s += PERK_COST[r]; return s; }
+  diffStars(diff) { return diffStars(this.d, diff); }
+  totalStars() { return totalStars(this.d); }
+  spentStars() { return spentStars(this.d.perks); }
   freeStars() { return this.totalStars() - this.spentStars(); }
   perkRank(id) { return this.d.perks[id] || 0; }
   buyPerk(id) {
     const r = this.perkRank(id);
     if (r >= PERK_COST.length || this.freeStars() < PERK_COST[r]) return false;
-    this.d.perks[id] = r + 1; this.write(); return true;
+    this.d.perks[id] = r + 1; this.d.perksRev++; this.write(); return true;
   }
-  resetPerks() { this.d.perks = {}; this.write(); }
+  resetPerks() { this.d.perks = {}; this.d.perksRev++; this.write(); }
   finish(levelId, stars, nLevels, diff = 'easy') {
     const tab = (this.d.stars[diff] = this.d.stars[diff] || {});
     const prev = tab[levelId] || 0;
@@ -57,5 +52,23 @@ export class Save {
     return stars > prev;
   }
   seen(key) { if (this.d.seen[key]) return true; this.d.seen[key] = 1; this.write(); return false; }
-  reset() { const s = this.d.settings; this.d = defaults(); this.d.settings = s; this.write(); }
+  reset() { this.d = emptyProgress(); this.write(); } // guests only: the server never lets an account's progress shrink
+
+  // ---------------------------------------------------------------- accounts (driven by cloud.js)
+  cached(key) { const raw = load(KEY + '@' + key); return raw ? sanitize(raw) : null; }
+  // switch player (null = guest), optionally with new progress for them
+  use(user, progress) {
+    this.user = user;
+    this.d = sanitize(progress ?? load(keyOf(user)));
+    this.sig = JSON.stringify(this.d);
+    this.write();
+  }
+  // progress merged with the server's copy: replace in place without a change event
+  adopt(progress) {
+    const p = sanitize(progress);
+    for (const k of Object.keys(p)) this.d[k] = p[k];
+    this.sig = JSON.stringify(p);
+    this.write();
+  }
+  clearGuest() { store(KEY, emptyProgress()); } // guest progress was carried into an account
 }

@@ -9,6 +9,7 @@ export const ICON = {
   fast: svg('<path d="M3 5v14l9-7zM12 5v14l9-7z" fill="currentColor"/>'),
   full: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
   gear: svg('<path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.4 4.6l1.6 1.2-1.8 3.2-1.9-.7a7.6 7.6 0 01-1.8 1l-.3 2H9.8l-.3-2a7.6 7.6 0 01-1.8-1l-1.9.7L4 14.3l1.6-1.2a7.4 7.4 0 010-2.2L4 9.7l1.8-3.2 1.9.7a7.6 7.6 0 011.8-1l.3-2h4.4l.3 2a7.6 7.6 0 011.8 1l1.9-.7 1.8 3.2-1.6 1.2a7.4 7.4 0 010 2.2z" fill="currentColor"/>'),
+  user: svg('<circle cx="12" cy="8" r="4.3" fill="currentColor"/><path d="M3.8 20.6c0-4.4 3.7-7.2 8.2-7.2s8.2 2.8 8.2 7.2z" fill="currentColor"/>'),
   lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.4" fill="currentColor"/><path d="M8 10.5V8a4 4 0 018 0v2.5" stroke="currentColor" stroke-width="2.4" fill="none"/>'),
   star: svg('<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.1" stroke-linejoin="round"/>'),
   sword: svg('<path d="M14.5 3H21v6.5L10 20.5 7.5 18l-2 2L4 18.5l2-2L3.5 14z" fill="currentColor"/>'),
