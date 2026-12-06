@@ -31,6 +31,7 @@
 | 移动 | 拖动屏幕（虚拟摇杆） | WASD / 方向键，或按住鼠标拖动 |
 | 建造、升级、修理 | 站在建筑位上不动 | 同左 |
 | 开始进攻 / 加速 / 暂停 | 屏幕上方的按钮 | 空格 / F / P 或 Esc |
+| 静音 | 主菜单或右上角的喇叭按钮 | M |
 | 跳过关卡开场 | 点一下屏幕 | Enter |
 | 结算界面 | 点按钮 | Enter 下一关（失败时是再来一次）、R 重玩、Esc 回主菜单 |
 | 全屏 | 右上角按钮；iPhone 用 Safari「分享 → 添加到主屏幕」 | 右上角按钮 |
@@ -60,6 +61,7 @@ npm run serve   # 在 http://127.0.0.1:8791/ 同时提供游戏和云存档，�
 
 | 参数 | 作用 |
 |---|---|
+| `lang=en` / `lang=zh` | 指定界面语言（默认跟随浏览器语言，设置里也能切换） |
 | `level=5&diff=hard&skipIntro=1` | 直接进入困难难度第 5 关，跳过开场 |
 | `bot=1` / `bot=casual` | 机器人代打（熟练 / 随意打法） |
 | `speed=3` | 游戏速度 |
@@ -76,6 +78,7 @@ npm run serve   # 在 http://127.0.0.1:8791/ 同时提供游戏和云存档，�
 | `npm run e2e:hints` | 电脑快捷键（结算界面、关卡开场）和主菜单的难度邀请，含各种屏幕尺寸的布局 |
 | `npm run test:cloud` | 存档合并规则，以及真实的云存档服务（并发、限流、超大请求、重启） |
 | `npm run e2e:cloud` | 两个浏览器模拟两台设备，走一遍登录、同步、断网补传、退出 |
+| `npm run e2e:poki` | Poki 版：SDK 事件顺序、广告时静音、直接进关卡、无外部请求、广告拦截时照常运行（先 `npm run build:poki`） |
 | `node tools/interact.mjs` | 第 1 关的基础操作检查 |
 | `node tools/soak.mjs 10 hard` | 在浏览器里让机器人高速打到结算，检查报错和帧数 |
 | `node tools/shot.mjs`、`seq.mjs`、`gallery.mjs` | 截图，输出到 `shots/` |
@@ -115,6 +118,16 @@ td.101.201.237.149.sslip.io {
 
 `http(s)://101.201.237.149/td/` 的 `handle_path /td/*` 块里也是同样的两个 `handle`。
 
+## 网页游戏平台版本
+
+每个平台在 `platforms/<平台名>/` 下有自己的文件夹：`adapter.js` 是这个平台的定制逻辑（接 SDK、关掉不允许的功能），`submission/` 是提交材料。游戏本体只有 `src/` 一份，`node build.mjs --platform <平台名>` 会把 `src/platform.js` 换成该平台的 `adapter.js`，输出到 `platforms/<平台名>/dist/` 和 `release/`。
+
+| 平台 | 构建 | 说明 |
+|---|---|---|
+| Poki | `npm run build:poki` | [platforms/poki/README.md](platforms/poki/README.md) |
+
+发布渠道的调研见 [docs/PUBLISHING-WEB.md](docs/PUBLISHING-WEB.md)。
+
 ## 目录
 
 ```
@@ -123,10 +136,13 @@ src/
   gfx/        渲染：地形、模型、特效、后处理、相机
   ui/         菜单和 HUD
   audio/      音效和音乐合成（Web Worker）
+  i18n.js     界面语言（中文 / English）和游戏数据的英文版
+  platform.js 平台接口的默认实现（自建网站版，什么都不做）
   save.js     本机存档（localStorage）
   cloud.js    云存档同步
   main.js     启动和流程
 server/       云存档服务（api.mjs，无第三方依赖）和 systemd 配置
+platforms/    各网页游戏平台的定制版本，每个平台一个文件夹（见下文）
 tools/        测试、调参、截图脚本
 scripts/      部署脚本
 docs/         设计笔记 DESIGN.md 和截图

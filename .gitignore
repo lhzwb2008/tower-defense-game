@@ -1,6 +1,9 @@
 node_modules/
 .tools/
 dist/
+# portal builds (npm run build:poki ...): regenerated from src/
+platforms/*/dist/
+platforms/*/release/
 shots/
 # local cloud save data (npm run serve)
 data/
