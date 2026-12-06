@@ -1,0 +1,2 @@
+# the reference game is one big minified HTML file: keep it out of the language stats and diffs
+reference/** linguist-vendored -diff
