@@ -1,7 +1,7 @@
 # 云海孤城 · Cloudhold
 
 浮在云海上的 3D 塔防。你操控工匠「小匠」在岛上跑动，在建筑位上站定 3 秒就能建塔，再站一次就能升级，挡住一波波敌人，守住城堡。
-整个游戏打包成一个 HTML 文件，不依赖服务器和外部资源，手机和电脑都能玩。
+游戏本身是一个 HTML 文件，不依赖外部资源，直接用浏览器打开就能玩，手机和电脑都行。在线版另有一个很小的云存档服务：输入用户名，换台设备再输入同一个名字就能接着玩。
 
 **在线试玩：** https://td.101.201.237.149.sslip.io/
 
@@ -20,6 +20,7 @@
   - **中等**：敌人更强更密；精英带词缀（疾风、坚盾、再生、霸体）；爆破鬼会炸坏防御塔，小匠站在旁边 1 秒就能免费修好；
     精英和 Boss 会掉宝箱，打开随机得到狂暴、冰封、金币雨、疾行、陨石中的一种。
   - **困难**：精英带两个词缀，第 2 波起每波都有爆破鬼，Boss 会摧毁防御塔，准备时间更短。
+- 在一个难度里有 3 关拿到 3 星（或者全部通关）后，主菜单底部会邀请你试试下一个难度，点一下就切过去，也可以关掉不再提示。
 
 ![选择关卡和难度](docs/images/levels.jpg)
 
@@ -30,7 +31,17 @@
 | 移动 | 拖动屏幕（虚拟摇杆） | WASD / 方向键，或按住鼠标拖动 |
 | 建造、升级、修理 | 站在建筑位上不动 | 同左 |
 | 开始进攻 / 加速 / 暂停 | 屏幕上方的按钮 | 空格 / F / P 或 Esc |
+| 跳过关卡开场 | 点一下屏幕 | Enter |
+| 结算界面 | 点按钮 | Enter 下一关（失败时是再来一次）、R 重玩、Esc 回主菜单 |
 | 全屏 | 右上角按钮；iPhone 用 Safari「分享 → 添加到主屏幕」 | 右上角按钮 |
+
+## 云存档
+
+- 主菜单左上角「登录 · 保存进度」，输入用户名就行，没有密码。名字不分大小写和全角半角，2~16 个字。
+- 登录前在这台设备上的进度会一起存进这个名字。之后每次过关、买天赋都会自动上传；断网时照常玩，联网后补传。
+- 服务器把每次上传和已有的存档合并：关卡和星星只增不减，天赋和难度选择保留较新的修改（各带一个修改计数，取计数大的那份，不看设备时钟）。
+  所以知道你名字的人能往里加进度，但删不掉你的进度。名字取得独特一点就好。
+- 从本地文件（file://）打开时没有云存档，进度只存在这台设备的浏览器里。
 
 ## 本地运行
 
@@ -38,9 +49,12 @@
 
 ```sh
 npm install
-npm run build   # 生成 dist/index.html，直接用浏览器打开就能玩
-npm run dev     # 同上，但不压缩，方便调试
+npm run build   # 生成 dist/index.html（游戏）和 dist/server.mjs（云存档服务）
+npm run dev     # 同上，但游戏不压缩，方便调试
+npm run serve   # 在 http://127.0.0.1:8791/ 同时提供游戏和云存档，数据存在 ./data
 ```
+
+只想玩的话，构建后直接用浏览器打开 `dist/index.html`。
 
 调试用的 URL 参数：
 
@@ -59,12 +73,15 @@ npm run dev     # 同上，但不压缩，方便调试
 | `npm run sim -- --diff all` | 在 Node 里无头运行，两种机器人打完每一关，输出胜负和剩余生命 |
 | `node tools/tune.mjs <目标> --diff normal` | 按难度搜索每关的敌人血量系数 |
 | `npm run e2e` | 用真实点击和拖动检查难度、修塔、宝箱、全屏等功能 |
+| `npm run e2e:hints` | 电脑快捷键（结算界面、关卡开场）和主菜单的难度邀请，含各种屏幕尺寸的布局 |
+| `npm run test:cloud` | 存档合并规则，以及真实的云存档服务（并发、限流、超大请求、重启） |
+| `npm run e2e:cloud` | 两个浏览器模拟两台设备，走一遍登录、同步、断网补传、退出 |
 | `node tools/interact.mjs` | 第 1 关的基础操作检查 |
 | `node tools/soak.mjs 10 hard` | 在浏览器里让机器人高速打到结算，检查报错和帧数 |
 | `node tools/shot.mjs`、`seq.mjs`、`gallery.mjs` | 截图，输出到 `shots/` |
 | `node tools/level-check.mjs` | 检查关卡几何；再用 `tools/level-preview.py` 画俯视图 |
 
-浏览器相关的脚本用 puppeteer-core 驱动本机的 Google Chrome（macOS 默认安装路径）。
+`e2e` 开头的命令要先 `npm run build`。浏览器相关的脚本用 puppeteer-core 驱动本机的 Google Chrome（macOS 默认安装路径）。
 
 ## 部署
 
@@ -72,22 +89,51 @@ npm run dev     # 同上，但不压缩，方便调试
 npm run deploy
 ```
 
-构建后上传到服务器的 `/srv/tower-defense/`（默认主机 101.201.237.149，可以用环境变量 `DEPLOY_HOST` 换），
-上一版保留在 `/srv/tower-defense.prev/`，方便回滚。
+默认主机 101.201.237.149，可以用环境变量 `DEPLOY_HOST` 换。脚本做这几件事：
+
+1. 构建，把云存档服务传到 `/opt/cloudhold-api/server.mjs`，安装 systemd 服务 `cloudhold-api`（监听 127.0.0.1:8791）并重启，确认健康检查通过；
+2. 把游戏传到 `/srv/tower-defense/index.html`。
+
+上一版分别留在 `/opt/cloudhold-api/server.prev.mjs` 和 `/srv/tower-defense.prev/`，方便回滚。
+玩家存档在 `/var/lib/cloudhold/users/`（systemd 的 DynamicUser 实际放在 `/var/lib/private/cloudhold/`），部署不会动它们。
+
+Caddy 需要一次性配置：静态文件由 Caddy 直接提供，游戏页面所在路径下的 `/api/*` 转给云存档服务。
+
+```caddy
+td.101.201.237.149.sslip.io {
+  encode zstd gzip
+  handle /api/* {
+    reverse_proxy 127.0.0.1:8791
+  }
+  handle {
+    header Cache-Control "no-cache"
+    root * /srv/tower-defense
+    file_server
+  }
+}
+```
+
+`http(s)://101.201.237.149/td/` 的 `handle_path /td/*` 块里也是同样的两个 `handle`。
 
 ## 目录
 
 ```
 src/
-  core/     游戏逻辑：模拟、关卡、难度、机器人（不依赖 three.js 和 DOM，可以在 Node 里跑）
-  gfx/      渲染：地形、模型、特效、后处理、相机
-  ui/       菜单和 HUD
-  audio/    音效和音乐合成（Web Worker）
-  main.js   启动和流程
-tools/      测试、调参、截图脚本
-scripts/    部署脚本
-docs/       设计笔记 DESIGN.md 和截图
-build.mjs   用 esbuild 打包成单个 HTML
+  core/       游戏逻辑：模拟、关卡、难度、机器人、存档规则（不依赖 three.js 和 DOM，可以在 Node 里跑）
+  gfx/        渲染：地形、模型、特效、后处理、相机
+  ui/         菜单和 HUD
+  audio/      音效和音乐合成（Web Worker）
+  save.js     本机存档（localStorage）
+  cloud.js    云存档同步
+  main.js     启动和流程
+server/       云存档服务（api.mjs，无第三方依赖）和 systemd 配置
+tools/        测试、调参、截图脚本
+scripts/      部署脚本
+docs/         设计笔记 DESIGN.md 和截图
+reference/    最初参考的单文件 Three.js 游戏（几猫3A大作），不参与构建
+build.mjs     用 esbuild 打包成单个 HTML，以及服务端的单个 JS 文件
 ```
 
 设计细节和平衡数据见 [docs/DESIGN.md](docs/DESIGN.md)。
+
+design by wenbo
