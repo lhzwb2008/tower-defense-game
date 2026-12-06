@@ -1,0 +1,73 @@
+// Visual themes: palette, light, sky, vegetation and ambient particles per level.
+export const THEMES = {
+  meadow: {
+    sky: ['#7cc8ff', '#d9f1ff'], fog: '#cdeaff', sun: ['#fff0d2', 2.5], hemi: ['#cfe8ff', '#5d7d3f', 0.6], sunDir: [-0.6, 1.0, -0.45],
+    grass: ['#6aa944', '#86bd52', '#4f9236'], dirt: ['#d2ad73', '#b98d55'], cliff: ['#9b7550', '#7b5a3e', '#5e4936'],
+    water: ['#63dcec', '#2a86c8', '#f2fdff'], cloud: ['#ffffff', '#6fa8e0'],
+    tree: 'round', leaf: ['#4f9c3b', '#62b445', '#3f8b34', '#78c24e'], trunk: '#7c5434', rock: ['#a3a7ab', '#8a9095'], bush: '#4f9e3c',
+    flowers: ['#ff6f91', '#ffd166', '#ffffff', '#b892ff'], ambient: 'pollen', exposure: 1.0, bloom: 0.42,
+  },
+  farm: {
+    sky: ['#89c6ff', '#ffe9c8'], fog: '#f4e2c4', sun: ['#ffe2b0', 2.8], hemi: ['#ffe8c8', '#7a6a3a', 0.7], sunDir: [-0.75, 0.9, -0.3],
+    grass: ['#8dc24c', '#b2cf58', '#76ad3f'], dirt: ['#d9b278', '#bf935a'], cliff: ['#a87a4e', '#86603f', '#664b35'],
+    water: ['#6fd8e0', '#2f8cc0', '#f8ffff'], cloud: ['#fff8ee', '#d9a77a'],
+    tree: 'round', leaf: ['#6aa83c', '#88b844', '#5b9636', '#a3c14d'], trunk: '#7a5434', rock: ['#b0a596', '#968a7c'], bush: '#76a83c',
+    flowers: ['#ffd166', '#ff8a5c', '#fff3c4', '#ff6f91'], ambient: 'pollen', exposure: 1.02, bloom: 0.42, wheat: '#e9c65a',
+  },
+  snow: {
+    sky: ['#8fb8e8', '#eaf4ff'], fog: '#dfeaf7', sun: ['#fff6ec', 2.4], hemi: ['#e5f0ff', '#8899aa', 0.95], sunDir: [-0.5, 0.85, -0.6],
+    grass: ['#eaf1f9', '#ffffff', '#d3dfec'], dirt: ['#9aa7b6', '#7f8d9e'], cliff: ['#8f9db0', '#6f7f94', '#55647a'],
+    water: ['#bfefff', '#7ab8e0', '#ffffff'], cloud: ['#ffffff', '#8fa9cf'], ice: true,
+    tree: 'pine', leaf: ['#3f8a68', '#4f9c78', '#357a5c', '#62b088'], trunk: '#6a4a36', rock: ['#a9b4c0', '#8a96a4'], bush: '#4f8f72',
+    flowers: ['#ffffff', '#cfe7ff', '#a8d8ff', '#ffffff'], ambient: 'snow', exposure: 0.92, bloom: 0.35, snowCap: true,
+  },
+  autumn: {
+    sky: ['#f5a15e', '#ffe0b8'], fog: '#f3d3ae', sun: ['#ffcf8f', 2.6], hemi: ['#ffe0c0', '#7a4a2a', 0.7], sunDir: [-0.8, 0.75, -0.25],
+    grass: ['#9c9a4c', '#b0a458', '#858a42'], dirt: ['#c99a64', '#a87c4c'], cliff: ['#9c6b48', '#7c5236', '#5f4130'],
+    water: ['#7fd0d6', '#2e7fa8', '#fff6ea'], cloud: ['#ffe8d0', '#c97a52'],
+    tree: 'round', leaf: ['#e0662d', '#f08a2e', '#c9452a', '#f2b33a'], trunk: '#6c4630', rock: ['#a69a8e', '#8a7d72'], bush: '#c66a2a',
+    flowers: ['#ffb347', '#ff6f3c', '#ffe08a', '#d9482b'], ambient: 'leaves', exposure: 0.98, bloom: 0.45,
+  },
+  desert: {
+    sky: ['#6eb7ff', '#ffe9c4'], fog: '#f5dcb2', sun: ['#fff0cf', 3.0], hemi: ['#ffeccc', '#a0784a', 0.7], sunDir: [-0.4, 1.0, -0.5],
+    grass: ['#e6c482', '#efd193', '#d9b06c'], dirt: ['#c98f5a', '#b07845'], cliff: ['#d19a5e', '#b07a45', '#8e5d36'],
+    water: ['#64e0d8', '#1f9cb0', '#ffffff'], cloud: ['#fff5e4', '#7fb4e0'],
+    tree: 'palm', leaf: ['#5ea13f', '#74b44a', '#4c8c36', '#8cc456'], trunk: '#9a7148', rock: ['#d0a878', '#b48c60'], bush: '#93a64a',
+    flowers: ['#ff8a5c', '#ffd166', '#f2f2f2', '#ff5d73'], ambient: 'dust', exposure: 0.96, bloom: 0.42,
+  },
+  storm: {
+    sky: ['#3f5873', '#9fb3c4'], fog: '#8fa3b5', sun: ['#e2ecf6', 2.2], hemi: ['#b8cce0', '#56664f', 1.15], sunDir: [-0.5, 1.0, -0.2],
+    grass: ['#5c9a5a', '#6caa66', '#4a8450'], dirt: ['#a89a82', '#887c68'], cliff: ['#6f7480', '#575c68', '#444852'],
+    water: ['#5aa6b8', '#1f4f6e', '#d8eef5'], cloud: ['#c8d3de', '#5b6b7c'],
+    tree: 'pine', leaf: ['#3f7d58', '#4c8f64', '#36704e', '#5fa274'], trunk: '#5a4434', rock: ['#9a9fa8', '#7c818a'], bush: '#4a8256',
+    flowers: ['#d8e8ff', '#ffffff', '#ffd166', '#a8c8ff'], ambient: 'rain', exposure: 1.05, bloom: 0.55, night: 0.25,
+  },
+  canyon: {
+    sky: ['#ff9a6b', '#ffe1c0'], fog: '#f2c29a', sun: ['#ffd1a0', 2.8], hemi: ['#ffd8b8', '#8a4a2a', 0.65], sunDir: [-0.75, 0.8, -0.45],
+    grass: ['#c97b4a', '#d58c56', '#b86a3e'], dirt: ['#e0b07a', '#c8935e'], cliff: ['#b85f3a', '#97492c', '#763823'],
+    water: ['#6fd0d0', '#2a8aa0', '#fff4e8'], cloud: ['#ffe4cc', '#c06a4a'],
+    tree: 'cactus', leaf: ['#5f9a4a', '#6eab52', '#4f8a3e', '#7fbc5c'], trunk: '#7a5236', rock: ['#c06a42', '#a0543a'], bush: '#9a8a42',
+    flowers: ['#ffd166', '#ff8a5c', '#ffffff', '#ff5d73'], ambient: 'dust', exposure: 0.98, bloom: 0.45,
+  },
+  swamp: {
+    sky: ['#3d5a52', '#a8c4a0'], fog: '#8eab96', sun: ['#eef6d0', 2.1], hemi: ['#c4dcbc', '#44523a', 1.15], sunDir: [-0.4, 1.0, -0.4],
+    grass: ['#5c7a3a', '#6b8a42', '#4a6630'], dirt: ['#7d6a48', '#665538'], cliff: ['#5f5a48', '#4a4638', '#383428'],
+    water: ['#5c8a6a', '#22403a', '#b8d8b0'], cloud: ['#b8ccb0', '#5a7266'],
+    tree: 'dead', leaf: ['#4a6a3a', '#5a7a42', '#3e5a32', '#6a8a4a'], trunk: '#4e3e30', rock: ['#6e7262', '#585c4e'], bush: '#4e6a34',
+    flowers: ['#c8ff7a', '#7affd8', '#ffe08a', '#b8a0ff'], ambient: 'fireflies', exposure: 1.05, bloom: 0.6, night: 0.35, glowShrooms: true,
+  },
+  lava: {
+    sky: ['#1a0f14', '#5a2a1e'], fog: '#3a1e18', sun: ['#ffc08a', 2.0], hemi: ['#ffae88', '#2a1a16', 0.95], sunDir: [-0.5, 1.0, -0.3],
+    grass: ['#4a4044', '#5a4e50', '#3a3236'], dirt: ['#7a5a46', '#644838'], cliff: ['#3a2f30', '#2a2224', '#1e1819'],
+    water: ['#ff8a2a', '#c8280a', '#ffe08a'], cloud: ['#5a2a20', '#200c0c'], lava: true,
+    tree: 'spike', leaf: ['#2a2224', '#3a2f30', '#1e1819', '#4a3a3a'], trunk: '#2a2020', rock: ['#4a3f42', '#3a3034'], bush: '#3a2a2a',
+    flowers: ['#ff6a2a', '#ffb347', '#ff3a1a', '#ffd27a'], ambient: 'embers', exposure: 1.05, bloom: 0.6, night: 0.6, noFlowers: true,
+  },
+  shadow: {
+    sky: ['#140f2e', '#4a2f7a'], fog: '#2c2150', sun: ['#d2bcff', 2.1], hemi: ['#b8a4ff', '#2a2048', 1.1], sunDir: [-0.5, 1.0, -0.4],
+    grass: ['#3e3a5c', '#4a456c', '#33304e'], dirt: ['#7c7494', '#655d7e'], cliff: ['#3a2f5a', '#2a2244', '#1c1630'],
+    water: ['#9a6aff', '#2a1a6a', '#e0d0ff'], cloud: ['#4a3a7a', '#140f2e'],
+    tree: 'crystal', leaf: ['#9a7aff', '#c89aff', '#6a5aff', '#e0a0ff'], trunk: '#3a2f5a', rock: ['#5a4a7a', '#463a62'], bush: '#5a3a8a',
+    flowers: ['#c89aff', '#7ae0ff', '#ff8ad8', '#ffffff'], ambient: 'motes', exposure: 1.1, bloom: 0.7, night: 0.55, noFlowers: true,
+  },
+};

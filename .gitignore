@@ -1,0 +1,5 @@
+node_modules/
+.tools/
+dist/
+shots/
+.DS_Store

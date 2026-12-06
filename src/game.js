@@ -1,0 +1,569 @@
+// One level in play: fixed-step simulation + presentation (views, effects, sound, HUD, camera, tutorial).
+import * as THREE from 'three';
+import { Sim, DT } from './core/sim.js';
+import { buildLayout } from './core/layout.js';
+import { TOWERS, ENEMIES, AFFIXES, BUFFS, REPAIR_DWELL } from './core/defs.js';
+import { LEVELS } from './core/levels.js';
+import { DIFFS, DIFF_ORDER } from './core/difficulty.js';
+import { World } from './gfx/world.js';
+import { FX } from './gfx/fx.js';
+import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLayer, HeroView, TowerViews, RangeRing } from './gfx/layers.js';
+import { U } from './gfx/materials.js';
+import { levelNews } from './ui/ui.js';
+import { Bot } from './core/bot.js';
+
+const NOOP = () => {};
+const NULL_UI = new Proxy({}, { get: () => NOOP });
+const NULL_AUDIO = { play: NOOP, music: NOOP };
+
+const ENEMY_COLOR = { slime: '#7cf06a', goblin: '#9ad05a', beetle: '#e8574a', wolf: '#b4b8c0', knight: '#d8e0ea', bat: '#a07ad0', shaman: '#6dff7a', warden: '#7aa8ff', splitter: '#c792ff', ogre: '#a6b86c', golem: '#c8b8a0', dragon: '#ff4ad8', bomber: '#ff8a3a' };
+const _v = new THREE.Vector3();
+
+export class Game {
+  constructor(app, L, opts = {}) {
+    this.app = app;
+    this.L = L;
+    this.demo = !!opts.demo;
+    this.ui = this.demo ? NULL_UI : app.ui;
+    this.audio = this.demo ? NULL_AUDIO : app.audio;
+    this.lay = buildLayout(L);
+    this.sim = new Sim(L, { perks: app.save.d.perks, layout: this.lay, seed: (Date.now() % 100000) + L.id });
+    const q = app.gfx.q;
+    this.world = new World(app.gfx, this.lay, q);
+    const sc = this.world.scene;
+    this.fx = new FX(sc, q);
+    this.enemyL = new EnemyLayer(sc, this.lay);
+    this.bars = new HealthBars(sc);
+    this.coinL = new CoinLayer(sc);
+    this.projL = new ProjectileLayer(sc);
+    this.auras = new AuraLayer(sc);
+    this.chestL = new ChestLayer(sc);
+    this.hero = new HeroView(sc);
+    this.towers = new TowerViews(sc, this.lay);
+    this.range = new RangeRing(sc);
+    this.rig = app.rig;
+    this.speed = 1;
+    this.acc = 0;
+    this.state = 'intro';
+    this.slowmo = 0;
+    this.hurt = 0;
+    this.goldAcc = 0; this.goldT = 0;
+    this.leaksBy = {};
+    this.dwellTick = 0;
+    this.frame = 0;
+    this.D = L.diff || DIFFS.easy;
+    this.seenEnemy = new Set();
+    for (const P of LEVELS.slice(0, L.id - 1)) for (const w of P.waves) for (const g of w.groups) this.seenEnemy.add(g.e);
+    this.news = levelNews(L.orig || L, LEVELS.slice(0, L.id - 1));
+    // bombers only exist in normal / hard: introduce them on the first such level the player sees
+    const hasBomber = L.waves.some((w) => w.groups.some((g) => g.e === 'bomber'));
+    if (hasBomber && !this.demo) {
+      if (app.save.d.seen['intro:bomber']) this.seenEnemy.add('bomber');
+      else { this.news.enemies.unshift('bomber'); app.save.seen('intro:bomber'); }
+    }
+    this.seenAffix = new Set();
+    this.once = new Set();
+    const W = this.lay.W, H = this.lay.H;
+    this.rig.bounds = { x0: Math.min(W / 2, 7), z0: Math.min(H / 2, 4), x1: Math.max(W / 2, W - 7), z1: Math.max(H / 2, H - 3) };
+    this.rig.zoom = 1;
+    this.tut = L.tutorial && !this.demo ? new Tutorial(this) : null;
+    if (this.demo) {
+      this.bot = new Bot(this.sim, 'good');
+      this.state = 'play';
+      this.orbit = Math.random() * 6;
+      return;
+    }
+    app.ui.setupLevel(this.sim);
+    if (opts.bot) this.bot = new Bot(this.sim, opts.bot);
+    this.startIntro();
+  }
+
+  // ---------------------------------------------------------------- intro fly-over
+  startIntro() {
+    const path = this.lay.paths[0];
+    this.introT = 0;
+    this.introDur = 3.6;
+    this.introPath = path;
+    this.audio.music('calm');
+    this.closeIntro = this.ui.intro(this.L, this.news, () => this.endIntro());
+  }
+  endIntro() {
+    if (this.state !== 'intro') return;
+    this.state = 'play';
+    this.ui.set('speed', '×' + this.speed);
+    const b = this.sim.builder;
+    this.rig.snap(b.x, b.z);
+    this.ui.hudShow(true);
+    this.app.input.enabled = true;
+    if (this.tut) this.tut.start();
+    else this.ui.toast('站在建筑位上 3 秒即可建造，准备好后点击「开始进攻」', 'gold');
+  }
+
+  // ---------------------------------------------------------------- controls
+  callWave() {
+    if (this.sim.phase === 'prep') { this.sim.startWave(); this.handleEvents(); }
+  }
+  toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
+
+  // ---------------------------------------------------------------- helpers
+  screen(x, y, z) {
+    _v.set(x, y, z).project(this.rig.cam);
+    const g = this.app.gfx;
+    return { x: (_v.x * 0.5 + 0.5) * g.cssW, y: (-_v.y * 0.5 + 0.5) * g.cssH, on: _v.z < 1 && Math.abs(_v.x) < 1.15 && Math.abs(_v.y) < 1.15 };
+  }
+  float(text, x, y, z, cls) { const s = this.screen(x, y, z); if (s.on) this.ui.float(text, s.x, s.y, cls); }
+  sfx(name, x, z, o = {}) {
+    if (this.demo) return;
+    if (x != null) {
+      const s = this.screen(x, 0, z);
+      const dx = (s.x / this.app.gfx.cssW) * 2 - 1;
+      const d = Math.hypot(x - this.rig.target.x, z - this.rig.target.z);
+      const vol = (o.vol ?? 1) * Math.max(0.15, 1 - Math.max(0, d - 8) / 22);
+      this.audio.play(name, { ...o, vol, pan: dx * 0.6 });
+    } else this.audio.play(name, o);
+  }
+  shake(a) { if (this.app.save.settings.shake) this.rig.shake(a); }
+
+  // ---------------------------------------------------------------- simulation events -> presentation
+  handleEvents() {
+    const sim = this.sim, fx = this.fx, ui = this.ui;
+    for (const ev of sim.events) {
+      switch (ev.type) {
+        case 'spawn': {
+          const e = ev.e;
+          if (e.def.boss) {
+            ui.banner('首领来袭', ENEMIES[e.type].name, 'boss');
+            this.audio.play('bossHorn');
+            this.shake(0.5);
+            fx.summon(e.x, 2, e.z);
+          } else if (Math.random() < 0.3) this.sfx('spawn', e.x, e.z, { vol: 0.5 });
+          if (!this.seenEnemy.has(e.type)) { this.seenEnemy.add(e.type); ui.toast(`新敌人：${ENEMIES[e.type].name} — ${ENEMIES[e.type].desc}`, 'warn'); }
+          if (e.affix) {
+            // explain each affix the first three levels it shows up in, then rely on the HUD icons
+            const seen = this.app.save.d.seen;
+            const fresh = e.affix.filter((a) => !this.seenAffix.has(a) && (seen['ax:' + a] || 0) < 3);
+            e.affix.forEach((a) => this.seenAffix.add(a));
+            if (fresh.length) {
+              fresh.forEach((a) => { seen['ax:' + a] = (seen['ax:' + a] || 0) + 1; });
+              this.app.save.write();
+              ui.toast('精英词缀 ' + fresh.map((a) => `「${AFFIXES[a].name}」${AFFIXES[a].desc}`).join('；'), 'warn');
+            }
+          }
+          break;
+        }
+        case 'bombWindup': this.sfx('fuse', ev.e.x, ev.e.z, { vol: 0.8 }); this.fx.sparks(ev.e.x, 1.1, ev.e.z); break;
+        case 'bombThrow': this.sfx('whoosh', ev.e.x, ev.e.z, { rate: 0.7 }); break;
+        case 'breath': this.sfx('flame', ev.e.x, ev.e.z, { vol: 1, rate: 0.6 }); fx.fireTrail(ev.e.x, ev.e.y, ev.e.z); break;
+        case 'bombHit': fx.bombBlast(ev.x, ev.y, ev.z); this.shake(0.25); break;
+        case 'towerBroken': {
+          const p = ev.pad;
+          this.sfx('crash', p.x, p.z);
+          this.shake(0.3);
+          fx.dust(p.x, p.z, 1.1);
+          this.float('炸坏了！', p.x, 3.6, p.z, 'bad');
+          if (!this.once.has('broken')) { this.once.add('broken'); ui.toast(`${TOWERS[p.t].name}被炸坏了！站到塔旁边 ${REPAIR_DWELL} 秒就能免费修好`, 'warn'); }
+          break;
+        }
+        case 'repair': {
+          const p = ev.pad;
+          fx.repair(p.x, p.z, 2.6 + p.tower.lv * 0.35);
+          this.sfx('repair', p.x, p.z);
+          this.float('修好了！', p.x, 3.4, p.z, 'big');
+          break;
+        }
+        case 'chest': {
+          const c = ev.c;
+          fx.chestDrop(c.x, c.z);
+          this.sfx('unlock', c.x, c.z, { vol: 0.7 });
+          if (!this.once.has('chest')) { this.once.add('chest'); ui.toast('精英掉落了宝箱！20 秒内跑过去捡起来', 'gold'); }
+          break;
+        }
+        case 'chestGone': fx.sparkleUp(ev.c.x, ev.c.z, '#ffffff', 10); break;
+        case 'chestOpen': {
+          const c = ev.c, B = BUFFS[ev.buff];
+          fx.chestOpen(c.x, c.z, B.color);
+          this.audio.play('chest');
+          setTimeout(() => this.audio.play('powerup'), 180);
+          ui.banner(B.name, B.desc, 'buff');
+          if (ev.buff === 'freeze') for (const t of ev.hits.slice(0, 40)) fx.frost(t.x, (t.flying ? t.y : 0) + t.h * 0.5, t.z, 1.1, true);
+          if (ev.buff === 'meteor') { ev.hits.slice(0, 40).forEach((t) => fx.meteor(t.x, t.flying ? t.y : 0.2, t.z)); this.shake(0.7); this.sfx('cannon'); }
+          if (ev.buff === 'rage') for (const p of sim.pads) if (p.tower) fx.sparkleUp(p.x, p.z, B.color, 10);
+          break;
+        }
+        case 'shieldBreak': { const e = ev.e; fx.shieldPop(e.x, (e.flying ? e.y : 0) + e.def.h * 0.6, e.z); this.sfx('hitMetal', e.x, e.z, { rate: 0.6 }); break; }
+        case 'buffEnd': break;
+        case 'kill': {
+          const e = ev.e;
+          this.enemyL.kill(e);
+          const y = e.flying ? e.y : this.lay.heightAt(e.x, e.z);
+          const big = e.def.boss ? 4 : e.def.r > 0.6 ? 2 : 1;
+          fx.death(e.x, y, e.z, ENEMY_COLOR[e.type] || '#fff', big);
+          this.sfx(big > 1 ? 'popBig' : 'pop', e.x, e.z, { rate: 1.25 - Math.min(0.5, e.def.r * 0.5) });
+          if (e.def.boss) { this.slowmo = 1.1; this.shake(0.9); fx.explosion(e.x, e.z, 3); this.sfx('cannon', e.x, e.z); ui.banner('击败首领！', '', 'clear'); }
+          break;
+        }
+        case 'leak': {
+          const e = ev.e;
+          this.leaksBy[e.type] = (this.leaksBy[e.type] || 0) + ev.lives;
+          this.world.coreFlash = 1;
+          fx.leak(this.lay.base.x, 2.5, this.lay.base.z);
+          this.hurt = Math.min(1, this.hurt + 0.55);
+          this.shake(0.35);
+          this.sfx('leak');
+          this.float(`-${ev.lives}`, this.lay.base.x, 4.2, this.lay.base.z, 'bad');
+          if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) try { navigator.vibrate(40); } catch { /* ignore */ }
+          break;
+        }
+        case 'hit': {
+          const e = ev.e;
+          if (ev.kind === 'arrow') fx.arrowHit(ev.x, ev.y, ev.z);
+          else if (ev.kind === 'bolt') { fx.hit(ev.x, ev.y, ev.z, '#ffd27a'); if (ev.crit && this.app.save.settings.numbers) this.float(`暴击 ${Math.round(ev.dmg)}`, ev.x, ev.y + 0.8, ev.z, 'crit'); }
+          else fx.hit(ev.x, ev.y, ev.z);
+          this.sfx(e && e.armor > 0.4 ? 'hitMetal' : 'hit', ev.x, ev.z, { vol: 0.5 });
+          if (this.app.save.settings.numbers && ev.kind === 'bolt' && !ev.crit) this.float(String(Math.round(ev.dmg)), ev.x, ev.y + 0.6, ev.z, 'dmg');
+          break;
+        }
+        case 'shoot': {
+          this.towers.shoot(ev.pad);
+          const m = this.towers.muzzle(ev.pad);
+          if (ev.kind === 'shell') { fx.muzzle(m.x, m.y, m.z, '#ffb060'); this.sfx('cannon', ev.pad.x, ev.pad.z, { vol: 0.55 }); fx.alpha.spawn({ x: m.x, y: m.y, z: m.z, vy: 0.8, life: 0.8, s0: 0.4, s1: 1.1, c0: [0.85, 0.82, 0.78, 0.6], tile: 3, g: -0.5 }); }
+          else if (ev.kind === 'arrow') this.sfx('bow', ev.pad.x, ev.pad.z, { vol: 0.5 });
+          else if (ev.kind === 'frost') { fx.muzzle(m.x, m.y, m.z, '#9fefff'); this.sfx('frost', ev.pad.x, ev.pad.z, { vol: 0.45 }); }
+          else if (ev.kind === 'bolt') this.sfx('ballista', ev.pad.x, ev.pad.z, { vol: 0.7 });
+          break;
+        }
+        case 'zap': fx.zap(ev.pts); this.towers.shoot(ev.pad); this.sfx('zap', ev.pad.x, ev.pad.z, { vol: 0.55 }); break;
+        case 'explode': fx.explosion(ev.x, ev.z, ev.r); this.shake(0.12); break;
+        case 'frost': fx.frost(ev.x, ev.y, ev.z, ev.r, ev.freeze); if (ev.freeze) this.sfx('frost', ev.x, ev.z, { rate: 0.7 }); break;
+        case 'throw': this.hero.throw(); this.sfx('whoosh', ev.x, ev.z, { vol: 0.5 }); break;
+        case 'miss': fx.arrowHit(ev.x, ev.y, ev.z); break;
+        case 'coin': {
+          this.goldAcc += ev.v;
+          const b = sim.builder;
+          fx.coinGet(b.x, 1.1, b.z);
+          this.coinCombo = (this.coinCombo || 0) + 1;
+          this.audio.play('coin', { vol: 0.5, rate: 1 + Math.min(0.6, (this.coinCombo % 12) * 0.05), jitter: false });
+          break;
+        }
+        case 'mine': { const p = ev.pad; fx.mineCoin(p.x, 1.3, p.z); if (Math.hypot(p.x - this.rig.target.x, p.z - this.rig.target.z) < 12) this.sfx('mine', p.x, p.z, { vol: 0.5 }); break; }
+        case 'build': {
+          const p = ev.pad;
+          this.towers.set(p, fx, false);
+          fx.dust(p.x, p.z);
+          fx.sparkleUp(p.x, p.z, TOWERS[p.t].color, 26);
+          this.sfx('build', p.x, p.z);
+          this.shake(0.15);
+          this.float(`${TOWERS[p.t].name} 建成！`, p.x, 3.2, p.z, 'big');
+          if (this.tut) this.tut.on('build', p);
+          break;
+        }
+        case 'upgrade': {
+          const p = ev.pad;
+          this.towers.set(p, fx, true);
+          fx.sparkleUp(p.x, p.z, '#ffd23a', 34);
+          fx.rings.add({ x: p.x, y: 0.2, z: p.z, s0: 0.6, s1: 4, life: 0.5, c: [1.6, 1.3, 0.4, 1], ease: 1 });
+          this.sfx('upgrade', p.x, p.z);
+          this.float(`Lv${p.tower.lv + 1}!`, p.x, 3.4, p.z, 'big');
+          if (this.tut) this.tut.on('upgrade', p);
+          break;
+        }
+        case 'unlock': {
+          const p = ev.pad;
+          fx.sparkleUp(p.x, p.z, '#ffffff', 20);
+          fx.rings.add({ x: p.x, y: 0.2, z: p.z, s0: 0.5, s1: 3.2, life: 0.6, c: [1.2, 1.2, 1.4, 1], ease: 1 });
+          const pv = this.world.padViews.find((v) => v.id === p.id);
+          if (pv) pv.pop = 0;
+          this.sfx('unlock');
+          ui.toast(`新建筑位已解锁：${TOWERS[p.t].name}`, 'good');
+          break;
+        }
+        case 'wave': {
+          const W = this.L.waves[ev.n - 1];
+          const fresh = [...new Set(W.groups.map((g) => g.e))].filter((t) => this.news.enemies.includes(t) && !this.introduced?.has(t));
+          this.introduced = this.introduced || new Set();
+          fresh.forEach((t) => this.introduced.add(t));
+          ui.banner(`第 ${ev.n} 波`, fresh.length ? '新敌人：' + fresh.map((t) => ENEMIES[t].name).join('、') : ev.n === sim.waves ? '最后一波！' : '', ev.boss ? 'boss' : '');
+          if (!ev.boss) this.audio.play('horn');
+          this.audio.music('battle');
+          for (const pt of this.world.portals) fx.summon(pt.x, 1.2, pt.z);
+          if (this.tut) this.tut.on('wave');
+          break;
+        }
+        case 'waveClear': {
+          ui.banner('波次完成', ev.bonus ? `奖励 +${ev.bonus} 金币` : '', 'clear');
+          this.audio.play('clear');
+          this.audio.music('calm');
+          if (this.tut) this.tut.on('clear');
+          break;
+        }
+        case 'early': ui.toast(`提前开战奖励 +${ev.bonus} 金币`, 'gold'); break;
+        case 'stomp':
+          fx.stomp(ev.x, ev.z, ev.r); this.shake(0.6); this.sfx('stomp', ev.x, ev.z);
+          if (ev.broke && ev.broke.length) ui.toast(`石像巨人踩碎了${ev.broke.map((p) => TOWERS[p.t].name).join('、')}！快去修`, 'warn');
+          else if (ev.hit.length) ui.toast(`石像巨人震晕了 ${ev.hit.length} 座塔！`, 'warn');
+          break;
+        case 'summon': fx.summon(ev.e.x, ev.e.y, ev.e.z); this.sfx('summon', ev.e.x, ev.e.z); break;
+        case 'heal': if (Math.random() < 0.5) for (const t of ev.tg) fx.heal(t.x, (t.flying ? t.y : 0) + t.def.h, t.z); break;
+        case 'dwellStart': this.dwellTick = 0; break;
+        case 'win': case 'lose': break;
+      }
+    }
+    sim.events.length = 0;
+  }
+
+  // ---------------------------------------------------------------- frame
+  update(dt) {
+    const app = this.app, sim = this.sim, rig = this.rig, ui = this.ui;
+    this.frame++;
+    const zd = this.demo ? 0 : app.input.update();
+    if (zd) rig.zoom = Math.max(0.7, Math.min(1.7, rig.zoom + zd));
+    const simDt = this.state === 'play' && !this.paused ? dt : 0;
+    if (simDt > 0 && !sim.result) {
+      if (this.bot) this.bot.update(simDt);
+      else { sim.input.x = app.input.move.x; sim.input.z = app.input.move.z; }
+      if (this.slowmo > 0) this.slowmo -= dt;
+      this.acc += simDt * this.speed * (this.slowmo > 0 ? 0.3 : 1);
+      let steps = 0;
+      while (this.acc >= DT && steps < 10) { sim.step(DT); this.handleEvents(); this.acc -= DT; steps++; }
+      if (steps >= 10) this.acc = 0;
+    }
+    if (sim.result && !this.over && !this.demo) this.finish();
+    const vdt = this.paused ? 0 : dt;
+    const sdt = vdt * this.speed * (this.slowmo > 0 ? 0.3 : 1);
+    const t = U.time.value;
+    // views
+    this.enemyL.update(sdt, sim.enemies, t);
+    this.bars.update(sim.enemies, this.lay);
+    this.coinL.update(sim.coins, t);
+    this.projL.update(sim.projectiles, t, vdt > 0 ? this.fx : null);
+    this.auras.update(sim.enemies, this.lay, t);
+    this.chestL.update(sim.chests, this.lay, t);
+    const b = sim.builder;
+    if (vdt > 0) {
+      if (sim.buffs.rage > 0) for (const p of sim.pads) if (p.tower && !p.tower.broken && Math.random() < vdt * 6) this.fx.rage(p.x, 2.2 + p.tower.lv * 0.35, p.z);
+      if (sim.buffs.haste > 0 && Math.hypot(b.vx, b.vz) > 1 && Math.random() < vdt * 30) this.fx.haste(b.x, b.z);
+    }
+    this.hero.update(sdt, b, this.lay, this.fx, () => {
+      const p = b.onPad;
+      if (!p) return;
+      const a = Math.atan2(p.x - b.x, p.z - b.z);
+      this.fx.hammer(b.x + Math.sin(a) * 0.55, 0.45, b.z + Math.cos(a) * 0.55);
+      this.sfx('tink', b.x, b.z, { vol: 0.6, rate: 0.9 + b.dwell * 0.5 });
+    });
+    if (vdt > 0) this.towers.update(sdt, t, this.fx);
+    this.updatePads(vdt);
+    // status particles on enemies
+    if (vdt > 0) for (const e of sim.enemies) {
+      if (!e.alive) continue;
+      const y = (e.flying ? e.y : 0) + e.def.h * 0.5;
+      if (e.burnT > 0 && Math.random() < vdt * 10) this.fx.burn(e.x, y, e.z);
+      if (e.frozen > 0 && Math.random() < vdt * 8) this.fx.frostMist(e.x, y, e.z);
+      else if (e.slowT > 0 && Math.random() < vdt * 3) this.fx.frostMist(e.x, y, e.z);
+      if (e.stunT > 0 && !e.frozen && Math.random() < vdt * 4) this.fx.stunStars(e.x, y + e.def.h * 0.6, e.z);
+      if (e.regen && e.hp < e.maxHp && e.burnT <= 0 && Math.random() < vdt * 5) this.fx.heal(e.x, y + e.def.h * 0.4, e.z);
+      if (e.def.bomb && e.bombs > 0 && Math.random() < vdt * (e.windup > 0 ? 30 : 4)) this.fx.fuse(e.x - e.dx * 0.35, y + 0.75, e.z - e.dz * 0.35);
+    }
+    if (vdt > 0) {
+      for (const pt of this.world.portals) if (Math.random() < vdt * 9) this.fx.portal(pt.x, 0.2, pt.z);
+      this.fx.ambient(this.world.theme.ambient, rig.target.x, rig.target.z, vdt, rig.viewHalf() * 0.8);
+    }
+    // camera
+    if (this.demo) this.orbitCam(dt);
+    else if (this.state === 'intro') this.introCam(dt);
+    else {
+      if (this.camLock) rig.target.set(this.camLock[0], 0, this.camLock[1]);
+      else rig.follow(dt, b.x, b.z, b.vx, b.vz);
+      rig.update(dt);
+    }
+    this.world.update(vdt, t, rig.target, rig.viewHalf());
+    this.fx.update(vdt, rig.cam);
+    // hurt vignette
+    this.hurt = Math.max(0, this.hurt - dt * 1.4);
+    if (!this.demo) app.gfx.grade.uHurt.value = this.hurt * 0.6;
+    // gold popups (aggregated)
+    this.goldT += dt;
+    if (this.goldAcc > 0 && this.goldT > 0.22) { this.float(`+${this.goldAcc}`, b.x, 2.2, b.z, ''); this.goldAcc = 0; this.goldT = 0; }
+    if (this.goldT > 1) this.coinCombo = 0;
+    // dwell ticks
+    if (b.dwell > 0) { const k = Math.floor(b.dwell * 6); if (k > this.dwellTick) { this.dwellTick = k; this.audio.play('tick', { rate: 0.8 + k * 0.12, vol: 0.6, jitter: false }); } } else this.dwellTick = 0;
+    // HUD
+    if (this.state === 'play' && !this.demo) {
+      let near = null, nd = 3.2;
+      for (const p of sim.pads) { const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < nd) { nd = d; near = p; } }
+      ui.hudFrame({ nearPad: near });
+      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on }; });
+      ui.padTags(items);
+      ui.chestMarks(sim.chests.map((c) => { const s = this.screen(c.x, 1.9, c.z); return { x: s.x, y: s.y, on: s.on, left: c.life - c.t }; }));
+      if (this.frame % 3 === 0) {
+        const hw = rig.viewHalf() * rig.cam.aspect * 0.55, hh = rig.viewHalf() * 0.62;
+        ui.minimap(sim, this.lay, { x: rig.target.x, z: rig.target.z, hw: Math.min(hw, this.lay.W / 2), hh: Math.min(hh, this.lay.H / 2) });
+      }
+      if (this.tut) this.tut.update(dt);
+    }
+  }
+
+  updatePads(dt) {
+    const sim = this.sim, b = sim.builder;
+    for (const pv of this.world.padViews) {
+      const p = sim.pads.find((q) => q.id === pv.id);
+      const u = pv.ringMat.uniforms;
+      u.uLocked.value = p.open ? 0 : 1;
+      u.uBuilt.value = p.tower ? 1 : 0;
+      const on = b.onPad === p;
+      u.uOn.value = on ? 1 : 0;
+      u.uProg.value = on ? b.dwell : 0;
+      // broken towers pulse red at the base until repaired (the green fill shows repair progress)
+      u.uBlocked.value = (on && b.blocked) || (p.tower && p.tower.broken && !(on && b.dwell > 0)) ? 1 : 0;
+      const act = sim.padAction(p);
+      pv.holo.visible = p.open && !p.tower;
+      pv.ring.visible = p.open || true;
+      if (pv.holo.visible) {
+        pv.holo.rotation.y += dt * 0.6;
+        const afford = act && sim.gold >= act.cost;
+        pv.holoMat.uniforms.uAlpha.value = afford ? 1 : 0.45;
+        const s = on ? 0.68 + b.dwell * 0.32 : 0.62;
+        pv.holo.scale.setScalar(s);
+      }
+      if (pv.pop != null) {
+        pv.pop += dt;
+        const k = Math.min(1, pv.pop / 0.6);
+        pv.g.position.y = this.lay.heightAt(p.x, p.z) + Math.sin(k * Math.PI) * 0.5;
+        if (k >= 1) pv.pop = null;
+      }
+      pv.base.visible = true;
+    }
+    // range preview
+    const pad = b.onPad;
+    let r = 0, col = '#ffffff';
+    if (pad && pad.def.kind !== 'mine') {
+      const act = sim.padAction(pad);
+      const lv = act ? act.lv : pad.tower ? pad.tower.lv : 0;
+      r = pad.def.levels[lv].range;
+      col = pad.def.color;
+    }
+    this.range.update(dt || 0.016, r ? pad : null, r, col);
+  }
+
+  orbitCam(dt) {
+    this.orbit += dt * 0.045;
+    const cx = this.lay.W / 2, cz = this.lay.H / 2, R = Math.max(this.lay.W, this.lay.H) * 0.95;
+    const tx = cx + Math.sin(this.orbit * 0.7) * 3, tz = cz + 1.5;
+    this.rig.target.set(tx, 0, tz);
+    this.rig.place(tx + Math.sin(this.orbit) * R, R * 0.62, tz + Math.cos(this.orbit) * R, tx, -1.5, tz);
+  }
+
+  introCam(dt) {
+    this.introT += dt;
+    const k = Math.min(1, this.introT / this.introDur);
+    const e = k * k * (3 - 2 * k);
+    const path = this.introPath, o = {};
+    const s = path.length * (0.08 + e * 0.88);
+    path.at(s, o);
+    const b = this.sim.builder;
+    const tx = o.x + (b.x - o.x) * Math.max(0, e - 0.6) / 0.4 * (e > 0.6 ? 1 : 0);
+    const tz = o.z + (b.z - o.z) * Math.max(0, e - 0.6) / 0.4 * (e > 0.6 ? 1 : 0);
+    const d = 16 + (1 - e) * 8;
+    const ang = -0.6 + e * 0.6;
+    this.rig.target.set(tx, 0, tz);
+    this.rig.place(tx + Math.sin(ang) * d * 0.55, 8 + (1 - e) * 6 + e * 9, tz + Math.cos(ang) * d * 0.9, tx, 0, tz);
+    if (k >= 1 && this.closeIntro) { this.closeIntro(); this.closeIntro = null; }
+  }
+
+  finish() {
+    this.over = true;
+    const sim = this.sim, r = sim.result, app = this.app;
+    this.app.input.enabled = false;
+    const time = Math.round(sim.time);
+    let newBest = false;
+    let nextDiff = null;
+    if (r.win) {
+      newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id);
+      // nudge toward the next difficulty after a clean clear
+      const i = DIFF_ORDER.indexOf(this.D.id);
+      if (r.stars === 3 && i < DIFF_ORDER.length - 1 && app.save.diff === this.D.id) nextDiff = DIFF_ORDER[i + 1];
+      this.hero.cheer = 3; this.audio.music(null); setTimeout(() => this.audio.play('victory'), 300);
+    }
+    else { this.audio.music(null); this.audio.play('defeat'); }
+    const worst = Object.entries(this.leaksBy).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const TIPS = {
+      knight: '铁甲兵挡住六成物理伤害，多用雷电塔和巨弩对付它们。', warden: '魔盾卫士几乎不怕魔法，用箭塔、加农炮和巨弩。', wolf: '野狼跑得很快，在长直道旁建霜冻塔让它们减速。',
+      bat: '蝙蝠会直线飞向城堡，地面上的紫色箭头标出了飞行路线，沿途要有箭塔、雷电塔或巨弩。', beetle: '甲虫成群结队，加农炮和雷电塔的范围伤害最有效。', ogre: '巨魔血很厚，提前把巨弩和雷电塔升级。',
+      golem: '石像巨人会震晕附近的塔，把巨弩建在远处输出。', dragon: '暗影巨龙会飞，集中升级对空的巨弩和雷电塔。', shaman: '萨满会治疗同伴，优先用单体高伤害的塔击杀。', splitter: '分裂泥怪死后会分裂，烈焰塔和加农炮很克制它。',
+      bomber: '爆破鬼会炸坏防御塔：用射程远的巨弩和箭塔在它靠近前击杀，塔一坏马上去修。',
+    };
+    let tip = TIPS[worst] || '多去捡金币，优先建造和升级靠近道路拐角的塔；金矿越早建，收益越高。';
+    if (!r.win && sim.stats.broken >= 4 && sim.stats.repairs < sim.stats.broken * 0.7) tip = '好几座塔被炸坏后没修好：塔一冒烟就跑过去站 1 秒，修理是免费的。';
+    setTimeout(() => {
+      app.ui.hudShow(false);
+      app.ui.result({ win: r.win, stars: r.stars, level: this.L, stats: sim.stats, lives: sim.lives, maxLives: sim.maxLives, time: `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, newBest, tip, nextDiff });
+    }, r.win ? 1800 : 1400);
+  }
+
+  dispose() {
+    // torn down mid-intro: drop the overlay now, and keep its late onDone from showing the HUD
+    if (this.closeIntro) { const close = this.closeIntro; this.closeIntro = null; this.state = 'disposed'; close(); }
+    this.world.dispose();
+    this.fx.dispose();
+    this.enemyL.dispose();
+    this.ui.hint(null);
+    this.ui.marker(0, 0, false);
+  }
+}
+
+// ---------------------------------------------------------------- level-1 tutorial
+class Tutorial {
+  constructor(g) { this.g = g; this.step = -1; this.t = 0; this.moved = 0; }
+  start() { this.go(0); }
+  go(n) { this.step = n; this.t = 0; }
+  on(ev, pad) {
+    if (ev === 'build' && this.step <= 1) this.go(2);
+    else if (ev === 'wave' && this.step === 2) this.go(3);
+    else if (ev === 'clear' && this.step <= 4) this.go(5);
+    else if (ev === 'upgrade' && this.step === 5) this.go(6);
+  }
+  update(dt) {
+    const g = this.g, sim = g.sim, ui = g.app.ui, b = sim.builder;
+    this.t += dt;
+    let text = null, target = null;
+    const touch = document.documentElement.classList.contains('is-touch');
+    switch (this.step) {
+      case 0:
+        text = touch ? '用手指在屏幕上拖动，控制小匠移动' : '用 WASD / 方向键（或按住鼠标拖动）控制小匠移动';
+        this.moved += Math.hypot(b.vx, b.vz) * dt;
+        if (this.moved > 2.5) this.go(1);
+        break;
+      case 1: {
+        const p = sim.pads.find((q) => q.id === 'a');
+        target = p;
+        text = b.onPad === p ? (b.blocked ? '金币不够了' : '站着别动…建造中！') : '走到发光的建筑位上，<b>站稳 3 秒</b>建造箭塔';
+        break;
+      }
+      case 2: text = '点击上方的「开始进攻」迎战第一波敌人（电脑也可以按空格）'; if (this.t > 12) text = null; break;
+      case 3:
+        text = sim.coins.length ? '敌人掉落了金币！靠近就能捡起来，用来建造更多防御塔' : '箭塔会自动攻击，小匠也会扔扳手帮忙';
+        if (this.t > 9) this.go(4);
+        break;
+      case 4: {
+        const p = sim.pads.find((q) => q.id === 'b');
+        if (p.open && !p.tower && sim.gold >= 60) { target = p; text = '金币够了，去另一个建筑位再建一座箭塔'; }
+        if (this.t > 20) this.go(5);
+        break;
+      }
+      case 5: {
+        const p = sim.pads.find((q) => q.id === 'a');
+        if (p.tower && p.tower.lv === 0) { target = p; text = '站在已建好的塔旁边 3 秒可以升级（离开后再回来可以继续升级）'; }
+        if (this.t > 25) this.go(6);
+        break;
+      }
+      case 6: {
+        const m = sim.pads.find((q) => q.id === 'm');
+        if (m.open && !m.tower) { target = m; text = '金矿解锁了！建好后它会不断产出金币，存满会停工，记得常回来收'; }
+        if (this.t > 18 || (m.tower)) this.go(7);
+        break;
+      }
+      default: break;
+    }
+    ui.hint(text);
+    if (target) { const s = g.screen(target.x, 2.6, target.z); ui.marker(s.x, s.y, s.on); } else ui.marker(0, 0, false);
+  }
+}
