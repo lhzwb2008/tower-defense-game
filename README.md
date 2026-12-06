@@ -166,3 +166,7 @@ build.mjs     用 esbuild 打包成单个 HTML，以及服务端的单个 JS 文
 设计细节和平衡数据见 [docs/DESIGN.md](docs/DESIGN.md)。
 
 design by wenbo
+
+## 版权
+
+© 2026 wenbo，保留所有权利。源代码公开仅供阅读，未经书面许可不得复制、修改、托管或分发，详见 [LICENSE](LICENSE)。游戏内置的 three.js 使用 MIT 许可。
