@@ -1,4 +1,6 @@
-# 小匠守城 · Builder's Stand — 设计笔记
+# 云海孤城 · Cloudhold — 设计笔记
+
+（开发时的名字是「小匠守城 · Builder's Stand」，存档键 `builders-stand.v1` 沿用旧名，老存档可以继续读。）
 
 ## 参考案例的做法（几猫国产3A大作_V1.html）
 - Three.js r180 打包进单个 HTML（esbuild 内联），无外部资源、file:// 可直接打开。

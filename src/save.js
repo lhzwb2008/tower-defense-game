@@ -1,5 +1,5 @@
 // Progress, stars, perks and settings in localStorage (fails soft when storage is unavailable).
-const KEY = 'builders-stand.v1';
+const KEY = 'builders-stand.v1'; // named after the working title; kept so existing saves still load
 
 export const PERKS = [
   { id: 'speed', name: '疾跑靴', desc: '移动速度 +8%', icon: 'boot' },

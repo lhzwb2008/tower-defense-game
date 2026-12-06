@@ -74,8 +74,8 @@ export class UI {
     const chip = D.id !== 'easy' ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
     el.innerHTML = `
       <div class="title">
-        <div class="logo"><span class="l1">小匠</span><span class="l2">守城</span></div>
-        <div class="tagline">BUILDER'S STAND · 站一站，塔就起来了</div>
+        <div class="logo"><span class="l1">云海</span><span class="l2">孤城</span></div>
+        <div class="tagline">CLOUDHOLD · 站定三秒，高塔拔地而起</div>
       </div>
       <div class="menu-btns">
         <button class="btn big gold" data-a="play">${ICON.play}<span>${save.d.unlocked > 1 ? '继续 · 第 ' + next + ' 关' : '开始游戏'}${chip}</span></button>

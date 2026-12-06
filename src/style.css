@@ -20,8 +20,9 @@ svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; f
   background: radial-gradient(ellipse at 50% 40%, #24305e 0%, #0d1222 70%); }
 #boot.done { opacity: 0; pointer-events: none; }
 .boot-logo { display: flex; gap: .1em; font: 900 clamp(46px, 10vw, 96px)/1 var(--f); letter-spacing: .04em; }
-.boot-logo span:first-child, .logo .l1 { background: linear-gradient(#fff6c8, #ffcc33 55%, #ff9a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #8a4200) drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
-.boot-logo span:last-child, .logo .l2 { background: linear-gradient(#ffffff, #cfe4ff 55%, #7fb0ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1f3f8a) drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+/* 云海 in cloud white-blue, 孤城 in castle gold */
+.boot-logo span:first-child, .logo .l1 { background: linear-gradient(#ffffff, #cfe4ff 55%, #7fb0ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1f3f8a) drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+.boot-logo span:last-child, .logo .l2 { background: linear-gradient(#fff6c8, #ffcc33 55%, #ff9a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #8a4200) drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
 .boot-sub { font-size: 13px; letter-spacing: .2em; color: var(--dim); }
 .boot-bar { width: min(300px, 64vw); height: 6px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
 .boot-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #ffcc33, #ff8a1a); transition: width .3s; box-shadow: 0 0 12px #ffb020; }
