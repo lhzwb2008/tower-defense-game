@@ -376,3 +376,56 @@ export function coinGeo() {
 
 export function shieldBubbleGeo() { return new THREE.IcosahedronGeometry(0.75, 2); }
 export { col };
+// ---------------------------------------------------------------- item shop (sim.js shop): stall faces +Z
+export function stallGeo() {
+  const g = new GeoBuilder();
+  const cloth = [0xe8473a, 0xfff2d8];
+  g.box(1.9, 0.62, 0.8, { at: [0, 0.31, 0.1], color: WOOD, grad: 0.35 });
+  g.box(2.0, 0.08, 0.9, { at: [0, 0.66, 0.1], color: 0xc58a4a });
+  for (const x of [-0.88, 0.88]) g.box(0.1, 1.75, 0.1, { at: [x, 0.88, -0.32], color: WOOD_D });
+  // striped awning sloping toward the front
+  for (let k = 0; k < 6; k++) g.box(0.34, 0.06, 1.05, { at: [-0.85 + k * 0.34, 1.72, 0.05], rot: [0.35, 0, 0], color: cloth[k % 2], grad: 0.2 });
+  for (let k = 0; k < 6; k++) g.cone(0.17, 0.2, 3, { at: [-0.85 + k * 0.34, 1.47, 0.58], rot: [PI, 0, 0], color: cloth[k % 2] });
+  // goods on the counter: a coin pile and a potion
+  for (let k = 0; k < 4; k++) g.cyl(0.13, 0.13, 0.04, 10, { at: [-0.55 + (k % 2) * 0.06, 0.73 + k * 0.045, 0.15], color: GOLD, emit: 0.3 });
+  g.sphere(0.13, 8, 6, { at: [0.5, 0.83, 0.15], color: 0x6ad8ff, emit: 0.6 });
+  g.cyl(0.04, 0.05, 0.12, 6, { at: [0.5, 0.99, 0.15], color: 0xd8c8a8 });
+  // sign: a gold coin on a board
+  g.box(0.75, 0.42, 0.05, { at: [0, 1.95, 0.34], rot: [0.35, 0, 0], color: 0x6a4424 });
+  g.cyl(0.15, 0.15, 0.04, 14, { at: [0, 1.96, 0.38], rot: [PI / 2 + 0.35, 0, 0], color: GOLD, emit: 0.7 });
+  return g.build();
+}
+// what each item looks like floating over its circle (and the dynamite left on the road)
+export function itemGeo(id) {
+  const g = new GeoBuilder();
+  if (id === 'freeze') {
+    g.octa(0.3, { at: [0, 0, 0], scale: [0.7, 1.4, 0.7], color: 0x9ff0ff, emit: 0.8 });
+    for (const s of [-1, 1]) g.octa(0.15, { at: [s * 0.26, -0.12, 0], scale: [0.7, 1.4, 0.7], rot: [0, 0, s * 0.5], color: 0xc8f8ff, emit: 0.6 });
+  } else if (id === 'meteor') {
+    g.dodeca(0.28, { color: 0x6a3a2a });
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * PI * 2; g.sphere(0.09, 6, 5, { at: [Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0.12], color: 0xff7a2a, emit: 2.2 }); }
+  } else if (id === 'rage') {
+    g.cyl(0.26, 0.26, 0.32, 12, { color: 0xd8452f, grad: 0.3 });
+    for (const y of [-0.15, 0.15]) g.cyl(0.28, 0.28, 0.05, 12, { at: [0, y, 0], color: GOLD, emit: 0.3 });
+    g.cyl(0.25, 0.25, 0.02, 12, { at: [0, 0.17, 0], color: 0xfff2d8 });
+    for (const s of [-1, 1]) g.cyl(0.025, 0.025, 0.42, 5, { at: [s * 0.12, 0.33, 0], rot: [0, 0, s * 0.5], color: WOOD });
+  } else if (id === 'repair') {
+    for (const s of [-1, 1]) g.sphere(0.17, 10, 8, { at: [s * 0.13, 0.08, 0], color: 0xff4d5e, emit: 0.5 });
+    g.cone(0.3, 0.36, 4, { at: [0, -0.18, 0], rot: [PI, PI / 4, 0], scale: [1, 1, 0.55], color: 0xff4d5e, emit: 0.5 });
+  } else if (id === 'dynamite') {
+    for (const [x, z] of [[-0.11, 0], [0.11, 0], [0, 0.1]]) g.cyl(0.08, 0.08, 0.42, 8, { at: [x, 0, z], color: 0xd8302a, grad: 0.3 });
+    g.box(0.36, 0.06, 0.26, { at: [0, 0.05, 0.03], color: 0x3a2a1a });
+    g.cyl(0.015, 0.015, 0.2, 4, { at: [0, 0.3, 0], rot: [0, 0, 0.4], color: 0x3a2a1a });
+    g.sphere(0.04, 5, 4, { at: [0.05, 0.39, 0], color: 0xffd23a, emit: 3 });
+  }
+  return g.build();
+}
+// refresh circle: two curved arrows
+export function refreshGeo() {
+  const g = new GeoBuilder();
+  for (const s of [0, PI]) {
+    g.add(new THREE.TorusGeometry(0.24, 0.05, 6, 14, PI * 0.75), { rot: [0, 0, s], color: GOLD, emit: 0.9 });
+    g.cone(0.11, 0.18, 6, { at: [Math.cos(s) * 0.24 * -1, Math.sin(s) * -0.24 + (s ? 0.06 : -0.06), 0], rot: [0, 0, s + PI], color: GOLD, emit: 0.9 });
+  }
+  return g.build();
+}

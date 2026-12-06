@@ -44,4 +44,5 @@ export const ICON = {
   crown: svg('<path d="M3 18l-1-10 5.5 4L12 4l4.5 8L22 8l-1 10z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.1" stroke-linejoin="round"/>'),
 };
 export const AFFIX_ICON = { swift: ICON.wind, shield: ICON.shield, regen: ICON.plus, unstop: ICON.fist };
+export const ITEM_ICON = { freeze: ICON.snow, meteor: ICON.meteor, rage: ICON.drum, repair: ICON.heart, dynamite: ICON.bomb };
 export const BUFF_ICON = { rage: ICON.drum, freeze: ICON.snow, gold: ICON.coin, haste: ICON.boot, meteor: ICON.meteor };

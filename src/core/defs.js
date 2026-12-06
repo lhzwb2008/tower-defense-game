@@ -122,3 +122,18 @@ export const BUFFS = {
   haste: { name: '疾行', desc: '小匠移速 +40%，建造和修理快一倍，持续 15 秒', color: '#6ee07a', dur: 15, w: 15 },
   meteor: { name: '流星火雨', desc: '流星砸向所有敌人，造成其最大生命 25% 的伤害', color: '#ff4ad8', dur: 0, w: 15 },
 };
+// Item shop next to the castle (from level 2): 3 items for sale, bought by standing in their circle, kept in
+// 3 item slots and used from the HUD. price = level price (SHOP.base) x item factor, rounded to 5.
+export const ITEMS = {
+  freeze: { name: '冰封', desc: '冻住场上所有敌人 4 秒，头目和首领 2 秒', color: '#7fe3ff', price: 1, dur: 4, bigDur: 2 },
+  meteor: { name: '陨石', desc: '砸向离城堡最近的敌人，范围内敌人损失 50% 最大生命，头目和首领 12%', color: '#ff6a3a', price: 1.2, r: 3.4, pct: 0.5, bigPct: 0.12 },
+  rage: { name: '狂暴号角', desc: '所有防御塔攻速 +60%，持续 12 秒', color: '#ff9a3a', price: 0.9, dur: 12 },
+  repair: { name: '城堡修补', desc: '城堡生命 +3', color: '#ff5a6a', price: 1.1, n: 3 },
+  dynamite: { name: '炸药包', desc: '放在小匠脚下，敌人踩到就炸，周围敌人损失 70% 最大生命，头目和首领 15%', color: '#ffb03a', price: 0.8, r: 2.4, pct: 0.7, bigPct: 0.15, near: 1.1 },
+};
+// demolish circle next to every tower: stand in it to tear the tower down and get part of its cost back
+export const DEMOLISH = { dwell: 1.5, refund: 0.5 };
+export const ITEM_ORDER = ['freeze', 'meteor', 'rage', 'repair', 'dynamite'];
+// base price per level (about 4% of what a level pays in total), refresh = base x refresh x (1 + grow x refreshes so far)
+export const SHOP = { slots: 3, dwell: 1, base: { 2: 60, 3: 75, 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320 }, refresh: 0.3, grow: 0.5, traps: 4 };
+

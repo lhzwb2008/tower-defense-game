@@ -1,6 +1,6 @@
 // DOM UI: menus, level select, perks, settings, pause, results and the in-game HUD.
-import { ICON, AFFIX_ICON, BUFF_ICON } from './icons.js';
-import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS } from '../core/defs.js';
+import { ICON, AFFIX_ICON, BUFF_ICON, ITEM_ICON } from './icons.js';
+import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS, ITEMS, SHOP, DEMOLISH } from '../core/defs.js';
 import { LEVELS } from '../core/levels.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
 import { nameProblem, hasProgress, NAME_MAX } from '../core/progress.js';
@@ -54,6 +54,7 @@ export class UI {
       else if (a === 'pause') this.app.pause();
       else if (a === 'full') this.app.fullscreen();
       else if (a === 'mute') this.app.toggleMute();
+      else if (a === 'item') this.app.useItem(+e.target.closest('[data-a]').dataset.i);
     });
     H.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .minimap')) e.stopPropagation(); });
     root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) app.sound('click'); });
@@ -498,6 +499,7 @@ export class UI {
       <div class="hint hidden" data-r="hint"><i>${ICON.hand}</i><span data-r="hintTxt"></span></div>
       <div class="marker hidden" data-r="marker">${ICON.arrowDown}</div>
       <div class="tags" data-r="tags"></div>
+      <div class="items hidden" data-r="items">${Array.from({ length: SHOP.slots }, (_, i) => `<button class="islot empty" data-a="item" data-i="${i}"><i></i><kbd>${i + 1}</kbd></button>`).join('')}</div>
       <div class="keys">${t('hud.keys')}</div>`;
     this.r = {};
     H.querySelectorAll('[data-r]').forEach((e) => { this.r[e.dataset.r] = e; });
@@ -553,7 +555,21 @@ export class UI {
       tg.append(el);
       this.tags.set(p.id, { el, key: '', x: -1, y: -1, vis: null });
     }
+    // one price tag under each tower-choice circle
+    this.cellTags = new Map();
+    for (const p of sim.pads) if (p.cells.length > 1) this.cellTags.set(p.id, p.cells.map(() => { const el = h('div', 'tag cell-tag'); el.style.display = 'none'; tg.append(el); return { el, key: '', vis: false, x: -1, y: -1 }; }));
+    this.demoEls = sim.pads.map(() => { const el = h('div', 'tag demo-tag'); el.style.display = 'none'; tg.append(el); return { el, key: '', vis: false, x: -1, y: -1 }; });
+    this.shopEls = null;
+    if (sim.shop) {
+      const cells = sim.shop.cells.map(() => { const el = h('div', 'tag shop-tag'); tg.append(el); return { el, key: '', vis: null, x: -1, y: -1 }; });
+      const title = h('div', 'tag shop-title', t('shop.title'));
+      tg.append(title);
+      this.shopEls = { cells, title: { el: title, vis: null, x: -1, y: -1 } };
+    }
+    this.r.items.classList.toggle('hidden', !sim.shop);
+    this.cache._items = null;
     this.chestTags = [];
+
     for (let i = 0; i < 4; i++) {
       const el = h('div', 'tag chest-tag', `${ICON.chest}<b></b>`);
       el.style.display = 'none';
@@ -625,9 +641,60 @@ export class UI {
     this.padCard(s);
   }
 
+  // standing in a shop circle: what it sells and the buy progress
+  shopCard() {
+    const sim = this.sim, b = sim.builder, c = b.shopCell, card = this.r.card;
+    if (this.cache._card !== 2) { this.cache._card = 2; card.classList.remove('hidden'); }
+    const act = sim.shopAction(c);
+    const id = act.item || null;
+    const key = 'shop:' + c.kind + ':' + (id || act.kind) + ':' + act.cost;
+    if (this.cache._ckey !== key) {
+      this.cache._ckey = key;
+      this.r.cimg.innerHTML = `<i class="citem" style="--c:${id ? ITEMS[id].color : '#ffd23a'}">${id ? ITEM_ICON[id] : ICON.retry}</i>`;
+      this.r.cname.textContent = c.kind === 'refresh' ? t('shop.refresh') : id ? ITEMS[id].name : t('shop.sold');
+      this.r.clv.textContent = t('shop.title');
+      this.r.ccost.innerHTML = act.cost != null ? `${ICON.coin}<b>${act.cost}</b>` : '';
+      this.r.cstats.innerHTML = c.kind === 'refresh' ? t('shop.refreshDesc') : id ? ITEMS[id].desc : t('shop.soldDesc');
+    }
+    let msg, fill = 0, cls = '';
+    if (act.kind === 'sold') { msg = t('shop.soldMsg'); cls = 'lock'; }
+    else if (act.kind === 'full') { msg = t('shop.full'); cls = 'deny'; }
+    else if (b.shopLock === c) { msg = t('shop.again'); cls = 'lock'; }
+    else if (b.blocked) { msg = t('pad.poor', { n: act.cost - Math.floor(sim.gold) }); cls = 'deny'; }
+    else if (b.dwell > 0) { fill = b.dwell; msg = c.kind === 'refresh' ? t('shop.refreshing') : t('shop.buying'); cls = 'go'; }
+    else msg = t('pad.still');
+    this.set('cmsg', msg);
+    this.r.cfill.style.transform = `scaleX(${fill.toFixed(3)})`;
+    if (this.cache._ccls !== cls) { this.cache._ccls = cls; card.dataset.s = cls; }
+  }
+  // standing in a demolish circle
+  demoCard() {
+    const sim = this.sim, b = sim.builder, p = b.demoPad, card = this.r.card;
+    if (this.cache._card !== 3) { this.cache._card = 3; card.classList.remove('hidden'); }
+    const n = Math.round(p.tower.spent * DEMOLISH.refund), key = 'demo:' + p.id + ':' + p.t + ':' + n;
+    if (this.cache._ckey !== key) {
+      this.cache._ckey = key;
+      this.r.cimg.innerHTML = this.img('tower', p.t);
+      this.r.cname.textContent = t('demo.title', { t: p.def.name });
+      this.r.clv.textContent = `Lv${p.tower.lv + 1}`;
+      this.r.ccost.innerHTML = `${ICON.coin}<b>+${n}</b>`;
+      this.r.cstats.innerHTML = t('demo.desc', { p: Math.round(DEMOLISH.refund * 100) });
+    }
+    let msg, fill = 0, cls = 'deny';
+    if (b.demoLock === p) msg = t('shop.again');
+    else if (b.dwell > 0) { fill = b.dwell; msg = t('demo.going'); }
+    else msg = t('demo.still', { s: DEMOLISH.dwell });
+    this.set('cmsg', msg);
+    this.r.cfill.style.transform = `scaleX(${fill.toFixed(3)})`;
+    if (this.cache._ccls !== cls) { this.cache._ccls = cls; card.dataset.s = cls; }
+  }
   padCard(s) {
     const sim = this.sim, b = sim.builder;
+    if (b.shopCell) return this.shopCard();
+    if (b.demoPad && b.demoPad.tower) return this.demoCard();
+    if (this.cache._card >= 2) { this.cache._card = null; this.cache._ckey = null; }
     const pad = b.onPad || s.nearPad;
+
     const card = this.r.card;
     if (!pad) { if (this.cache._card !== 0) { this.cache._card = 0; card.classList.add('hidden'); } return; }
     if (this.cache._card !== 1) { this.cache._card = 1; card.classList.remove('hidden'); }
@@ -674,24 +741,86 @@ export class UI {
       let key, html, cls = 'tag';
       if (tw && tw.broken) { key = 'R'; html = `${ICON.wrench}<b>${t('tag.repair')}</b>`; cls += ' broken'; }
       else if (!p.open) { key = 'L' + p.u; html = `${ICON.lock}<span>${typeof p.u === 'number' ? t('tag.wave', { n: p.u }) : t('tag.locked')}</span>`; cls += ' locked'; }
-      else if (split) {
-        // one row under the spot: each cell's tower and price, left to right like the cells; the one Tinker stands on lights up
-        const here = b.onPad === p ? p.opts.indexOf(p.t) : -1;
-        key = 'S' + here + p.opts.map((o) => +(sim.gold >= TOWERS[o].levels[0].cost)).join('');
-        html = p.opts.map((o, i) => `<span class="cc${i === here ? ' here' : ''}${sim.gold >= TOWERS[o].levels[0].cost ? '' : ' no'}">${this.img('tower', o, 'xs')}<b>${TOWERS[o].levels[0].cost}</b></span>`).join('');
-        cls += ' cells-row';
-        if (it.row) { it.x = it.row.x; it.y = it.row.y; it.on = it.row.on; }
-      }
+      else if (split) { key = 'none'; this.cellPrices(p, it.cells); } // the circles carry the prices
       else if (!tw) { const ok = sim.gold >= act.cost; key = 'B' + act.cost + ok; html = `${ICON.coin}<b>${act.cost}</b>`; cls += ok ? ' ok' : ' no'; }
       else if (act && near) { const ok = sim.gold >= act.cost; key = 'U' + act.cost + ok + tw.lv; html = `${ICON.up}<b>${act.cost}</b>`; cls += ' up' + (ok ? ' ok' : ' no'); }
       else if (p.def.kind === 'mine' && tw.store > 0) { key = 'M' + tw.store; html = `${ICON.coin}<b>${tw.store}</b>`; cls += ' mine'; }
       else key = 'none';
-      const vis = it.on && key !== 'none' && (b.onPad !== p || split);
+      if (!split && this.cellTags.has(p.id)) this.cellPrices(p, null);
+      const vis = it.on && key !== 'none' && b.onPad !== p;
       if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
       if (!vis) continue;
       if (key !== T.key) { T.key = key; T.el.className = cls; T.el.innerHTML = html; }
       if (Math.abs(it.x - T.x) > 0.5 || Math.abs(it.y - T.y) > 0.5) { T.x = it.x; T.y = it.y; T.el.style.transform = `translate3d(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px, 0)`; }
     }
+  }
+
+  // the price under each circle of a tower choice (red when short of gold, gold when standing in it)
+  cellPrices(p, spots) {
+    const tags = this.cellTags.get(p.id), sim = this.sim, b = sim.builder;
+    tags.forEach((T, i) => {
+      const sp = spots && spots[i], vis = !!(sp && sp.on);
+      if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
+      if (!vis) return;
+      const c = p.cells[i], cost = TOWERS[c.t].levels[0].cost, ok = sim.gold >= cost, here = b.cell === c;
+      const key = cost + ':' + ok + here;
+      if (key !== T.key) { T.key = key; T.el.className = 'tag cell-tag' + (ok ? ' ok' : ' no') + (here ? ' here' : ''); T.el.innerHTML = `${ICON.coin}<b>${cost}</b>`; }
+      this.place(T, sp);
+    });
+  }
+  place(T, sp) {
+    if (Math.abs(sp.x - T.x) > 0.5 || Math.abs(sp.y - T.y) > 0.5) { T.x = sp.x; T.y = sp.y; T.el.style.transform = `translate3d(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px, 0)`; }
+  }
+  // shop: the price (or sold) under each circle, the refresh cost under its circle, the name over the stall
+  shopTags(spots, top) {
+    const E = this.shopEls, sim = this.sim, S = sim.shop, b = sim.builder;
+    if (!E) return;
+    S.cells.forEach((c, i) => {
+      const T = E.cells[i], sp = spots[i], vis = sp.on;
+      if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
+      if (!vis) return;
+      const act = sim.shopAction(c), here = b.shopCell === c;
+      let key, html, cls = 'tag shop-tag';
+      if (act.kind === 'sold') { key = 'sold'; html = `<span>${t('shop.sold')}</span>`; cls += ' sold'; }
+      else {
+        const ok = sim.gold >= act.cost;
+        key = act.kind + act.cost + ok + here;
+        html = (c.kind === 'refresh' ? `<i class="ri">${ICON.retry}</i>` : '') + `${ICON.coin}<b>${act.cost}</b>`;
+        cls += (ok ? ' ok' : ' no') + (here ? ' here' : '') + (c.kind === 'refresh' ? ' refresh' : '');
+      }
+      if (key !== T.key) { T.key = key; T.el.className = cls; T.el.innerHTML = html; }
+      this.place(T, sp);
+    });
+    const T = E.title;
+    if (top.on !== T.vis) { T.vis = top.on; T.el.style.display = top.on ? '' : 'none'; }
+    if (top.on) this.place(T, top);
+  }
+  // under each demolish circle: what tearing the tower down pays back (only near Tinker, to keep the map calm)
+  demoTags(spots) {
+    const sim = this.sim, b = sim.builder;
+    sim.pads.forEach((p, i) => {
+      const T = this.demoEls[i], sp = spots[i];
+      const vis = !!(sp && sp.on && p.tower && Math.hypot(p.demo.x - b.x, p.demo.z - b.z) < 4.5);
+      if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
+      if (!vis) return;
+      const n = Math.round(p.tower.spent * DEMOLISH.refund), here = b.demoPad === p, key = n + ':' + here;
+      if (key !== T.key) { T.key = key; T.el.className = 'tag demo-tag' + (here ? ' here' : ''); T.el.innerHTML = `<span>${t('demo.tag')}</span>${ICON.coin}<b>+${n}</b>`; }
+      this.place(T, sp);
+    });
+  }
+  // item slots at the bottom left
+  itemBar(sim) {
+    const key = sim.items.map((id) => id || '-').join(',');
+    if (this.cache._items === key) return;
+    this.cache._items = key;
+    this.r.items.querySelectorAll('.islot').forEach((el, i) => {
+      const id = sim.items[i];
+      el.classList.toggle('empty', !id);
+      el.style.setProperty('--c', id ? ITEMS[id].color : '');
+      el.querySelector('i').innerHTML = id ? ITEM_ICON[id] : '';
+      el.setAttribute('aria-label', id ? ITEMS[id].name : t('shop.empty'));
+      el.title = id ? `${ITEMS[id].name} · ${ITEMS[id].desc}` : t('shop.empty');
+    });
   }
 
   hint(text) {

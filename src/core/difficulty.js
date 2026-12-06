@@ -50,8 +50,8 @@ export function nextChallenge(p, nLevels) {
 
 // Per-level HP multipliers applied on top of DIFFS[id].hp (written by tools/tune.mjs --diff).
 export const HP_TUNE = {
-  normal: { 1: 1.04, 2: 0.99, 3: 0.93, 4: 0.97, 5: 0.89, 6: 0.78, 7: 0.71, 8: 0.76, 9: 0.78, 10: 0.86 },
-  hard: { 1: 0.8, 2: 0.82, 3: 0.72, 4: 0.78, 5: 0.78, 6: 0.73, 7: 0.51, 8: 0.67, 9: 0.57, 10: 0.55 },
+  normal: { 1: 1.03, 2: 0.99, 3: 0.96, 4: 1.25, 5: 0.88, 6: 1, 7: 0.83, 8: 0.86, 9: 0.93, 10: 0.88 },
+  hard: { 1: 0.86, 2: 0.82, 3: 0.72, 4: 0.84, 5: 0.81, 6: 0.76, 7: 0.65, 8: 0.78, 9: 0.7, 10: 0.6 },
 };
 
 // Wave ramp inside every level (all difficulties): the later the wave, the more enemies (same group

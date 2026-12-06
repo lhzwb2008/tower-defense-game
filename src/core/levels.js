@@ -12,7 +12,7 @@ const W = (bonus, ...groups) => ({ bonus, groups: groups.map(G) });
 export const LEVELS = [
   {
     id: 1, name: '晨曦村口', sub: '第一章 · 学会建造', theme: 'meadow', size: [32, 22],
-    gold: 120, lives: 20, prep: 16, hpScale: 0.87, growth: 0.05, tutorial: true,
+    gold: 120, lives: 20, prep: 16, hpScale: 0.89, growth: 0.05, tutorial: true,
     paths: [{ pts: [[-1, 5], [8, 5], [8, 15], [16, 15], [16, 7], [24, 7], [24, 13], [28.4, 13]] }],
     base: [29.7, 13], start: [26, 17.2],
     pads: [
@@ -38,7 +38,7 @@ export const LEVELS = [
   },
   {
     id: 2, name: '金麦田野', sub: '第二章 · 炮火洗地', theme: 'farm', size: [34, 25],
-    gold: 150, lives: 20, prep: 15, hpScale: 1.43, growth: 0.05,
+    gold: 150, lives: 20, prep: 15, hpScale: 1.46, growth: 0.05,
     paths: [{ pts: [[-1, 5], [9, 5], [9, 12], [3.5, 12], [3.5, 19.5], [15.5, 19.5], [15.5, 8], [24, 8], [24, 17], [29.5, 17]] }],
     base: [30.8, 17], start: [28, 21.2],
     pads: [
@@ -68,7 +68,7 @@ export const LEVELS = [
   },
   {
     id: 3, name: '霜雪松林', sub: '第三章 · 寒冰与狼群', theme: 'snow', size: [36, 25],
-    gold: 170, lives: 20, prep: 15, hpScale: 0.95, growth: 0.05,
+    gold: 170, lives: 20, prep: 15, hpScale: 1.01, growth: 0.05,
     paths: [{ pts: [[-1, 12], [7, 12], [7, 4], [18, 4], [18, 19.5], [28, 19.5], [28, 8.5], [32.5, 8.5]] }],
     base: [33.8, 8.5], start: [31.6, 13.4],
     pads: [
@@ -130,7 +130,7 @@ export const LEVELS = [
   },
   {
     id: 5, name: '黄沙遗迹', sub: '第五章 · 石像苏醒', theme: 'desert', size: [38, 26],
-    gold: 220, lives: 20, prep: 15, hpScale: 0.63, growth: 0.05,
+    gold: 220, lives: 20, prep: 15, hpScale: 0.62, growth: 0.05,
     paths: [{ pts: [[-1, 13], [7, 13], [7, 4], [19, 4], [19, 22], [30, 22], [30, 8], [34, 8]] }],
     base: [35.3, 8], start: [33.2, 13],
     pads: [
@@ -161,7 +161,7 @@ export const LEVELS = [
   },
   {
     id: 6, name: '风暴崖岸', sub: '第六章 · 空中来袭', theme: 'storm', size: [38, 26],
-    gold: 240, lives: 20, prep: 15, hpScale: 0.52, growth: 0.05,
+    gold: 240, lives: 20, prep: 15, hpScale: 0.49, growth: 0.05,
     paths: [{ pts: [[-1, 4], [11, 4], [11, 13], [4, 13], [4, 21.5], [22, 21.5], [22, 10], [33.8, 10]] }],
     air: [{ pts: [[-1, 15.5], [35, 10]] }, { pts: [[15, -1], [35, 10]] }],
     base: [35.1, 10], start: [33, 14.6],
@@ -194,7 +194,7 @@ export const LEVELS = [
   },
   {
     id: 7, name: '赤岩双峡', sub: '第七章 · 两线告急', theme: 'canyon', size: [40, 28],
-    gold: 260, lives: 20, prep: 14, hpScale: 0.61, growth: 0.05,
+    gold: 260, lives: 20, prep: 14, hpScale: 0.66, growth: 0.05,
     paths: [
       { pts: [[-1, 5], [11, 5], [11, 10.5], [23, 10.5], [23, 4.5], [33, 4.5], [33, 12.2], [36.6, 12.2]] },
       { pts: [[-1, 23], [11, 23], [11, 17.5], [23, 17.5], [23, 23.5], [33, 23.5], [33, 15.8], [36.6, 15.8]] },
@@ -232,7 +232,7 @@ export const LEVELS = [
   },
   {
     id: 8, name: '迷雾沼泽', sub: '第八章 · 烈焰净化', theme: 'swamp', size: [40, 28],
-    gold: 280, lives: 20, prep: 14, hpScale: 1.04, growth: 0.05,
+    gold: 280, lives: 20, prep: 14, hpScale: 1.09, growth: 0.05,
     paths: [{ pts: [[-1, 14], [8, 14], [8, 5], [18, 5], [18, 23], [28, 23], [28, 7.5], [35.6, 7.5]] }],
     base: [36.9, 7.5], start: [34.4, 12.2],
     pads: [
@@ -266,7 +266,7 @@ export const LEVELS = [
   },
   {
     id: 9, name: '熔岩之心', sub: '第九章 · 三路围城', theme: 'lava', size: [42, 30],
-    gold: 300, lives: 20, prep: 14, hpScale: 0.73, growth: 0.05,
+    gold: 300, lives: 20, prep: 14, hpScale: 0.7, growth: 0.05,
     paths: [
       { pts: [[-1, 4], [12, 4], [12, 15], [27, 15], [27, 24], [34, 24], [34, 9], [38.6, 9]] },
       { pts: [[-1, 15], [12, 15], [27, 15], [27, 24], [34, 24], [34, 9], [38.6, 9]] },
@@ -308,7 +308,7 @@ export const LEVELS = [
   },
   {
     id: 10, name: '暗影王座', sub: '终章 · 巨龙降临', theme: 'shadow', size: [42, 30],
-    gold: 320, lives: 20, prep: 14, hpScale: 0.73, growth: 0.05,
+    gold: 320, lives: 20, prep: 14, hpScale: 0.75, growth: 0.05,
     paths: [
       { pts: [[-1, 6], [8, 6], [8, 15], [18, 15], [18, 25], [27, 25], [27, 5], [34, 5], [34, 15], [38.6, 15]] },
       { pts: [[-1, 24], [8, 24], [8, 15], [18, 15], [18, 25], [27, 25], [27, 5], [34, 5], [34, 15], [38.6, 15]] },

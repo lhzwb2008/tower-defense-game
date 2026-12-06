@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Sim, DT } from './core/sim.js';
 import { buildLayout } from './core/layout.js';
-import { TOWERS, ENEMIES, AFFIXES, BUFFS, REPAIR_DWELL } from './core/defs.js';
+import { TOWERS, ENEMIES, AFFIXES, BUFFS, ITEMS, REPAIR_DWELL } from './core/defs.js';
 import { LEVELS } from './core/levels.js';
 import { DIFFS, nextChallenge } from './core/difficulty.js';
 import { World } from './gfx/world.js';
@@ -31,6 +31,9 @@ export class Game {
     this.sim = new Sim(L, { perks: app.save.d.perks, layout: this.lay, seed: (Date.now() % 100000) + L.id });
     const q = app.gfx.q;
     this.world = new World(app.gfx, this.lay, q);
+    this.world.buildShop(this.sim.shop);
+    this.syncShop();
+    this.trapViews = new Map();
     const sc = this.world.scene;
     this.fx = new FX(sc, q);
     this.enemyL = new EnemyLayer(sc, this.lay);
@@ -115,11 +118,22 @@ export class Game {
     }
     return best;
   }
+  tellShop() {
+    this.shopTold = true;
+    if (!this.app.save.seen('tip:shop')) this.ui.toast(t('shop.tip'), 'gold');
+  }
   tellChoose() {
     this.chooseTold = true;
     if (!this.app.save.seen('tip:choose')) this.ui.toast(t('g.chooseTip'), 'gold');
   }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
+  useItem(i) { if (this.state === 'play' && !this.sim.result) { this.sim.useItem(i); this.handleEvents(); } }
+  // shop circles show what is for sale
+  syncShop() {
+    const v = this.world.shopView, S = this.sim.shop;
+    if (!v || !S) return;
+    for (const cv of v.cells) if (cv.c.kind === 'item' && cv.id !== S.stock[cv.c.i]) this.world.setShopItem(cv, S.stock[cv.c.i]);
+  }
 
   // ---------------------------------------------------------------- helpers
   screen(x, y, z) {
@@ -327,6 +341,43 @@ export class Game {
         case 'summon': fx.summon(ev.e.x, ev.e.y, ev.e.z); this.sfx('summon', ev.e.x, ev.e.z); break;
         case 'heal': if (Math.random() < 0.5) for (const t of ev.tg) fx.heal(t.x, (t.flying ? t.y : 0) + t.def.h, t.z); break;
         case 'dwellStart': this.dwellTick = 0; break;
+        case 'shopBuy': {
+          const c = ev.cell, I = ITEMS[ev.item];
+          this.syncShop();
+          fx.sparkleUp(c.x, c.z, I.color, 22);
+          this.audio.play('chest');
+          this.float(t('shop.got', { n: I.name }), c.x, 2.2, c.z, 'big');
+          if (!this.once.has('item')) { this.once.add('item'); ui.toast(t(document.documentElement.classList.contains('is-touch') ? 'shop.useTouch' : 'shop.useKeys'), 'gold'); }
+          break;
+        }
+        case 'shopRefresh': {
+          this.syncShop();
+          const S = sim.shop;
+          if (!ev.free) { this.audio.play('unlock'); for (const c of S.cells) if (c.kind === 'item') fx.sparkleUp(c.x, c.z, '#ffffff', 10); }
+          break;
+        }
+        case 'itemNo': ui.toast(t('item.no.' + ev.why), 'warn'); break;
+        case 'item': {
+          const I = ITEMS[ev.item];
+          this.audio.play('powerup');
+          ui.banner(I.name, I.desc, 'buff');
+          if (ev.item === 'freeze') { for (const h of ev.hits.slice(0, 40)) fx.frost(h.x, (h.flying ? h.y : 0) + h.h * 0.5, h.z, 1.1, true); this.sfx('frost'); }
+          else if (ev.item === 'meteor') { fx.meteor(ev.x, 0.2, ev.z); ev.hits.slice(0, 16).forEach((h) => fx.meteor(h.x, h.flying ? h.y : 0.2, h.z)); fx.explosion(ev.x, ev.z, ev.r); this.shake(0.8); this.sfx('cannon', ev.x, ev.z); }
+          else if (ev.item === 'rage') for (const p of sim.pads) if (p.tower) fx.sparkleUp(p.x, p.z, I.color, 10);
+          else if (ev.item === 'repair') { const B = this.lay.base; fx.repair(B.x, B.z, 4); this.float('+' + ev.n, B.x, 4.2, B.z, 'big'); }
+          else if (ev.item === 'dynamite') this.sfx('fuse', ev.trap.x, ev.trap.z);
+          break;
+        }
+        case 'demolish': {
+          const p = ev.pad;
+          this.towers.remove(p);
+          fx.dust(p.x, p.z, 1.3);
+          this.sfx('crash', p.x, p.z);
+          this.shake(0.25);
+          this.float(t('g.demolished', { n: ev.refund }), p.x, 2.6, p.z, 'big');
+          break;
+        }
+        case 'trapBoom': fx.explosion(ev.x, ev.z, ev.r); fx.bombBlast(ev.x, 0.4, ev.z); this.shake(0.5); this.sfx('cannon', ev.x, ev.z); break;
         case 'win': case 'lose': break;
       }
     }
@@ -360,6 +411,7 @@ export class Game {
     this.projL.update(sim.projectiles, t, vdt > 0 ? this.fx : null);
     this.auras.update(sim.enemies, this.lay, t);
     this.chestL.update(sim.chests, this.lay, t);
+    this.updateTraps(t);
     const b = sim.builder;
     if (vdt > 0) {
       if (sim.buffs.rage > 0) for (const p of sim.pads) if (p.tower && !p.tower.broken && Math.random() < vdt * 6) this.fx.rage(p.x, 2.2 + p.tower.lv * 0.35, p.z);
@@ -422,8 +474,13 @@ export class Game {
       ui.hudFrame({ nearPad: near });
       // the first spot with a tower choice: say how to pick (once per player)
       if (!this.chooseTold && this.frame % 20 === 0 && this.choicePad()) this.tellChoose();
-      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on, row: p.cells.length > 1 && !p.tower ? this.screen(p.x, 0.2, p.z + 1.3) : null }; });
+      // the shop, the first time Tinker walks past it (once per player)
+      if (sim.shop && !this.shopTold && this.frame % 20 === 0 && Math.hypot(sim.shop.x - b.x, sim.shop.z - b.z) < 4.5) this.tellShop();
+      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on, cells: p.cells.length > 1 && !p.tower ? p.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)) : null }; });
       ui.padTags(items);
+      ui.demoTags(sim.pads.map((p) => (p.tower && p.demo ? this.screen(p.demo.x, 0, p.demo.z + p.demo.r + 0.1) : null)));
+      if (sim.shop) ui.shopTags(sim.shop.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)), this.screen(sim.shop.x, 2.6, sim.shop.z));
+      ui.itemBar(sim);
       ui.chestMarks(sim.chests.map((c) => { const s = this.screen(c.x, 1.9, c.z); return { x: s.x, y: s.y, on: s.on, left: c.life - c.t }; }));
       if (this.frame % 3 === 0) {
         const hw = rig.viewHalf() * rig.cam.aspect * 0.55, hh = rig.viewHalf() * 0.62;
@@ -433,7 +490,35 @@ export class Game {
     }
   }
 
+  // dynamite on the road: one mesh per trap, bobbing a little, fuse sparks once armed
+  updateTraps(time) {
+    const live = new Set();
+    for (const tr of this.sim.traps) {
+      live.add(tr.id);
+      let m = this.trapViews.get(tr.id);
+      if (!m) { m = this.world.trapMesh(); m.position.set(tr.x, this.lay.heightAt(tr.x, tr.z) + 0.25, tr.z); this.trapViews.set(tr.id, m); }
+      m.rotation.y = time * 0.8;
+      if (Math.random() < 0.25) this.fx.fuse(tr.x + 0.05, m.position.y + 0.4, tr.z);
+    }
+    for (const [id, m] of this.trapViews) if (!live.has(id)) { this.world.scene.remove(m); this.trapViews.delete(id); }
+  }
+  updateShop(dt) {
+    const v = this.world.shopView, S = this.sim.shop, b = this.sim.builder;
+    if (!v || !S) return;
+    for (const cv of v.cells) {
+      const here = b.shopCell === cv.c, u = cv.ringMat.uniforms;
+      const act = this.sim.shopAction(cv.c);
+      u.uOn.value = here ? 1 : 0;
+      u.uProg.value = here ? b.dwell : 0;
+      u.uBlocked.value = here && (b.blocked || act.kind === 'full') ? 1 : 0;
+      u.uLocked.value = act.kind === 'sold' ? 1 : 0;
+      cv.m.rotation.y += dt * 1.2;
+      cv.m.position.y = 0.9 + Math.sin(U.time.value * 2 + cv.c.i) * 0.08;
+      cv.m.scale.setScalar(here ? 1.15 + b.dwell * 0.3 : 1);
+    }
+  }
   updatePads(dt) {
+    this.updateShop(dt);
     const sim = this.sim, b = sim.builder;
     for (const pv of this.world.padViews) {
       const p = sim.pads.find((q) => q.id === pv.id);
@@ -447,9 +532,10 @@ export class Game {
       // broken towers pulse red at the base until repaired (the green fill shows repair progress)
       u.uBlocked.value = (on && b.blocked) || (p.tower && p.tower.broken && !(on && b.dwell > 0)) ? 1 : 0;
       const act = sim.padAction(p);
-      const split = pv.cells.length > 1 && !p.tower; // empty spot with a tower choice: the cells do the talking
-      pv.holo.visible = p.open && !p.tower && !split;
-      pv.ring.visible = !split;
+      // empty spot with a tower choice: the circles around it pick the tower; the spot shows the one picked
+      const split = pv.cells.length > 1 && !p.tower;
+      const picking = split && on;
+      pv.holo.visible = p.open && !p.tower && (!split || picking);
       for (const c of pv.cells) {
         c.g.visible = split;
         if (!split) continue;
@@ -460,7 +546,8 @@ export class Game {
         cu.uBlocked.value = here && b.blocked ? 1 : 0;
         c.holo.rotation.y += dt * 0.6;
         c.holoMat.uniforms.uAlpha.value = p.open && sim.gold >= TOWERS[c.t].levels[0].cost ? 1 : 0.4;
-        c.holo.scale.setScalar(c.s * (here ? 1.12 + b.dwell * 0.35 : 1));
+        c.holo.scale.setScalar(c.s * (here ? 1.15 : 1));
+        c.tileMat.opacity = !p.open ? 0.12 : here ? 0.5 : 0.3;
       }
       if (pv.holo.visible) {
         pv.holo.rotation.y += dt * 0.6;
@@ -468,6 +555,13 @@ export class Game {
         pv.holoMat.uniforms.uAlpha.value = afford ? 1 : 0.45;
         const s = on ? 0.68 + b.dwell * 0.32 : 0.62;
         pv.holo.scale.setScalar(s);
+      }
+      if (pv.demo) {
+        pv.demo.g.visible = !!p.tower;
+        const du = pv.demo.ringMat.uniforms, here = b.demoPad === p;
+        du.uOn.value = here ? 1 : 0;
+        du.uProg.value = here ? b.dwell : 0;
+        pv.demo.tileMat.opacity = here ? 0.5 : 0.22;
       }
       if (pv.pop != null) {
         pv.pop += dt;

@@ -5,15 +5,19 @@ import { RNG, fbm, smoothstep, clamp } from './rng.js';
 
 export const WATER_Y = -0.28;
 export const PAD_R = 1.35;
-// A build spot with a tower choice is split into cells, one per tower (difficulty.js padOptions):
-// standing on a cell builds its tower. The cells sit in a row from left to right (default first), so the
-// choice reads at a glance. r = cell radius.
-const CELL_AT = { 2: { dx: 0.64, r: 0.56 }, 3: { dx: 0.86, r: 0.42 } };
-export function padCells(x, z, opts) {
-  const L = CELL_AT[opts.length];
-  if (!L) return [{ t: opts[0], x, z, r: PAD_R }];
-  return opts.map((t, i) => ({ t, x: x + (i - (opts.length - 1) / 2) * L.dx * (opts.length === 2 ? 2 : 1), z, r: L.r }));
-}
+// A build spot with a tower choice (difficulty.js padOptions) gets one standing circle per tower around its
+// upper side (screen up = -z), left to right with the default first; standing in a circle builds that tower
+// on the spot itself. The arc turns away from roads, water and other spots when "up" has no room.
+export const CELL_R = 0.62;      // standing circle radius
+export const CELL_D = 2.3;       // circle centre to spot centre
+// demolish circle next to every spot (sim.js demolish): small, down and to the right, outside the upgrade reach
+export const DEMO_R = 0.46, DEMO_D = 2.5;
+const CELL_SPREAD = { 2: 0.62, 3: 0.92 }; // radians between neighbouring circles
+// item shop next to the castle (sim.js shop): a stall with the item circles in an arc in front of it (+z,
+// toward the camera) and the refresh circle at its side
+export const SHOP_D = 2.1;
+const SHOP_ARC = [-0.95, 0, 0.95], SHOP_REFRESH = 1.95; // angles from +z
+const dirUp = (a) => [Math.sin(a), -Math.cos(a)];       // a = 0: up the screen (-z)
 
 export function buildLayout(L) {
   const [W, H] = L.size;
@@ -68,6 +72,7 @@ export function buildLayout(L) {
     let m = smoothstep(halfW + 0.3, halfW + 2.2, pathDist(x, z));
     for (const p of L.pads) m = Math.min(m, smoothstep(PAD_R + 0.2, PAD_R + 1.6, Math.hypot(x - p.x, z - p.z)));
     m = Math.min(m, smoothstep(2.6, 4.5, Math.hypot(x - base.x, z - base.z)));
+    for (const c of rings) m = Math.min(m, smoothstep(c.r + 0.15, c.r + 1.2, Math.hypot(x - c.x, z - c.z)));
     return m;
   }
 
@@ -101,6 +106,90 @@ export function buildLayout(L) {
   for (const p of props) { const r = PROP_R[p.t] ?? 1; if (r > 0) colliders.push({ x: p.x, z: p.z, r }); }
   colliders.push({ x: base.x, z: base.z, r: 1.75 });
 
+  // ---------- standing circles (tower choice, shop) ----------
+  const rings = []; // every circle placed so far, for spacing and for keeping decor off them
+  // strict: clear of the road shoulder and off hills; relaxed (crowded spots): may touch the shoulder
+  function circleOk(x, z, r, strict, skipPad) {
+    if (x < r + 0.5 || z < r + 0.5 || x > W - r - 0.5 || z > H - r - 0.5) return false;
+    if (pathDist(x, z) < halfW + (strict ? r + 0.2 : r * 0.55 + 0.15)) return false;
+    if (lakeDepth(x, z) > 0.02) return false;
+    for (let k = 0; k < 6; k++) { const a = k * 1.047, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (lakeDepth(px, pz) > 0.02 || isWater(px, pz)) return false; }
+    for (const p of L.pads) if (p !== skipPad && Math.hypot(x - p.x, z - p.z) < PAD_R + r + 0.35) return false;
+    for (const c of rings) if (Math.hypot(x - c.x, z - c.z) < c.r + r + 0.25) return false;
+    for (const c of colliders) if (Math.hypot(x - c.x, z - c.z) < c.r + r + 0.3) return false;
+    if (strict) for (const hl of hills) if (Math.hypot(x - hl.x, z - hl.z) < hl.r + 1.4 + r) return false;
+    if (Math.hypot(x - L.start[0], z - L.start[1]) < r + 0.5) return false;
+    return true;
+  }
+  const TURNS = [0]; for (let k = 1; k <= 12; k++) TURNS.push(k * 0.26, -k * 0.26); // preferred direction first
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // n circles at distance D around (x, z): an even arc facing `face` if one fits, else free directions
+  // closest to `face` (at least `gap` apart). at(a, D) -> circle centre for angle a. Sorted left to right.
+  function ring(n, spread, D, face, at, strict, skipPad, R = CELL_R) {
+    const ok = (a) => { const [x, z] = at(a, D); return circleOk(x, z, R, strict, skipPad); };
+    for (const turn of TURNS) {
+      const as = Array.from({ length: n }, (_, i) => face + turn + (i - (n - 1) / 2) * spread);
+      if (as.every(ok)) return as;
+    }
+    const gap = 2 * Math.asin(Math.min(1, (2 * R + 0.3) / (2 * D)));
+    const free = [];
+    for (let k = 0; k < 72; k++) { const a = face + wrap((k / 72) * 6.2832); if (ok(a)) free.push(a); }
+    free.sort((p, q) => Math.abs(wrap(p - face)) - Math.abs(wrap(q - face)));
+    const pick = [];
+    for (const a of free) if (pick.every((q) => Math.abs(wrap(a - q)) >= gap)) { pick.push(a); if (pick.length === n) break; }
+    return pick.length === n ? pick : null;
+  }
+  const padCells = new Map();
+  for (const p of L.pads) {
+    const opts = p.opts || [p.t];
+    if (opts.length < 2) continue;
+    const at = (a, D) => { const [dx, dz] = dirUp(a); return [p.x + dx * D, p.z + dz * D]; };
+    let as = null, D = 0;
+    for (const strict of [true, false]) for (const d of [CELL_D, CELL_D + 0.35, CELL_D + 0.7]) if (!as) { as = ring(opts.length, CELL_SPREAD[opts.length] || 0.8, d, 0, at, strict, p); D = d; }
+    if (!as) continue; // no room around this spot: it keeps its default tower (level-check reports it)
+    as.sort((p2, q) => at(p2, D)[0] - at(q, D)[0]); // left to right on screen, the default first
+    const cs = opts.map((t, i) => { const [x, z] = at(as[i], D); return { t, x, z, r: CELL_R }; });
+    rings.push(...cs);
+    padCells.set(p.id, cs);
+  }
+  const padDemo = new Map();
+  if (L.demolish !== false) for (const p of L.pads) {
+    const at = (a, D) => { const [dx, dz] = dirUp(a); return [p.x + dx * D, p.z + dz * D]; };
+    let as = null, D = 0;
+    for (const strict of [true, false]) for (const d of [DEMO_D, DEMO_D + 0.4]) if (!as) { as = ring(1, 0, d, 2.36, at, strict, p, DEMO_R); D = d; }
+    if (!as) continue;
+    const [x, z] = at(as[0], D);
+    const c = { x, z, r: DEMO_R };
+    rings.push(c);
+    padDemo.set(p.id, c);
+  }
+  let shop = null;
+  if (L.shop !== false) {
+    // the castle (4 units tall) hides what stands just behind it (up the screen, -z)
+    const hidden = (x, z, r) => z < base.z + 0.5 && base.z - z < 5 + r && Math.abs(x - base.x) < 2.2 + r;
+    const okAt = (x, z, r, strict) => !hidden(x, z, r) && circleOk(x, z, r, strict);
+    const cand = [];
+    for (let r = 3.2; r <= 12; r += 0.3) for (let a = 0; a < 6.28; a += 0.12) cand.push([base.x + Math.cos(a) * r, base.z + Math.sin(a) * r]);
+    cand.sort((p, q) => Math.hypot(p[0] - base.x, p[1] - base.z) - Math.hypot(q[0] - base.x, q[1] - base.z));
+    // the item arc faces the camera (+z) when it can, else turns up to 180 degrees; the refresh circle sits beside it
+    const TURN = [0]; for (let k = 1; k <= 12; k++) TURN.push(k * 0.26, -k * 0.26);
+    search: for (const strict of [true, false]) for (const D of [SHOP_D, SHOP_D - 0.25]) for (const [x, z] of cand) {
+      if (x < 2 || z < 2 || x > W - 2 || z > H - 2 || pathDist(x, z) < halfW + 1.1) continue;
+      if (!okAt(x, z, 0.95, strict)) continue;
+      const at = (a) => [x + Math.sin(a) * D, z + Math.cos(a) * D]; // a = 0: toward the camera (+z)
+      for (const turn of TURN) {
+        const as = SHOP_ARC.map((a) => a + turn);
+        if (!as.every((a) => okAt(...at(a), CELL_R, strict))) continue;
+        const side = [SHOP_REFRESH, -SHOP_REFRESH, SHOP_REFRESH + 0.4, -SHOP_REFRESH - 0.4].map((a) => a + turn).find((a) => okAt(...at(a), CELL_R, strict));
+        if (side == null) continue;
+        const cells = [...as.map((a, i) => ({ kind: 'item', i, a })), { kind: 'refresh', i: 3, a: side }].map((c) => { const [cx, cz] = at(c.a); return { kind: c.kind, i: c.i, x: cx, z: cz, r: CELL_R }; });
+        shop = { x, z, r: 0.95, face: turn, cells };
+        break search;
+      }
+    }
+    if (shop) { rings.push(...shop.cells, { x: shop.x, z: shop.z, r: shop.r }); colliders.push({ x: shop.x, z: shop.z, r: 0.8 }); }
+  }
+
   function clearOf(x, z, pad = 0) {
     if (x < 0.8 || z < 0.8 || x > W - 0.8 || z > H - 0.8) return false;
     if (pathDist(x, z) < halfW + 0.9 + pad) return false;
@@ -109,6 +198,7 @@ export function buildLayout(L) {
     if (Math.hypot(x - L.start[0], z - L.start[1]) < 1.6 + pad) return false;
     for (const p of props) if (Math.hypot(x - p.x, z - p.z) < (PROP_R[p.t] ?? 1) + 0.8 + pad) return false;
     if (lakeDepth(x, z) > 0.05) return false;
+    for (const c of rings) if (Math.hypot(x - c.x, z - c.z) < c.r + 0.5 + pad) return false;
     return true;
   }
   const spaced = (x, z, list, dmin) => { for (const o of list) if ((o.x - x) ** 2 + (o.z - z) ** 2 < dmin * dmin) return false; return true; };
@@ -177,6 +267,6 @@ export function buildLayout(L) {
     return walk[j * ww + i] === 1;
   }
 
-  return { W, H, L, paths, air, airExplicit, lakes, hills, base, props, decor, colliders, seed,
+  return { W, H, L, padCells, padDemo, shop, rings, paths, air, airExplicit, lakes, hills, base, props, decor, colliders, seed,
     heightAt, isWater, lakeDepth, pathDist, flatMask, walkable, walk, WG, ww, wh, halfW };
 }

@@ -1,12 +1,13 @@
 // Scripted player used for balance testing (and usable as an attract-mode demo).
 // skill 'good': chases coins mid-wave and saves for strong builds; 'casual': only spends what it has
 // and leaves mid-wave coins on the ground (they are vacuumed at wave end).
-import { TOWERS, ENEMIES } from './defs.js';
+import { TOWERS, ENEMIES, ITEMS } from './defs.js';
 import { PAD_R } from './layout.js';
 
 export class Bot {
   constructor(sim, skill = 'good') {
     this.sim = sim;
+    sim.noDemolish = true; // bots keep what they build (they could idle inside a demolish circle)
     this.skill = skill;
     this.t = 0;
     this.think = 0;
@@ -177,6 +178,7 @@ export class Bot {
     this.think -= dt;
     if (this.think <= 0) {
       this.think = this.skill === 'casual' ? 1.2 : 0.3;
+      this.useItems();
       this.plan();
     }
     // follow the route
@@ -194,6 +196,53 @@ export class Bot {
     if (Math.hypot(s.input.x, s.input.z) > 0.1 && moved < 0.5 * dt) this.stuck += dt; else this.stuck = 0;
     this.lastPos.x = b.x; this.lastPos.z = b.z;
     if (this.stuck > 0.6) { this.stuck = 0; this.route = []; this.goal = null; this.think = 0; }
+  }
+
+  // items in the slots: 'good' waits for the moment they matter most, 'casual' fires them off early
+  useItems() {
+    const s = this.sim;
+    if (!s.items.some(Boolean)) return;
+    const alive = s.enemies.filter((e) => e.alive);
+    const left = (e) => e.path.length - e.s;
+    const good = this.skill === 'good';
+    for (let i = 0; i < s.items.length; i++) {
+      const id = s.items[i];
+      if (!id || s.itemBlock(id)) continue;
+      let go = false;
+      if (id === 'repair') go = s.lives <= s.maxLives - ITEMS.repair.n;
+      else if (!good) go = alive.length >= 4;
+      else {
+        const close = alive.filter((e) => left(e) < 10);
+        const bigNear = alive.some((e) => e.big && left(e) < 14);
+        if (id === 'freeze') go = bigNear || close.length >= 6;
+        else if (id === 'rage') go = alive.length >= 12 || alive.some((e) => e.big);
+        else if (id === 'meteor' && alive.length) {
+          let front = alive[0];
+          for (const e of alive) if (left(e) < left(front)) front = e;
+          const n = alive.filter((e) => (e.x - front.x) ** 2 + (e.z - front.z) ** 2 < ITEMS.meteor.r ** 2).length;
+          go = n >= 5 || (front.big && left(front) < 12);
+        }
+      }
+      if (go && s.useItem(i)) return; // one per think
+    }
+  }
+  // a shop circle worth walking to with gold left over after the dearest build or upgrade still to come
+  shopGoal() {
+    const s = this.sim;
+    if (!s.shop || !s.items.includes(null)) return null;
+    let reserve = 0;
+    for (const p of s.pads) { const a = s.padAction(p); if (a && a.kind !== 'repair' && p.open) reserve = Math.max(reserve, a.cost); }
+    if (this.skill === 'casual') reserve *= 1.5;
+    const want = (id) => id && id !== 'dynamite' && (id !== 'repair' || s.lives <= s.maxLives - 5);
+    let best = null, bp = Infinity;
+    for (const c of s.shop.cells) {
+      if (c.kind !== 'item' || !want(s.shop.stock[c.i])) continue;
+      const pr = s.itemPrice(s.shop.stock[c.i]);
+      if (pr < bp && s.gold - pr >= reserve) { bp = pr; best = c; }
+    }
+    if (best) return best;
+    const rc = s.refreshCost(), cell = s.shop.cells.find((c) => c.kind === 'refresh');
+    return this.skill === 'good' && s.gold - rc - s.shop.base * 1.2 >= reserve ? cell : null;
   }
 
   // broken tower worth repairing first (value per distance), or null
@@ -237,6 +286,8 @@ export class Bot {
         const a = Math.atan2(b.x - p.x, b.z - p.z);
         goal = { x: p.x + Math.sin(a) * 1.25, z: p.z + Math.cos(a) * 1.25, stand: true, pad: p };
       } else { const c = p.cells?.[0] || p; goal = { x: c.x, z: c.z, stand: true, pad: p }; } // the default cell
+    } else if ((goal = this.shopGoal())) {
+      goal = { x: goal.x, z: goal.z, stand: true };
     } else {
       const chase = this.skill === 'good' || s.phase === 'prep';
       let best = null, bv = 0;

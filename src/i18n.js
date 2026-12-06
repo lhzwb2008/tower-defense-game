@@ -3,7 +3,7 @@
 // Game data (tower, enemy, level, difficulty, perk names) is written in Chinese in core/*.js, which the
 // Node tools and the cloud server also use; localizeData() swaps those fields in place for English and
 // restores them for Chinese.
-import { TOWERS, ENEMIES, AFFIXES, BUFFS } from './core/defs.js';
+import { TOWERS, ENEMIES, AFFIXES, BUFFS, ITEMS } from './core/defs.js';
 import { LEVELS } from './core/levels.js';
 import { DIFFS } from './core/difficulty.js';
 import { PERKS } from './core/progress.js';
@@ -93,14 +93,14 @@ const S = {
   'help.title': ['玩法说明', 'How to play'],
   'help.1': ['<strong>移动小匠</strong>：手机拖动屏幕任意位置（虚拟摇杆），电脑用 WASD / 方向键。滚轮或双指缩放视角。',
     '<strong>Move Tinker</strong>: on phones, drag anywhere on the screen (virtual joystick); on computers, use WASD / arrow keys. Scroll or pinch to zoom.'],
-  'help.2': ['<strong>建造与升级</strong>：走到发光的建筑位上<em>站稳 {b} 秒</em>，金币足够就会建造防御塔。从第 2 关起，空建筑位分成 2 个<em>格子</em>（第 5 关起 3 个），每格一种塔，站在哪个格子上就建哪座。建好后离开再回来站在塔旁，可以继续升级（最多 3 级）。',
-    '<strong>Build and upgrade</strong>: walk onto a glowing build spot and <em>stand still for {b} s</em>. If you have enough gold, a tower goes up. From level 2, empty spots are split into two <em>cells</em> (three from level 5), one tower each: stand on the cell of the tower you want. Step off, then stand next to the tower again to upgrade it (up to level 3).'],
+  'help.2': ['<strong>建造与升级</strong>：走到发光的建筑位上<em>站稳 {b} 秒</em>，金币足够就会建造防御塔。从第 2 关起，空建筑位旁边有 2 个<em>站位圈</em>（第 5 关起 3 个），每个圈一种塔，站进哪个圈就在建筑位上建哪座。建好后离开再回来站在塔旁，可以继续升级（最多 3 级）。想换塔就站进塔旁红色的<em>拆除圈</em>，退还一半花费后重新选。',
+    '<strong>Build and upgrade</strong>: walk onto a glowing build spot and <em>stand still for {b} s</em>. If you have enough gold, a tower goes up. From level 2, empty spots have two <em>circles</em> beside them (three from level 5), one tower each: stand in the circle of the tower you want and it goes up on the spot. Step off, then stand next to the tower again to upgrade it (up to level 3). To swap a tower, stand in the red <em>demolish circle</em> beside it: you get half its cost back and can pick again.'],
   'help.3': ['<strong>赚金币</strong>：塔和小匠击败敌人会掉落金币，靠近自动吸取；每波结束时地上的金币会自动飞回。金矿会持续产出金币，存满就停工，记得常去收。',
     '<strong>Earn gold</strong>: defeated enemies drop gold; walk close to collect it. Gold left on the ground flies back to you when a wave ends. Gold Mines keep digging until they are full, so collect often.'],
   'help.4': ['<strong>克制关系</strong>：铁甲兵怕魔法（雷电塔）和巨弩，魔盾卫士怕物理（箭塔、炮塔、巨弩）；飞行单位只有箭塔、霜冻塔、雷电塔、巨弩打得到。',
     '<strong>Counters</strong>: Iron Knights are weak to magic (Lightning Tower) and Ballistas; Spell Wardens are weak to physical damage (Arrow Tower, Cannon, Ballista). Only Arrow, Frost and Lightning Towers and Ballistas can hit flying enemies.'],
-  'help.5': ['<strong>解锁</strong>：灰色建筑位会在指定波次或建好某座塔后解锁。提前开战可以拿到额外金币（电脑按 Enter 或空格，越早奖励越多）。每关中途有<em>头目</em>，最后一波有<em>首领</em>，漏掉会扣好几点城堡生命。',
-    '<strong>Unlocks</strong>: grey build spots open at a set wave or after you build a certain tower. Calling a wave early earns bonus gold (press Enter or Space: the sooner, the more). Every level has a <em>mini boss</em> midway and a <em>boss</em> in the last wave, and letting one through costs several castle lives.'],
+  'help.5': ['<strong>解锁</strong>：灰色建筑位会在指定波次或建好某座塔后解锁。提前开战可以拿到额外金币（电脑按 Enter 或空格，越早奖励越多）。每关中途有<em>头目</em>，最后一波有<em>首领</em>，漏掉会扣好几点城堡生命。从第 2 关起，城堡旁有<em>道具商店</em>：站进圈里 1 秒就买下，最多带 3 个道具，点左下角的道具（电脑按 1 / 2 / 3）使用；商店每波免费换货，也可以花金币刷新。',
+    '<strong>Unlocks</strong>: grey build spots open at a set wave or after you build a certain tower. Calling a wave early earns bonus gold (press Enter or Space: the sooner, the more). Every level has a <em>mini boss</em> midway and a <em>boss</em> in the last wave, and letting one through costs several castle lives. From level 2 an <em>item shop</em> stands by the castle: stand in a circle for 1 s to buy, carry up to 3 items and use them from the bottom left (keys 1 / 2 / 3). The stock changes free every wave, or pay to refresh it.'],
   'help.6': ['<strong>难度</strong>：在「选择关卡」顶部切换<em>简单 / 中等 / 困难</em>，每个难度的星星分开计算，都能用来点天赋。中等和困难里：精英怪带<em>词缀</em>（疾风、坚盾、再生、霸体）；<em>爆破鬼</em>会把塔炸坏，坏掉的塔要站到旁边 {r} 秒免费修理；精英和首领会掉<em>宝箱</em>，捡到能触发战鼓、寒潮、金币雨、疾行或流星火雨。困难里首领还会摧毁防御塔。',
     '<strong>Difficulty</strong>: switch between <em>Easy / Normal / Hard</em> at the top of Levels. Stars count separately per difficulty, and all of them go toward perks. On Normal and Hard, elites have <em>traits</em> (Swift, Shielded, Regenerating, Unstoppable); <em>Bomb Imps</em> blow up towers, and standing next to a broken tower for {r} s repairs it for free; elites and bosses drop <em>chests</em> with War Drums, Cold Snap, Gold Rain, Haste or Meteor Shower. On Hard, bosses destroy towers too.'],
 
@@ -172,7 +172,32 @@ const S = {
   'hud.callEarly': ['立即开战 +{g}', 'Call early +{g}'],
   'hud.speed': ['加速', 'Speed'],
   'hud.pause': ['暂停', 'Pause'],
-  'hud.keys': ['WASD / 方向键 移动 · Enter / 空格 开战 · F 加速 · P 暂停', 'WASD / arrows move · Enter / Space start wave · F speed · P pause'],
+  'hud.keys': ['WASD / 方向键 移动 · Enter / 空格 开战 · 1 2 3 道具 · F 加速 · P 暂停', 'WASD / arrows move · Enter / Space start wave · 1 2 3 items · F speed · P pause'],
+  'shop.title': ['道具商店', 'Item Shop'],
+  'demo.tag': ['拆除', 'Demolish'],
+  'demo.title': ['拆除{t}', 'Demolish {t}'],
+  'demo.desc': ['退还这座塔总花费的 {p}%，建筑位空出来，可以重新选塔。', 'Refunds {p}% of what the tower cost; the spot is free to build again, any tower.'],
+  'demo.still': ['站稳 {s} 秒拆除', 'Stand still {s} s to demolish'],
+  'demo.going': ['拆除中…', 'Demolishing…'],
+  'g.demolished': ['已拆除 +{n}', 'Demolished +{n}'],
+  'shop.sold': ['已售', 'Sold'],
+  'shop.soldDesc': ['下一波开始时自动补货，也可以站进刷新圈花金币换一批。', 'Restocks when the next wave starts, or pay at the refresh circle.'],
+  'shop.soldMsg': ['已售出，等补货', 'Sold out, wait for restock'],
+  'shop.full': ['道具栏满了，先用掉一个', 'Item slots full: use one first'],
+  'shop.again': ['离开再站回来可以继续', 'Step out and back in to go again'],
+  'shop.buying': ['购买中…', 'Buying…'],
+  'shop.refresh': ['刷新商店', 'Refresh stock'],
+  'shop.refreshDesc': ['换一批新道具。每波开始时免费换货；手动刷新每次涨价。', 'Swap in new items. Free at every wave; each paid refresh costs more.'],
+  'shop.refreshing': ['刷新中…', 'Refreshing…'],
+  'shop.got': ['获得 {n}', 'Got {n}'],
+  'shop.empty': ['空道具栏', 'Empty slot'],
+  'shop.useTouch': ['道具放进了左下角，点一下就能使用', 'Your item is at the bottom left: tap it to use it'],
+  'shop.useKeys': ['道具放进了左下角，按 1 / 2 / 3 或点击使用', 'Your item is at the bottom left: press 1 / 2 / 3 or click it'],
+  'shop.tip': ['城堡旁是道具商店：站进圈里 1 秒就能买', 'The item shop by the castle: stand in a circle for 1 s to buy'],
+  'item.no.noFoe': ['现在没有敌人，留着等下用', 'No enemies right now, save it'],
+  'item.no.fullLife': ['城堡生命是满的', 'The castle is at full life'],
+  'item.no.farRoad': ['站到路边才能放炸药包', 'Stand by the road to drop dynamite'],
+  'item.no.traps': ['路上的炸药包够多了', 'Enough dynamite on the road already'],
   'pad.locked': ['未解锁', 'Locked'],
   'pad.broken': ['已损坏', 'broken'],
   'pad.max': ['满级', 'max'],
@@ -219,7 +244,7 @@ const S = {
   'chief.king': ['{name}之王', '{name} King'],
   'g.chiefIn': ['头目来袭', 'Mini boss incoming'],
   'g.chiefDown': ['击败头目！', 'Mini boss defeated!'],
-  'g.chooseTip': ['这个建筑位分成几个格子，每格一种塔：站在哪个格子上就建哪座', 'This spot is split into cells, one tower each: stand on the cell of the tower you want'],
+  'g.chooseTip': ['建筑位旁有几个站位圈，每个圈一种塔：站进哪个圈就建哪座', 'Each circle by the spot is one tower: stand in the circle of the tower you want'],
   'g.bossIn': ['首领来袭', 'Boss incoming'],
   'g.newEnemy': ['新敌人：{n} — {d}', 'New enemy: {n} — {d}'],
   'g.affixes': ['精英词缀 {list}', 'Elite traits: {list}'],
@@ -232,7 +257,7 @@ const S = {
   'g.bossDown': ['击败首领！', 'Boss defeated!'],
   'g.crit': ['暴击 {n}', 'Crit {n}'],
   'g.built': ['{t} 建成！', '{t} built!'],
-  'g.padOpen': ['新建筑位已解锁：{t}', 'New build spot: {t}'],
+  'g.padOpen': ['新的建筑位已解锁', 'A new build spot is open'],
   'g.wave': ['第 {n} 波', 'Wave {n}'],
   'g.newEnemies': ['新敌人：{list}', 'New: {list}'],
   'g.lastWave': ['最后一波！', 'Final wave!'],
@@ -310,6 +335,13 @@ const EN = {
     regen: { name: 'Regenerating', desc: 'heals 4% of its life per second, but not while burning' },
     unstop: { name: 'Unstoppable', desc: 'immune to slow, freeze and stun' },
   },
+  items: {
+    freeze: { name: 'Deep Freeze', desc: 'Freezes every enemy for 4 s (mini bosses and bosses 2 s)' },
+    meteor: { name: 'Meteor', desc: 'Strikes the enemy closest to the castle: enemies around it lose 50% of their max life (bosses 12%)' },
+    rage: { name: 'War Horn', desc: 'All towers attack 60% faster for 12 s' },
+    repair: { name: 'Castle Repair', desc: 'Castle lives +3' },
+    dynamite: { name: 'Dynamite', desc: "Dropped at Tinker's feet; blows up when an enemy steps on it: enemies around lose 70% of their max life (bosses 15%)" },
+  },
   buffs: {
     rage: { name: 'War Drums', desc: 'All towers attack 60% faster for 12 s' },
     freeze: { name: 'Cold Snap', desc: 'Freezes every enemy for 3 s' },
@@ -356,6 +388,7 @@ const TABLES = [
   [ENEMIES, 'enemies', ['name', 'desc']],
   [AFFIXES, 'affixes', ['name', 'desc']],
   [BUFFS, 'buffs', ['name', 'desc']],
+  [ITEMS, 'items', ['name', 'desc']],
   [DIFFS, 'diffs', ['name', 'desc', 'tags', 'invite']],
 ];
 const ZH = new Map(); // object -> its original Chinese fields

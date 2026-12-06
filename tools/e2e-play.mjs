@@ -1,10 +1,12 @@
-// In-level features: Enter starts the next wave (computers), mini bosses and bosses in every level, and the
-// tower choice on empty build spots (cells: stand on the one you want).
+// In-level features: Enter starts the next wave (computers), mini bosses and bosses in every level, the
+// tower choice on empty build spots (circles around the spot: stand in the one you want), the demolish
+// circle beside a tower, and the item shop by the castle with the item slots.
 // usage: node build.mjs && node tools/e2e-play.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
 import { LEVELS } from '../src/core/levels.js';
 import { applyDifficulty } from '../src/core/difficulty.js';
+import { buildLayout } from '../src/core/layout.js';
 
 let fails = 0;
 const t0 = Date.now();
@@ -21,6 +23,18 @@ for (const d of ['easy', 'normal', 'hard']) {
   check(`${d}: every level has a mini boss and a final boss`, bad.length === 0, bad.join(','));
   const noChoice = LEVELS.filter((L0) => L0.id >= 2 && !applyDifficulty(L0, d).pads.some((p) => p.opts.length >= 2)).map((L) => L.id);
   check(`${d}: from level 2 build spots offer a choice`, noChoice.length === 0, noChoice.join(','));
+}
+{
+  const bad = [];
+  for (const L0 of LEVELS) {
+    const L = applyDifficulty(L0, 'normal'), lay = buildLayout(L);
+    for (const p of L.pads) {
+      if (p.opts.length > 1 && (lay.padCells.get(p.id) || []).length !== p.opts.length) bad.push(`L${L.id}${p.id}:circles`);
+      if (!lay.padDemo.get(p.id)) bad.push(`L${L.id}${p.id}:demolish`);
+    }
+    if (!lay.shop) bad.push(`L${L.id}:shop`);
+  }
+  check('layout: every choice has its circles, every spot a demolish circle, every level room for the shop', bad.length === 0, bad.join(','));
 }
 check('level 1 (tutorial) has no choice', applyDifficulty(LEVELS[0], 'easy').pads.every((p) => p.opts.length === 1));
 check('level 5 offers three towers', applyDifficulty(LEVELS[4], 'easy').pads.filter((p) => p.t !== 'mine').every((p) => p.opts.length === 3));
@@ -79,50 +93,125 @@ try {
     await close(`chief ${kind}`, B);
   }
 
-  // ------------------------------------------------ tower choice: stand on the cell of the tower you want
-  // price chips of the visible cell rows (one per cell)
-  const cells = (p) => p.evaluate(() => [...document.querySelectorAll('.hud .tag.cells-row')].filter((e) => e.style.display !== 'none').flatMap((e) => [...e.querySelectorAll('.cc')]).map((e) => ({ text: e.innerText.trim(), here: e.classList.contains('here') })));
+  // ------------------------------------------------ tower choice: stand in the circle of the tower you want
+  const prices = (p, id) => p.evaluate((id) => { const T = __app.ui.cellTags.get(id) || []; return T.map((x) => ({ vis: x.el.style.display !== 'none', text: x.el.innerText.trim(), here: x.el.classList.contains('here') })); }, id);
+  const put = (p, c) => p.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, c);
   const C = await open(DESKTOP, '?level=2&skipIntro=1');
   await toasts(C);
-  const pad = await C.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 2); s.gold = 999; const b = s.builder; b.x = p.x; b.z = p.z + 2.6; return { id: p.id, cells: p.cells }; });
-  await C.evaluate((id) => { const p = __app.game.sim.pads.find((q) => q.id === id); __app.game.rig.snap(p.x, p.z); }, pad.id);
+  const pad = await C.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 2); s.gold = 999; const b = s.builder; b.x = p.x - 3.2; b.z = p.z + 0.4; __app.game.rig.snap(p.x, p.z); return { id: p.id, x: p.x, z: p.z, cells: p.cells, demo: p.demo }; });
   await sleep(700);
-  const c1 = await cells(C);
-  check('an empty spot shows two cells, each labelled with its tower and cost', c1.length >= 2 && c1.every((x) => /\d/.test(x.text)), JSON.stringify(c1));
-  check('3D: a ring and a preview per cell, the single spot preview hidden', await C.evaluate((id) => { const v = __app.game.world.padViews.find((q) => q.id === id); return v.cells.length === 2 && v.cells.every((c) => c.g.visible) && !v.holo.visible; }, pad.id));
-  check('a tip says to stand on the cell you want', /站在哪个格子上就建哪座/.test(await toasts(C)), await toasts(C));
-  check('the card has no extra buttons any more', await C.evaluate(() => !document.querySelector('.hud .copts, .hud .copt')));
-  // walk onto the second cell
-  await C.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, pad.cells[1]);
+  const c1 = await prices(C, pad.id);
+  check('an empty spot shows two circles around it, each with its price', c1.length === 2 && c1.every((x) => x.vis && /\d/.test(x.text)), JSON.stringify(c1));
+  check('the circles stand outside the spot', pad.cells.every((c) => Math.hypot(c.x - pad.x, c.z - pad.z) > 1.35 + c.r), JSON.stringify(pad.cells));
+  check('3D: a circle and a preview per tower, the spot preview waits', await C.evaluate((id) => { const v = __app.game.world.padViews.find((q) => q.id === id); return v.cells.length === 2 && v.cells.every((c) => c.g.visible) && !v.holo.visible; }, pad.id));
+  // standing on the spot itself does nothing any more
+  await put(C, { x: pad.x, z: pad.z });
+  await sleep(400);
+  check('standing on the spot itself does not build', await C.evaluate(() => !__app.game.sim.builder.onPad));
+  // into the second circle
+  await put(C, pad.cells[1]);
   await sleep(500);
-  const c2 = await C.evaluate((id) => { const p = __app.game.sim.pads.find((q) => q.id === id); return { t: p.t, card: document.querySelector('.hud [data-r=cname]').textContent }; }, pad.id);
-  check('standing on the second cell selects its tower (card follows)', c2.t === pad.cells[1].t, JSON.stringify(c2));
-  check('its label is highlighted', (await cells(C)).some((x) => x.here));
+  const c2 = await C.evaluate((id) => { const p = __app.game.sim.pads.find((q) => q.id === id), v = __app.game.world.padViews.find((q) => q.id === id); return { t: p.t, card: document.querySelector('.hud [data-r=cname]').textContent, holo: v.holo.visible }; }, pad.id);
+  check('standing in the second circle picks its tower, previewed on the spot', c2.t === pad.cells[1].t && c2.holo, JSON.stringify(c2));
+  check('a tip says to stand in the circle you want', /站进哪个圈就建哪座/.test(await toasts(C)), await toasts(C));
+  check('its price is highlighted', (await prices(C, pad.id)).some((x) => x.here));
   await C.screenshot({ path: 'shots/play_cells_desktop.png' });
   await C.waitForFunction((id) => __app.game.sim.pads.find((q) => q.id === id).tower, { timeout: 8000 }, pad.id).catch(() => {});
-  const built = await C.evaluate((id) => { const g = __app.game, p = g.sim.pads.find((q) => q.id === id), v = g.world.padViews.find((q) => q.id === id); return { t: p.t, tower: !!p.tower, cellsShown: v.cells.some((c) => c.g.visible), row: [...document.querySelectorAll('.hud .tag.cells-row')].filter((e) => e.style.display !== 'none').length }; }, pad.id);
-  check('after 3 s that tower is built and the cells go away', built.tower && built.t === pad.cells[1].t && !built.cellsShown, JSON.stringify(built));
-  // moving between cells restarts the build timer
-  const other = await C.evaluate(() => { const s = __app.game.sim; return s.pads.find((q) => q.open && !q.tower && q.cells.length === 2).cells; });
-  await C.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; }, other[0]);
+  const built = await C.evaluate((id) => { const g = __app.game, p = g.sim.pads.find((q) => q.id === id), v = g.world.padViews.find((q) => q.id === id); return { t: p.t, tower: !!p.tower, cellsShown: v.cells.some((c) => c.g.visible), demo: !!v.demo?.g.visible }; }, pad.id);
+  check('after 3 s that tower stands on the spot, the circles go and the demolish circle shows', built.tower && built.t === pad.cells[1].t && !built.cellsShown && built.demo, JSON.stringify(built));
+  // switching circles restarts the timer
+  const other = await C.evaluate(() => __app.game.sim.pads.find((q) => q.open && !q.tower && q.cells.length === 2).cells);
+  await put(C, other[0]);
   await sleep(1500);
   const d1 = await C.evaluate(() => __app.game.sim.builder.dwell);
-  await C.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; }, other[1]);
+  await put(C, other[1]);
   await sleep(150);
   const d2 = await C.evaluate(() => ({ dwell: __app.game.sim.builder.dwell, t: __app.game.sim.builder.onPad?.t }));
-  check('switching cells restarts the timer', d1 > 0.3 && d2.dwell < 0.2 && d2.t === other[1].t, JSON.stringify({ d1, d2 }));
+  check('switching circles restarts the timer', d1 > 0.3 && d2.dwell < 0.2 && d2.t === other[1].t, JSON.stringify({ d1, d2 }));
+  // demolish: stand in the red circle beside the tower
+  await put(C, { x: pad.x + 6, z: pad.z + 6 });
+  await sleep(300);
+  const g0 = await C.evaluate(() => __app.game.sim.gold);
+  await put(C, pad.demo);
+  await sleep(600);
+  const dc = await C.evaluate(() => ({ card: document.querySelector('.hud [data-r=cname]').textContent, tag: [...document.querySelectorAll('.hud .demo-tag')].filter((e) => e.style.display !== 'none').map((e) => e.innerText).join('|') }));
+  check('the demolish circle shows what comes back', /拆除/.test(dc.card) && /\+\d+/.test(dc.tag), JSON.stringify(dc));
+  await C.waitForFunction((id) => !__app.game.sim.pads.find((q) => q.id === id).tower, { timeout: 5000 }, pad.id).catch(() => {});
+  const dm = await C.evaluate((id) => { const g = __app.game, p = g.sim.pads.find((q) => q.id === id), v = g.world.padViews.find((q) => q.id === id); return { tower: !!p.tower, t: p.t, gold: g.sim.gold, cells: v.cells.every((c) => c.g.visible), view: g.towers.views.has(id) }; }, pad.id);
+  check('after 1.5 s the tower is gone, half its cost back, and the choice circles return', !dm.tower && !dm.view && dm.cells && dm.gold - g0 > 0, JSON.stringify({ g0, ...dm }));
+  // the unlock toast no longer names a tower
+  await C.evaluate(() => { const s = __app.game.sim; const q = s.pads.find((p) => !p.open); if (q) { q.open = true; s.emit('unlock', { pad: q }); } });
+  await sleep(300);
+  check('a new spot is announced without a tower name', /新的建筑位已解锁/.test(await toasts(C)) && !/已解锁：/.test(await toasts(C)), await toasts(C));
   await close('cells desktop', C);
 
-  // ------------------------------------------------ phone, level 5: three cells
+  // ------------------------------------------------ item shop and item slots (level 3, desktop)
+  const S = await open(DESKTOP, '?level=3&diff=normal&skipIntro=1');
+  await toasts(S);
+  const shop = await S.evaluate(() => { const s = __app.game.sim; s.gold = 999; __app.game.rig.snap(s.shop.x, s.shop.z); return { cells: s.shop.cells, stock: [...s.shop.stock], slots: document.querySelectorAll('.hud .islot').length, shown: !document.querySelector('.hud .items').classList.contains('hidden') }; });
+  check('the shop sells three different items, with three item slots on screen', new Set(shop.stock).size === 3 && shop.slots === 3 && shop.shown, JSON.stringify(shop));
+  await sleep(500);
+  const tagTxt = await S.evaluate(() => [...document.querySelectorAll('.hud .shop-tag')].filter((e) => e.style.display !== 'none').map((e) => e.innerText.trim()));
+  check('each shop circle has its price, plus the refresh cost', tagTxt.length === 4 && tagTxt.every((x) => /\d/.test(x)), JSON.stringify(tagTxt));
+  await put(S, shop.cells[0]);
+  await sleep(1700);
+  const after1 = await S.evaluate(() => { const s = __app.game.sim; return { items: [...s.items], stock: [...s.shop.stock], gold: s.gold, card: document.querySelector('.hud [data-r=cname]').textContent }; });
+  check('standing in an item circle for 1 s buys it into the first slot', after1.items[0] === shop.stock[0] && after1.stock[0] === null && after1.gold < 999, JSON.stringify(after1));
+  check('the slot shows the item', await S.evaluate(() => !document.querySelector('.hud .islot').classList.contains('empty')));
+  // refresh circle
+  const ref = shop.cells.find((c) => c.kind === 'refresh');
+  await put(S, ref);
+  await sleep(1700);
+  const after2 = await S.evaluate(() => { const s = __app.game.sim; return { stock: [...s.shop.stock], refreshes: s.shop.refreshes, gold: s.gold, cost: s.refreshCost() }; });
+  check('the refresh circle restocks for gold and the next refresh costs more', after2.refreshes === 1 && after2.stock.every(Boolean) && after2.gold < after1.gold, JSON.stringify(after2));
+  // fill the slots: the shop says it is full
+  await S.evaluate(() => { const s = __app.game.sim; s.items = ['repair', 'rage', 'freeze']; });
+  await put(S, { x: shop.cells[1].x + 3, z: shop.cells[1].z + 3 });
+  await sleep(200);
+  await put(S, shop.cells[1]);
+  await sleep(1400);
+  const full = await S.evaluate(() => ({ items: [...__app.game.sim.items], msg: document.querySelector('.hud [data-r=cmsg]').textContent }));
+  check('with all slots full nothing is bought', full.items.join() === 'repair,rage,freeze' && /满/.test(full.msg), JSON.stringify(full));
+  // use: no enemies -> refused; then start the wave, key 3 freezes everything
+  await put(S, { x: shop.cells[1].x + 3, z: shop.cells[1].z + 3 }); // out of the circle, or a freed slot buys again
+  await S.evaluate(() => { const s = __app.game.sim; s.lives = s.maxLives - 4; });
+  await S.keyboard.press('Digit1');
+  await sleep(200);
+  check('key 1 uses the castle repair (+3 lives)', await S.evaluate(() => { const s = __app.game.sim; return s.items[0] === null && s.lives === s.maxLives - 1; }));
+  await S.keyboard.press('Digit3');
+  await sleep(200);
+  check('freeze with no enemies is refused with a reason', await S.evaluate(() => __app.game.sim.items[2] === 'freeze') && /没有敌人/.test(await toasts(S)), await toasts(S));
+  await S.keyboard.press('Enter');
+  await S.waitForFunction(() => __app.game.sim.enemies.filter((e) => e.alive).length >= 3, { timeout: 15000 }).catch(() => {});
+  await S.click('.hud .islot[data-i="2"]');
+  await sleep(250);
+  const fr = await S.evaluate(() => { const s = __app.game.sim, a = s.enemies.filter((e) => e.alive && !e.unstop); return { used: s.items[2] === null, n: a.length, frozen: a.filter((e) => e.frozen > 0).length }; });
+  check('clicking the slot uses freeze: every enemy is frozen', fr.used && fr.n > 0 && fr.frozen === fr.n, JSON.stringify(fr));
+  check('the wave start restocked the shop for free', await S.evaluate(() => __app.game.sim.shop.stock.every(Boolean) && __app.game.sim.shop.refreshes === 1));
+  await S.screenshot({ path: 'shots/play_shop_desktop.png' });
+  await close('shop desktop', S);
+
+  // ------------------------------------------------ phone, level 5: three circles, item slots, tap to use
   const D = await open(PHONE, '?level=5&skipIntro=1');
-  const p5 = await D.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 3); s.gold = 999; const b = s.builder; b.x = p.x; b.z = p.z + 2.6; __app.game.rig.snap(p.x, p.z); return p.cells; });
+  const p5 = await D.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 3); s.gold = 999; s.items = ['rage', null, null]; const b = s.builder; b.x = p.x - 3.5; b.z = p.z + 0.5; __app.game.rig.snap(p.x, p.z); return { id: p.id, cells: p.cells }; });
   await sleep(700);
-  check('phone: three cells with labels', (await cells(D)).length >= 3, JSON.stringify(await cells(D)));
-  await D.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, p5[2]);
+  check('phone: three circles with prices', (await prices(D, p5.id)).filter((x) => x.vis).length === 3, JSON.stringify(await prices(D, p5.id)));
+  await put(D, p5.cells[2]);
   await sleep(400);
-  check('phone: the third cell selects the third tower', await D.evaluate(() => __app.game.sim.builder.onPad?.t) === p5[2].t);
+  check('phone: the third circle picks the third tower', await D.evaluate(() => __app.game.sim.builder.onPad?.t) === p5.cells[2].t);
+  const box = await D.evaluate(() => { const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { slot: r('.hud .islot'), card: r('.hud .card'), w: innerWidth, h: innerHeight }; });
+  const overlap = !(box.slot.r <= box.card.l || box.slot.l >= box.card.r || box.slot.b <= box.card.t || box.slot.t >= box.card.b);
+  check('phone: the item slots stay clear of the card and on screen', !overlap && box.slot.b <= box.h && box.slot.l >= 0, JSON.stringify(box));
   await D.screenshot({ path: 'shots/play_cells_phone.png' });
   await close('cells phone', D);
+  // portrait phone: slots above the wide card
+  const P = await open({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, '?level=5&skipIntro=1');
+  await P.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 3); s.items = ['rage', 'freeze', null]; const b = s.builder; b.x = p.cells[0].x; b.z = p.cells[0].z; });
+  await sleep(700);
+  const pb = await P.evaluate(() => { const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { slot: r('.hud .islot'), card: r('.hud .card') }; });
+  check('portrait: the item slots sit above the card', pb.slot.b <= pb.card.t, JSON.stringify(pb));
+  await P.screenshot({ path: 'shots/play_items_portrait.png' });
+  await close('portrait', P);
 } finally {
   await browser.close();
 }

@@ -77,6 +77,8 @@ class App {
     this.input.bind('Space', call);
     this.input.bind('Enter', call);
     this.input.bind('NumpadEnter', call);
+    // 1 / 2 / 3 use the item in that slot
+    for (let i = 0; i < 3; i++) for (const k of ['Digit' + (i + 1), 'Numpad' + (i + 1)]) this.input.bind(k, () => this.game && this.game.state === 'play' && !this.paused && this.useItem(i));
     this.input.bind('KeyP', () => this.togglePause());
     this.input.bind('Escape', () => this.togglePause());
     this.input.bind('KeyF', () => this.game && !this.paused && this.toggleSpeed());
@@ -151,6 +153,7 @@ class App {
   quit() { this.menu(); }
   callWave() { if (this.game && !this.game.demo) this.game.callWave(); }
   toggleSpeed() { if (this.game && !this.game.demo) this.game.toggleSpeed(); }
+  useItem(i) { if (this.game && !this.game.demo && !this.paused) this.game.useItem(i); }
   pause() {
     if (this.inBreak || !this.game || this.game.demo || this.game.over || this.game.state !== 'play') return;
     this.paused = this.game.paused = true;

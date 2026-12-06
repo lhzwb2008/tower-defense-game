@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { THEMES } from './themes.js';
 import { vcMat, swayMat, holoMat, U } from './materials.js';
-import { castleGeo, castleFlagGeo, coreGeo, portalGeo, padGeo, padRingGeo, treeGeo, rockGeo, bushGeo, flowerGeo, grassGeo, pebbleGeo, propGeo } from './models/props.js';
+import { castleGeo, castleFlagGeo, stallGeo, itemGeo, refreshGeo, coreGeo, portalGeo, padGeo, padRingGeo, treeGeo, rockGeo, bushGeo, flowerGeo, grassGeo, pebbleGeo, propGeo } from './models/props.js';
 import { towerGeometry } from './models/towers.js';
 import { TOWERS } from '../core/defs.js';
-import { WATER_Y, PAD_R, padCells } from '../core/layout.js';
+import { WATER_Y, PAD_R } from '../core/layout.js';
+import { ITEMS, ITEM_ORDER } from '../core/defs.js';
 import { fbm, RNG, smoothstep, clamp } from '../core/rng.js';
 
 const PI = Math.PI;
@@ -470,6 +471,7 @@ export class World {
       if (Math.hypot(x - lay.base.x, z - lay.base.z) < 2.4) continue;
       let ok = true;
       for (const pd of this.L.pads) if ((pd.x - x) ** 2 + (pd.z - z) ** 2 < (PAD_R + 0.1) ** 2) { ok = false; break; }
+      for (const c of lay.rings) if ((c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + 0.15) ** 2) { ok = false; break; }
       if (!ok) continue;
       const clump = fbm(x * 0.25, z * 0.25, lay.seed + 41, 2);
       if (rng.next() > 0.25 + clump * 0.9) continue;
@@ -640,28 +642,111 @@ export class World {
       holo.position.y = 0.25;
       g.add(holo);
       this.scene.add(g);
-      // a spot with a tower choice: one small ring and hologram per cell; the big ring and hologram wait for the build
-      const cells = (pd.opts && pd.opts.length > 1 ? padCells(0, 0, pd.opts) : []).map((c) => {
-        const cg = new THREE.Group();
-        cg.position.set(c.x, 0, c.z);
-        const cm = this.ringMat(TOWERS[c.t].color);
-        const cr = new THREE.Mesh(rGeo, cm);
-        cr.scale.setScalar(c.r / 0.86);
-        // a tinted tile under each cell, so the cells read as separate spots
-        const tile = new THREE.Mesh(this.track(new THREE.CircleGeometry(c.r * 0.92, 6).rotateX(-Math.PI / 2).rotateY(Math.PI / 6)), this.track(new THREE.MeshBasicMaterial({ color: TOWERS[c.t].color, transparent: true, opacity: 0.28, depthWrite: false })));
-        tile.position.y = 0.235; tile.renderOrder = 2;
-        cg.add(tile);
-        cr.position.y = 0.24; cr.renderOrder = 3;
-        cg.add(cr);
+      // a spot with a tower choice: a standing circle per tower around it, with a small preview and an arrow
+      // pointing at the spot where the tower goes up
+      const cells = (lay.padCells.get(pd.id) || []).map((c) => {
+        const v = this.standCircle(c.x, c.z, c.r, TOWERS[c.t].color);
         const ch = new THREE.Group(), chm = this.track(holoMat(TOWERS[c.t].color));
         for (const geo of towerGeometry(c.t, 0)) { this.disposables.push(geo); const mm = new THREE.Mesh(geo, chm); mm.renderOrder = 4; ch.add(mm); }
-        ch.scale.setScalar(c.r > 0.5 ? 0.5 : 0.4); ch.position.y = 0.25;
-        cg.add(ch);
-        g.add(cg);
-        return { t: c.t, g: cg, ringMat: cm, holo: ch, holoMat: chm, s: ch.scale.x };
+        ch.scale.setScalar(0.4); ch.position.y = 0.25;
+        v.g.add(ch);
+        const ang = Math.atan2(pd.x - c.x, pd.z - c.z);
+        const arrow = new THREE.Mesh(this.arrowGeo(), v.tileMat);
+        arrow.position.set(Math.sin(ang) * (c.r + 0.22), 0.04, Math.cos(ang) * (c.r + 0.22));
+        arrow.rotation.y = ang;
+        arrow.renderOrder = 2;
+        v.g.add(arrow);
+        return { t: c.t, ...v, holo: ch, holoMat: chm, s: ch.scale.x };
       });
-      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m, cells });
+      // demolish circle: red, with a small X; shown while a tower stands here
+      const dc = lay.padDemo.get(pd.id);
+      let demo = null;
+      if (dc && !this.L.tutorial) {
+        demo = this.standCircle(dc.x, dc.z, dc.r, '#ff4a3a');
+        const x = new THREE.Mesh(this.crossGeo(), demo.tileMat.clone());
+        x.material.opacity = 0.9; this.track(x.material);
+        x.position.y = 0.07; x.rotation.y = Math.PI / 4; x.renderOrder = 3;
+        demo.g.add(x);
+        demo.g.visible = false;
+      }
+      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m, cells, demo });
     }
+  }
+  // a glowing round standing circle on the ground (tower choice, shop): ring + tinted disc. -> { g, ringMat, tileMat }
+  standCircle(x, z, r, color) {
+    if (!this._circleGeo) {
+      this._circleGeo = this.track(new THREE.RingGeometry(0.8, 0.94, 40, 1).rotateX(-Math.PI / 2));
+      this._discGeo = this.track(new THREE.CircleGeometry(0.8, 40).rotateX(-Math.PI / 2));
+    }
+    const g = new THREE.Group();
+    g.position.set(x, this.lay.heightAt(x, z), z);
+    const ringMat = this.ringMat(color);
+    const ring = new THREE.Mesh(this._circleGeo, ringMat);
+    ring.scale.setScalar(r / 0.94); ring.position.y = 0.06; ring.renderOrder = 3;
+    const tileMat = this.track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false }));
+    const disc = new THREE.Mesh(this._discGeo, tileMat);
+    disc.scale.setScalar(r / 0.94); disc.position.y = 0.05; disc.renderOrder = 2;
+    g.add(disc, ring);
+    this.scene.add(g);
+    return { g, ringMat, tileMat };
+  }
+  crossGeo() {
+    if (!this._crossGeo) {
+      const a = new THREE.PlaneGeometry(0.56, 0.12).rotateX(-Math.PI / 2), b = a.clone().rotateY(Math.PI / 2);
+      const pos = [...a.toNonIndexed().attributes.position.array, ...b.toNonIndexed().attributes.position.array];
+      this._crossGeo = this.track(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+    }
+    return this._crossGeo;
+  }
+  // flat chevron on the ground, pointing along +Z
+  arrowGeo() {
+    if (!this._arrowGeo) {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.22, -0.12); sh.lineTo(0, 0.14); sh.lineTo(0.22, -0.12); sh.lineTo(0, -0.02); sh.closePath();
+      this._arrowGeo = this.track(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2));
+      // ShapeGeometry's +Y becomes -Z after the rotation: flip so the tip points along +Z
+      this._arrowGeo.rotateY(Math.PI);
+    }
+    return this._arrowGeo;
+  }
+  // item shop (sim.shop): the stall plus a circle per item / refresh, each with a floating model
+  buildShop(shop) {
+    this.shopView = null;
+    if (!shop) return;
+    const mat = this.track(vcMat({ rough: 0.8 }));
+    const stall = new THREE.Mesh(this.track(stallGeo()), mat);
+    stall.position.set(shop.x, this.lay.heightAt(shop.x, shop.z), shop.z);
+    stall.rotation.y = shop.face || 0;
+    stall.castShadow = true; stall.receiveShadow = true;
+    this.scene.add(stall);
+    const geos = {};
+    for (const id of ITEM_ORDER) geos[id] = this.track(itemGeo(id));
+    const refresh = this.track(refreshGeo());
+    const cells = shop.cells.map((c) => {
+      const v = this.standCircle(c.x, c.z, c.r, c.kind === 'refresh' ? '#ffd23a' : '#ffffff');
+      const m = new THREE.Mesh(c.kind === 'refresh' ? refresh : geos.freeze, mat);
+      m.position.y = 0.9; m.castShadow = true;
+      v.g.add(m);
+      return { ...v, c, m, id: null };
+    });
+    this.shopView = { stall, cells, geos };
+  }
+  // the stock changed: show what each circle sells (sold: no model, grey ring)
+  setShopItem(cv, id) {
+    cv.id = id;
+    cv.m.visible = !!id;
+    if (!id) return;
+    cv.m.geometry = this.shopView.geos[id];
+    cv.ringMat.uniforms.uColor.value.set(ITEMS[id].color);
+    cv.tileMat.color.set(ITEMS[id].color);
+  }
+  // dynamite left on the road (sim.traps)
+  trapMesh() {
+    if (!this._trapGeo) { this._trapGeo = this.track(itemGeo('dynamite')); this._trapMat = this.track(vcMat({ rough: 0.8 })); }
+    const m = new THREE.Mesh(this._trapGeo, this._trapMat);
+    m.castShadow = true;
+    this.scene.add(m);
+    return m;
   }
   // the player picked another tower for an empty spot: swap the hologram and the ring colour
   setPadType(pv, t) {

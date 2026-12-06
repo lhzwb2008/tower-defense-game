@@ -22,8 +22,9 @@ const write = argv.includes('--write');
 const RAMP = {
   // with the in-level wave ramp and bosses (difficulty.js): early levels keep less than before, so they bite
   easy: { 1: 0.85, 2: 0.79, 3: 0.75, 4: 0.72, 5: 0.69, 6: 0.66, 7: 0.63, 8: 0.6, 9: 0.58, 10: 0.55 },
-  normal: { 1: 0.58, 2: 0.55, 3: 0.53, 4: 0.51, 5: 0.49, 6: 0.47, 7: 0.45, 8: 0.43, 9: 0.41, 10: 0.39 },
-  hard: { 1: 0.42, 2: 0.39, 3: 0.36, 4: 0.33, 5: 0.3, 6: 0.27, 7: 0.24, 8: 0.21, 9: 0.19, 10: 0.17 },
+  // with the item shop (bots buy and use items) the targets are 5 points tighter than before
+  normal: { 1: 0.53, 2: 0.5, 3: 0.48, 4: 0.46, 5: 0.44, 6: 0.42, 7: 0.4, 8: 0.38, 9: 0.36, 10: 0.34 },
+  hard: { 1: 0.37, 2: 0.34, 3: 0.31, 4: 0.28, 5: 0.25, 6: 0.22, 7: 0.19, 8: 0.16, 9: 0.14, 10: 0.12 },
 }[diff];
 
 function run(L0, scale, skill) {

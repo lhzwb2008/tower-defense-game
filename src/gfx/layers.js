@@ -434,6 +434,7 @@ export class TowerViews {
     this.views.set(pad.id, v);
     return v;
   }
+  remove(pad) { const v = this.views.get(pad.id); if (v) { this.scene.remove(v.group); this.views.delete(pad.id); } }
   shoot(pad) { const v = this.views.get(pad.id); if (v) v.recoil = 1; }
   muzzle(pad) {
     const v = this.views.get(pad.id);

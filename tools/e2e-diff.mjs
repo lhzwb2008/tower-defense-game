@@ -68,11 +68,12 @@ async function walkTo(tx, tz, stop = 0.35) {
 }
 
 // build the first tower for real, then break it and repair it for real
-const padA = await page.evaluate(() => { const p = __app.game.sim.pads.find((q) => q.id === 'a'); return { x: p.x, z: p.z }; });
-await walkTo(padA.x, padA.z);
+// a spot with a tower choice is built from one of its circles (the default one here)
+const padA = await page.evaluate(() => { const p = __app.game.sim.pads.find((q) => q.id === 'a'), c = p.cells[0] || p; return { x: p.x, z: p.z, cx: c.x, cz: c.z }; });
+await walkTo(padA.cx, padA.cz);
 await sleep(4200);
 let built = await page.evaluate(() => !!__app.game.sim.pads.find((q) => q.id === 'a').tower);
-check('builds a tower by standing on the pad', built);
+check('builds a tower by standing in its circle', built);
 await walkTo(padA.x + 3.2, padA.z + 1.0, 0.5); // step away
 await page.evaluate(() => { const s = __app.game.sim; s.breakTower(s.pads.find((q) => q.id === 'a'), 'bomb'); });
 await sleep(400);

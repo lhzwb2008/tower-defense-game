@@ -1,6 +1,6 @@
 // Headless game simulation. No DOM or three.js: the presenter reads state and drains `events`.
-import { TOWERS, ENEMIES, ELITE, CHIEF, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS } from './defs.js';
-import { buildLayout, PAD_R, padCells } from './layout.js';
+import { TOWERS, ENEMIES, ELITE, CHIEF, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS, ITEMS, ITEM_ORDER, SHOP, DEMOLISH } from './defs.js';
+import { buildLayout, PAD_R } from './layout.js';
 import { RNG } from './rng.js';
 
 export const DT = 1 / 60;
@@ -38,15 +38,24 @@ export class Sim {
     this.spawnQ = [];
     this.spawnI = 0;
     this.dwellTime = BUILD_DWELL - (pk.dwell || 0) * 0.35;
-    this.pads = L.pads.map((p, i) => ({ i, id: p.id, t: p.t, def: TOWERS[p.t], opts: p.opts || [p.t], cells: padCells(p.x, p.z, p.opts || [p.t]), x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null }));
+    // a spot with a tower choice has one standing circle per tower around it (layout.js); no room = no choice
+    this.pads = L.pads.map((p, i) => {
+      const cells = this.lay.padCells.get(p.id) || [];
+      return { i, id: p.id, t: p.t, def: TOWERS[p.t], opts: cells.length > 1 ? p.opts : [p.t], cells, demo: L.tutorial ? null : this.lay.padDemo.get(p.id) || null, x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null };
+    });
+    // item shop (not in the tutorial level): stock = item id per circle (null = sold), refreshed free at each wave
+    this.items = Array(SHOP.slots).fill(null);
+    this.traps = [];
+    this.shop = !L.tutorial && this.lay.shop && SHOP.base[L.id] ? { ...this.lay.shop, base: SHOP.base[L.id], stock: [], refreshes: 0, rng: new RNG((opts.seed ?? L.id) * 31 + 5) } : null;
+    if (this.shop) this.restock();
     this.builder = {
       x: L.start[0], z: L.start[1], vx: 0, vz: 0, dir: Math.PI, r: BUILDER.radius,
       speed: BUILDER.speed * (1 + (pk.speed || 0) * 0.08), magnet: BUILDER.magnet * (1 + (pk.magnet || 0) * 0.25),
       atkDmg: BUILDER.atkDmg * (1 + (pk.wrench || 0) * 0.4), atkCd: 0,
-      onPad: null, act: null, dwell: 0, blocked: false, lock: null, state: 'idle',
+      onPad: null, act: null, dwell: 0, blocked: false, lock: null, state: 'idle', cell: null, shopCell: null, shopAct: null, shopLock: null, demoPad: null, demoLock: null,
     };
     this.input = { x: 0, z: 0 };
-    this.stats = { kills: 0, gold: 0, spent: 0, leaks: 0, built: 0, early: 0, maxGold: this.gold, broken: 0, repairs: 0, chests: 0 };
+    this.stats = { kills: 0, gold: 0, spent: 0, leaks: 0, built: 0, early: 0, maxGold: this.gold, broken: 0, repairs: 0, chests: 0, bought: 0, used: 0, shopSpent: 0, demolished: 0 };
     this.result = null;
     this._o = {};
   }
@@ -93,6 +102,108 @@ export class Sim {
     }
   }
 
+  // ---------------------------------------------------------------- shop and items
+  itemPrice(id) { return Math.round((this.shop.base * ITEMS[id].price) / 5) * 5; }
+  refreshCost() { return Math.round((this.shop.base * SHOP.refresh * (1 + SHOP.grow * this.shop.refreshes)) / 5) * 5; }
+  // three different items, at random
+  restock() {
+    const S = this.shop, left = [...ITEM_ORDER];
+    S.stock = S.cells.filter((c) => c.kind === 'item').map(() => left.splice(Math.floor(S.rng.next() * left.length), 1)[0]);
+  }
+  // what standing in a shop circle does now: buy / refresh (with cost) or why not (sold, full)
+  shopAction(c) {
+    if (c.kind === 'refresh') return { kind: 'refresh', cost: this.refreshCost() };
+    const id = this.shop.stock[c.i];
+    if (!id) return { kind: 'sold' };
+    if (!this.items.includes(null)) return { kind: 'full', item: id, cost: this.itemPrice(id) };
+    return { kind: 'buy', item: id, cost: this.itemPrice(id) };
+  }
+  shopDo(c, act) {
+    this.gold -= act.cost;
+    this.stats.spent += act.cost; this.stats.shopSpent += act.cost;
+    if (act.kind === 'refresh') { this.shop.refreshes++; this.restock(); this.emit('shopRefresh', { free: false, cost: act.cost }); return; }
+    const slot = this.items.indexOf(null);
+    this.items[slot] = act.item;
+    this.shop.stock[c.i] = null;
+    this.stats.bought++;
+    this.emit('shopBuy', { item: act.item, slot, cell: c });
+  }
+  // null when the item in a slot can be used now, else why not
+  itemBlock(id) {
+    const b = this.builder;
+    const foes = this.enemies.some((e) => e.alive);
+    if (id === 'freeze' || id === 'meteor' || id === 'rage') return foes ? null : 'noFoe';
+    if (id === 'repair') return this.lives >= this.maxLives ? 'fullLife' : null;
+    if (id === 'dynamite') {
+      if (this.lay.pathDist(b.x, b.z) > this.lay.halfW + 0.9) return 'farRoad';
+      return this.traps.length >= SHOP.traps ? 'traps' : null;
+    }
+    return null;
+  }
+  useItem(slot) {
+    const id = this.items[slot];
+    if (!id || this.phase === 'won' || this.phase === 'lost') return false;
+    const why = this.itemBlock(id);
+    if (why) { this.emit('itemNo', { item: id, why }); return false; }
+    this.items[slot] = null;
+    this.stats.used++;
+    const I = ITEMS[id], b = this.builder, alive = this.enemies.filter((e) => e.alive), out = { item: id, slot, hits: [] };
+    const hit = (e) => out.hits.push({ x: e.x, y: e.y, z: e.z, flying: e.flying, h: e.def.h });
+    if (id === 'freeze') {
+      for (const e of alive) {
+        if (e.unstop) continue;
+        const ft = e.big ? I.bigDur : I.dur;
+        e.stunT = Math.max(e.stunT, ft); e.frozen = Math.max(e.frozen, ft);
+        hit(e);
+      }
+    } else if (id === 'meteor') {
+      // the enemy closest to the castle (by route left) and everything around it
+      let front = alive[0];
+      for (const e of alive) if (e.path.length - e.s < front.path.length - front.s) front = e;
+      out.x = front.x; out.z = front.z; out.r = I.r;
+      for (const e of alive) if ((e.x - front.x) ** 2 + (e.z - front.z) ** 2 < I.r * I.r) { hit(e); this.hurt(e, e.maxHp * (e.big ? I.bigPct : I.pct), 'true', null); }
+    } else if (id === 'rage') this.buffs.rage = Math.max(this.buffs.rage, I.dur);
+    else if (id === 'repair') { const n = Math.min(I.n, this.maxLives - this.lives); this.lives += n; out.n = n; }
+    else if (id === 'dynamite') {
+      const tr = { id: this.nextId++, x: b.x, z: b.z, t: 0 };
+      this.traps.push(tr);
+      out.trap = tr;
+    }
+    this.emit('item', out);
+    return true;
+  }
+  updateTraps(dt) {
+    const I = ITEMS.dynamite;
+    for (const tr of this.traps) {
+      tr.t += dt;
+      if (tr.t < 0.6) continue; // armed after a moment
+      const trig = this.enemies.find((e) => e.alive && !e.flying && (e.x - tr.x) ** 2 + (e.z - tr.z) ** 2 < (I.near + e.def.r) ** 2);
+      if (!trig) continue;
+      tr.dead = true;
+      const hits = [];
+      for (const e of this.enemies) {
+        if (!e.alive || e.flying || (e.x - tr.x) ** 2 + (e.z - tr.z) ** 2 > I.r * I.r) continue;
+        hits.push(e);
+        this.hurt(e, e.maxHp * (e.big ? I.bigPct : I.pct), 'true', null);
+      }
+      this.emit('trapBoom', { trap: tr, x: tr.x, z: tr.z, r: I.r, n: hits.length });
+    }
+    if (this.traps.some((t) => t.dead)) this.traps = this.traps.filter((t) => !t.dead);
+  }
+
+  // tear a tower down: part of what it cost comes back, and the spot is empty again (its choice included)
+  demolish(pad) {
+    const tw = pad.tower;
+    if (!tw) return 0;
+    const refund = Math.round(tw.spent * DEMOLISH.refund);
+    this.gold += refund;
+    pad.tower = null;
+    if (pad.t !== pad.opts[0]) { pad.t = pad.opts[0]; pad.def = TOWERS[pad.t]; }
+    this.stats.demolished++;
+    this.emit('demolish', { pad, refund });
+    return refund;
+  }
+
   startWave() {
     if (this.phase !== 'prep' || this.wave >= this.waves) return;
     if (this.wave > 0 && Number.isFinite(this.prepT) && this.prepT > 1) {
@@ -112,6 +223,7 @@ export class Sim {
     this.spawnI = 0;
     this.chestWave = false;
     for (const q of this.pads) if (!q.open && q.u === this.wave) { q.open = true; this.emit('unlock', { pad: q }); }
+    if (this.shop && this.wave > 1) { this.restock(); this.emit('shopRefresh', { free: true }); }
     this.emit('wave', { n: this.wave, boss: W.groups.some((g) => ENEMIES[g.e].boss || g.chief) });
   }
 
@@ -147,6 +259,7 @@ export class Sim {
     this.updateEnemies(dt);
     this.updateTowers(dt);
     this.updateProjectiles(dt);
+    if (this.traps.length) this.updateTraps(dt);
     this.updateCoins(dt);
     if (this.chests.length) this.updateChests(dt);
     if (this.enemies.some((e) => !e.alive)) this.enemies = this.enemies.filter((e) => e.alive);
@@ -191,24 +304,38 @@ export class Sim {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       b.dir += d * Math.min(1, dt * 16);
     }
-    let pad = null, best = Infinity;
+    // an empty spot with a tower choice is worked from its circles (one per tower), not from the spot itself
+    let pad = null, cell = null, best = Infinity;
     for (const p of this.pads) {
       if (!p.open) continue;
+      if (!p.tower && p.cells.length > 1) {
+        for (const c of p.cells) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (d < c.r && d < best) { best = d; pad = p; cell = c; } }
+        continue;
+      }
       const r = p.tower ? TOWER_TRIGGER : PAD_R;
       const d = Math.hypot(p.x - b.x, p.z - b.z);
-      if (d < r && d < best) { best = d; pad = p; }
+      if (d < r && d < best) { best = d; pad = p; cell = null; }
     }
     if (b.lock && b.lock !== pad) b.lock = null;
     if (pad !== b.onPad) { b.onPad = pad; b.dwell = 0; }
-    // empty spot split into cells: the cell under Tinker decides the tower; the others go back to their default
+    b.cell = cell;
+    // the circle Tinker stands in decides the tower; the other spots go back to their default
     for (const p of this.pads) {
       if (p.tower || p.cells.length < 2) continue;
-      if (p === pad) {
-        let c = p.cells[0], cd = Infinity;
-        for (const q of p.cells) { const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < cd) { cd = d; c = q; } }
-        this.choose(p, c.t);
-      } else if (p.t !== p.opts[0]) this.choose(p, p.opts[0]);
+      if (p === pad) this.choose(p, cell.t);
+      else if (p.t !== p.opts[0]) this.choose(p, p.opts[0]);
     }
+    // shop circles
+    let sc = null;
+    if (!pad && this.shop) for (const c of this.shop.cells) if (Math.hypot(c.x - b.x, c.z - b.z) < c.r) sc = c;
+    if (sc !== b.shopCell) { b.shopCell = sc; if (!pad) b.dwell = 0; }
+    if (b.shopLock && b.shopLock !== sc) b.shopLock = null;
+    b.shopAct = sc && sc !== b.shopLock ? this.shopAction(sc) : null;
+    // demolish circles (bots never use them: noDemolish)
+    let dp = null;
+    if (!pad && !sc && !this.noDemolish) for (const p of this.pads) if (p.tower && p.demo && Math.hypot(p.demo.x - b.x, p.demo.z - b.z) < p.demo.r) dp = p;
+    if (dp !== b.demoPad) { b.demoPad = dp; if (!pad && !sc) b.dwell = 0; }
+    if (b.demoLock && b.demoLock !== dp) b.demoLock = null;
     // repairs are free, so the step-off lock (which guards against accidental spending) does not apply
     b.act = pad && (pad !== b.lock || (pad.tower && pad.tower.broken)) ? this.padAction(pad) : null;
     if (b.act && b.lastKind && b.lastKind !== b.act.kind) b.dwell = 0;
@@ -221,6 +348,21 @@ export class Sim {
           const T = b.act.kind === 'repair' ? REPAIR_DWELL : this.dwellTime;
           b.dwell += (dt / T) * (haste ? HASTE.dwell : 1);
           if (b.dwell >= 1) { this.doAction(pad, b.act); b.dwell = 0; b.lock = pad; b.act = null; }
+        }
+      } else { b.blocked = true; b.dwell = 0; }
+    } else if (dp && dp !== b.demoLock) {
+      if (sp < 0.9) {
+        if (b.dwell === 0) this.emit('dwellStart', { demo: dp });
+        b.dwell += dt / DEMOLISH.dwell;
+        if (b.dwell >= 1) { this.demolish(dp); b.dwell = 0; b.demoLock = dp; b.demoPad = null; }
+      }
+    } else if (b.shopAct && b.shopAct.cost != null && b.shopAct.kind !== 'full') {
+      const A = b.shopAct;
+      if (this.gold >= A.cost) {
+        if (sp < 0.9) {
+          if (b.dwell === 0) this.emit('dwellStart', { shop: sc, kind: A.kind });
+          b.dwell += dt / SHOP.dwell;
+          if (b.dwell >= 1) { this.shopDo(sc, A); b.dwell = 0; b.shopLock = sc; b.shopAct = null; }
         }
       } else { b.blocked = true; b.dwell = 0; }
     } else b.dwell = 0;
@@ -240,7 +382,7 @@ export class Sim {
         this.emit('throw', { x: b.x, z: b.z, tx: tg.x, tz: tg.z });
       }
     }
-    b.state = b.dwell > 0 ? 'build' : sp > 0.5 ? 'run' : 'idle';
+    b.state = b.dwell > 0 && pad ? 'build' : sp > 0.5 ? 'run' : 'idle';
   }
 
   moveBuilder(dx, dz) {
