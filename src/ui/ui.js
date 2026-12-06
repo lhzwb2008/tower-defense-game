@@ -48,8 +48,6 @@ export class UI {
     this.buildHud();
     const H = this.hudEl;
     H.addEventListener('click', (e) => {
-      const o = e.target.closest('[data-opt]');
-      if (o) { this.app.game && this.app.game.choose(+o.dataset.opt); return; }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'call') this.app.callWave();
       else if (a === 'speed') this.app.toggleSpeed();
@@ -494,7 +492,6 @@ export class UI {
         <div class="cbody">
           <div class="ctop"><b data-r="cname"></b><span class="lvl" data-r="clv"></span><span class="ccost" data-r="ccost"></span></div>
           <div class="cstats" data-r="cstats"></div>
-          <div class="copts hidden" data-r="copts"></div>
           <div class="cbar"><i data-r="cfill"></i><span data-r="cmsg"></span></div>
         </div>
       </div>
@@ -637,8 +634,7 @@ export class UI {
     const def = pad.def, tw = pad.tower;
     const act = sim.padAction(pad);
     const broken = !!(tw && tw.broken);
-    const pick = this.app.game.choicePad() === pad; // its tower can still be picked
-    const key = `${pad.id}:${pad.t}:${pick}:${tw ? tw.lv : -1}:${pad.open}:${broken}`;
+    const key = `${pad.id}:${pad.t}:${tw ? tw.lv : -1}:${pad.open}:${broken}`;
     if (this.cache._ckey !== key) {
       this.cache._ckey = key;
       this.r.cimg.innerHTML = this.img('tower', pad.t);
@@ -646,8 +642,6 @@ export class UI {
       this.r.clv.textContent = !pad.open ? t('pad.locked') : broken ? `Lv${tw.lv + 1} · ${t('pad.broken')}` : tw ? `Lv${tw.lv + 1}${act ? ' → ' + (act.lv + 1) : ' · ' + t('pad.max')}` : t('pad.build');
       this.r.ccost.innerHTML = broken ? `<b class="free">${t('pad.freeRepair')}</b>` : act && pad.open ? `${ICON.coin}<b>${act.cost}</b>` : '';
       this.r.cstats.innerHTML = statLine(pad.t, tw ? tw.lv : -1, act && !broken ? act.lv : null);
-      this.r.copts.classList.toggle('hidden', !pick);
-      this.r.copts.innerHTML = pick ? pad.opts.map((o, i) => `<button class="copt${o === pad.t ? ' on' : ''}" data-opt="${i}">${this.img('tower', o, 'xs')}<span>${TOWERS[o].name}</span><em>${TOWERS[o].levels[0].cost}</em><kbd>${i + 1}</kbd></button>`).join('') : '';
     }
     let msg, fill = 0, cls = '';
     if (broken) {
@@ -675,15 +669,24 @@ export class UI {
       if (!T) continue;
       const p = it.pad, tw = p.tower;
       const act = sim.padAction(p);
+      const split = p.cells.length > 1 && !tw && p.open;
       const near = Math.hypot(p.x - b.x, p.z - b.z) < 7;
       let key, html, cls = 'tag';
       if (tw && tw.broken) { key = 'R'; html = `${ICON.wrench}<b>${t('tag.repair')}</b>`; cls += ' broken'; }
       else if (!p.open) { key = 'L' + p.u; html = `${ICON.lock}<span>${typeof p.u === 'number' ? t('tag.wave', { n: p.u }) : t('tag.locked')}</span>`; cls += ' locked'; }
+      else if (split) {
+        // one row under the spot: each cell's tower and price, left to right like the cells; the one Tinker stands on lights up
+        const here = b.onPad === p ? p.opts.indexOf(p.t) : -1;
+        key = 'S' + here + p.opts.map((o) => +(sim.gold >= TOWERS[o].levels[0].cost)).join('');
+        html = p.opts.map((o, i) => `<span class="cc${i === here ? ' here' : ''}${sim.gold >= TOWERS[o].levels[0].cost ? '' : ' no'}">${this.img('tower', o, 'xs')}<b>${TOWERS[o].levels[0].cost}</b></span>`).join('');
+        cls += ' cells-row';
+        if (it.row) { it.x = it.row.x; it.y = it.row.y; it.on = it.row.on; }
+      }
       else if (!tw) { const ok = sim.gold >= act.cost; key = 'B' + act.cost + ok; html = `${ICON.coin}<b>${act.cost}</b>`; cls += ok ? ' ok' : ' no'; }
       else if (act && near) { const ok = sim.gold >= act.cost; key = 'U' + act.cost + ok + tw.lv; html = `${ICON.up}<b>${act.cost}</b>`; cls += ' up' + (ok ? ' ok' : ' no'); }
       else if (p.def.kind === 'mine' && tw.store > 0) { key = 'M' + tw.store; html = `${ICON.coin}<b>${tw.store}</b>`; cls += ' mine'; }
       else key = 'none';
-      const vis = it.on && key !== 'none' && b.onPad !== p;
+      const vis = it.on && key !== 'none' && (b.onPad !== p || split);
       if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
       if (!vis) continue;
       if (key !== T.key) { T.key = key; T.el.className = cls; T.el.innerHTML = html; }

@@ -236,7 +236,7 @@ export class Bot {
       } else if (p.tower) {
         const a = Math.atan2(b.x - p.x, b.z - p.z);
         goal = { x: p.x + Math.sin(a) * 1.25, z: p.z + Math.cos(a) * 1.25, stand: true, pad: p };
-      } else goal = { x: p.x, z: p.z, stand: true, pad: p };
+      } else { const c = p.cells?.[0] || p; goal = { x: c.x, z: c.z, stand: true, pad: p }; } // the default cell
     } else {
       const chase = this.skill === 'good' || s.phase === 'prep';
       let best = null, bv = 0;

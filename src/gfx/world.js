@@ -5,7 +5,7 @@ import { vcMat, swayMat, holoMat, U } from './materials.js';
 import { castleGeo, castleFlagGeo, coreGeo, portalGeo, padGeo, padRingGeo, treeGeo, rockGeo, bushGeo, flowerGeo, grassGeo, pebbleGeo, propGeo } from './models/props.js';
 import { towerGeometry } from './models/towers.js';
 import { TOWERS } from '../core/defs.js';
-import { WATER_Y, PAD_R } from '../core/layout.js';
+import { WATER_Y, PAD_R, padCells } from '../core/layout.js';
 import { fbm, RNG, smoothstep, clamp } from '../core/rng.js';
 
 const PI = Math.PI;
@@ -592,21 +592,10 @@ export class World {
   }
 
   // ---------------------------------------------------------------- pads
-  buildPads() {
-    const { lay } = this;
-    const padMat = this.track(vcMat({ rough: 0.85 }));
-    const pGeo = this.track(padGeo());
-    const rGeo = this.track(padRingGeo());
-    this.padViews = [];
-    for (const pd of this.L.pads) {
-      const def = TOWERS[pd.t];
-      const g = new THREE.Group();
-      g.position.set(pd.x, lay.heightAt(pd.x, pd.z), pd.z);
-      const m = new THREE.Mesh(pGeo, padMat);
-      m.receiveShadow = true; m.castShadow = false;
-      g.add(m);
-      const ringMat = this.track(new THREE.ShaderMaterial({
-        uniforms: { uTime: U.time, uColor: { value: C(def.color) }, uProg: { value: 0 }, uOn: { value: 0 }, uLocked: { value: 0 }, uBlocked: { value: 0 }, uBuilt: { value: 0 } },
+  // glowing ring around a build spot (or one of its cells): progress fill, locked / blocked / built states
+  ringMat(color) {
+    return this.track(new THREE.ShaderMaterial({
+        uniforms: { uTime: U.time, uColor: { value: C(color) }, uProg: { value: 0 }, uOn: { value: 0 }, uLocked: { value: 0 }, uBlocked: { value: 0 }, uBuilt: { value: 0 } },
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
         fragmentShader: `
           uniform float uTime, uProg, uOn, uLocked, uBlocked, uBuilt; uniform vec3 uColor; varying vec3 vP;
@@ -623,6 +612,21 @@ export class World {
           }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
+  }
+  buildPads() {
+    const { lay } = this;
+    const padMat = this.track(vcMat({ rough: 0.85 }));
+    const pGeo = this.track(padGeo());
+    const rGeo = this.track(padRingGeo());
+    this.padViews = [];
+    for (const pd of this.L.pads) {
+      const def = TOWERS[pd.t];
+      const g = new THREE.Group();
+      g.position.set(pd.x, lay.heightAt(pd.x, pd.z), pd.z);
+      const m = new THREE.Mesh(pGeo, padMat);
+      m.receiveShadow = true; m.castShadow = false;
+      g.add(m);
+      const ringMat = this.ringMat(def.color);
       const ring = new THREE.Mesh(rGeo, ringMat);
       ring.position.y = 0.23;
       ring.renderOrder = 3;
@@ -636,7 +640,27 @@ export class World {
       holo.position.y = 0.25;
       g.add(holo);
       this.scene.add(g);
-      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m });
+      // a spot with a tower choice: one small ring and hologram per cell; the big ring and hologram wait for the build
+      const cells = (pd.opts && pd.opts.length > 1 ? padCells(0, 0, pd.opts) : []).map((c) => {
+        const cg = new THREE.Group();
+        cg.position.set(c.x, 0, c.z);
+        const cm = this.ringMat(TOWERS[c.t].color);
+        const cr = new THREE.Mesh(rGeo, cm);
+        cr.scale.setScalar(c.r / 0.86);
+        // a tinted tile under each cell, so the cells read as separate spots
+        const tile = new THREE.Mesh(this.track(new THREE.CircleGeometry(c.r * 0.92, 6).rotateX(-Math.PI / 2).rotateY(Math.PI / 6)), this.track(new THREE.MeshBasicMaterial({ color: TOWERS[c.t].color, transparent: true, opacity: 0.28, depthWrite: false })));
+        tile.position.y = 0.235; tile.renderOrder = 2;
+        cg.add(tile);
+        cr.position.y = 0.24; cr.renderOrder = 3;
+        cg.add(cr);
+        const ch = new THREE.Group(), chm = this.track(holoMat(TOWERS[c.t].color));
+        for (const geo of towerGeometry(c.t, 0)) { this.disposables.push(geo); const mm = new THREE.Mesh(geo, chm); mm.renderOrder = 4; ch.add(mm); }
+        ch.scale.setScalar(c.r > 0.5 ? 0.5 : 0.4); ch.position.y = 0.25;
+        cg.add(ch);
+        g.add(cg);
+        return { t: c.t, g: cg, ringMat: cm, holo: ch, holoMat: chm, s: ch.scale.x };
+      });
+      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m, cells });
     }
   }
   // the player picked another tower for an empty spot: swap the hologram and the ring colour

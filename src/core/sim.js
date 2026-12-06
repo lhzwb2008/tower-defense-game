@@ -1,6 +1,6 @@
 // Headless game simulation. No DOM or three.js: the presenter reads state and drains `events`.
 import { TOWERS, ENEMIES, ELITE, CHIEF, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS } from './defs.js';
-import { buildLayout, PAD_R } from './layout.js';
+import { buildLayout, PAD_R, padCells } from './layout.js';
 import { RNG } from './rng.js';
 
 export const DT = 1 / 60;
@@ -38,7 +38,7 @@ export class Sim {
     this.spawnQ = [];
     this.spawnI = 0;
     this.dwellTime = BUILD_DWELL - (pk.dwell || 0) * 0.35;
-    this.pads = L.pads.map((p, i) => ({ i, id: p.id, t: p.t, def: TOWERS[p.t], opts: p.opts || [p.t], x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null }));
+    this.pads = L.pads.map((p, i) => ({ i, id: p.id, t: p.t, def: TOWERS[p.t], opts: p.opts || [p.t], cells: padCells(p.x, p.z, p.opts || [p.t]), x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null }));
     this.builder = {
       x: L.start[0], z: L.start[1], vx: 0, vz: 0, dir: Math.PI, r: BUILDER.radius,
       speed: BUILDER.speed * (1 + (pk.speed || 0) * 0.08), magnet: BUILDER.magnet * (1 + (pk.magnet || 0) * 0.25),
@@ -200,6 +200,15 @@ export class Sim {
     }
     if (b.lock && b.lock !== pad) b.lock = null;
     if (pad !== b.onPad) { b.onPad = pad; b.dwell = 0; }
+    // empty spot split into cells: the cell under Tinker decides the tower; the others go back to their default
+    for (const p of this.pads) {
+      if (p.tower || p.cells.length < 2) continue;
+      if (p === pad) {
+        let c = p.cells[0], cd = Infinity;
+        for (const q of p.cells) { const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < cd) { cd = d; c = q; } }
+        this.choose(p, c.t);
+      } else if (p.t !== p.opts[0]) this.choose(p, p.opts[0]);
+    }
     // repairs are free, so the step-off lock (which guards against accidental spending) does not apply
     b.act = pad && (pad !== b.lock || (pad.tower && pad.tower.broken)) ? this.padAction(pad) : null;
     if (b.act && b.lastKind && b.lastKind !== b.act.kind) b.dwell = 0;

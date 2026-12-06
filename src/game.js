@@ -104,7 +104,7 @@ export class Game {
   callWave() {
     if (this.sim.phase === 'prep') { this.sim.startWave(); this.handleEvents(); }
   }
-  // the empty spot whose tower can be picked right now: the one under Tinker, else the nearest within reach
+  // the nearest empty spot with a tower choice within reach (for the one-time tip)
   choicePad() {
     const sim = this.sim, b = sim.builder;
     let best = null, bd = 3.2;
@@ -117,12 +117,7 @@ export class Game {
   }
   tellChoose() {
     this.chooseTold = true;
-    if (!this.app.save.seen('tip:choose')) this.ui.toast(t(document.documentElement.classList.contains('is-touch') ? 'g.chooseTip' : 'g.chooseTipKeys'), 'gold');
-  }
-  choose(i) {
-    const p = this.choicePad();
-    if (p && p.opts[i] && this.sim.choose(p, p.opts[i])) { this.audio.play('click'); return true; }
-    return false;
+    if (!this.app.save.seen('tip:choose')) this.ui.toast(t('g.chooseTip'), 'gold');
   }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
 
@@ -427,7 +422,7 @@ export class Game {
       ui.hudFrame({ nearPad: near });
       // the first spot with a tower choice: say how to pick (once per player)
       if (!this.chooseTold && this.frame % 20 === 0 && this.choicePad()) this.tellChoose();
-      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on }; });
+      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on, row: p.cells.length > 1 && !p.tower ? this.screen(p.x, 0.2, p.z + 1.3) : null }; });
       ui.padTags(items);
       ui.chestMarks(sim.chests.map((c) => { const s = this.screen(c.x, 1.9, c.z); return { x: s.x, y: s.y, on: s.on, left: c.life - c.t }; }));
       if (this.frame % 3 === 0) {
@@ -452,8 +447,21 @@ export class Game {
       // broken towers pulse red at the base until repaired (the green fill shows repair progress)
       u.uBlocked.value = (on && b.blocked) || (p.tower && p.tower.broken && !(on && b.dwell > 0)) ? 1 : 0;
       const act = sim.padAction(p);
-      pv.holo.visible = p.open && !p.tower;
-      pv.ring.visible = p.open || true;
+      const split = pv.cells.length > 1 && !p.tower; // empty spot with a tower choice: the cells do the talking
+      pv.holo.visible = p.open && !p.tower && !split;
+      pv.ring.visible = !split;
+      for (const c of pv.cells) {
+        c.g.visible = split;
+        if (!split) continue;
+        const cu = c.ringMat.uniforms, here = on && p.t === c.t;
+        cu.uLocked.value = p.open ? 0 : 1;
+        cu.uOn.value = here ? 1 : 0;
+        cu.uProg.value = here ? b.dwell : 0;
+        cu.uBlocked.value = here && b.blocked ? 1 : 0;
+        c.holo.rotation.y += dt * 0.6;
+        c.holoMat.uniforms.uAlpha.value = p.open && sim.gold >= TOWERS[c.t].levels[0].cost ? 1 : 0.4;
+        c.holo.scale.setScalar(c.s * (here ? 1.12 + b.dwell * 0.35 : 1));
+      }
       if (pv.holo.visible) {
         pv.holo.rotation.y += dt * 0.6;
         const afford = act && sim.gold >= act.cost;

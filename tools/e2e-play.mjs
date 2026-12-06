@@ -1,5 +1,5 @@
 // In-level features: Enter starts the next wave (computers), mini bosses and bosses in every level, and the
-// tower choice on empty build spots (1/2/3 keys, tapping the card).
+// tower choice on empty build spots (cells: stand on the one you want).
 // usage: node build.mjs && node tools/e2e-play.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
@@ -42,7 +42,8 @@ async function open(viewport, query) {
 const close = async (n, p) => { check(`${n}: no page errors`, p.errs.length === 0, JSON.stringify(p.errs)); await p.browserContext().close(); };
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-const toasts = (p) => p.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '));
+// every toast shown so far (they fade after 2.6 s, slower than some checks)
+const toasts = (p) => p.evaluate(() => { if (!window.__toasts) { window.__toasts = []; const ui = __app.ui, f = ui.toast.bind(ui); ui.toast = (txt, k) => { window.__toasts.push(txt); return f(txt, k); }; } return [...new Set([...window.__toasts, ...[...document.querySelectorAll('.toast')].map((t) => t.textContent)])].join(' | '); });
 
 try {
   // ------------------------------------------------ Enter starts waves
@@ -78,37 +79,50 @@ try {
     await close(`chief ${kind}`, B);
   }
 
-  // ------------------------------------------------ tower choice, keyboard (level 2)
+  // ------------------------------------------------ tower choice: stand on the cell of the tower you want
+  // price chips of the visible cell rows (one per cell)
+  const cells = (p) => p.evaluate(() => [...document.querySelectorAll('.hud .tag.cells-row')].filter((e) => e.style.display !== 'none').flatMap((e) => [...e.querySelectorAll('.cc')]).map((e) => ({ text: e.innerText.trim(), here: e.classList.contains('here') })));
   const C = await open(DESKTOP, '?level=2&skipIntro=1');
-  const pad = await C.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.opts.length > 1); s.gold = 999; return { id: p.id, opts: p.opts, x: p.x, z: p.z }; });
-  await C.evaluate((id) => { const s = __app.game.sim, b = s.builder, p = s.pads.find((q) => q.id === id); b.x = p.x; b.z = p.z + 2.2; }, pad.id);
-  await sleep(600);
-  const card = await C.evaluate(() => [...document.querySelectorAll('.hud .copts:not(.hidden) .copt')].map((b) => ({ on: b.classList.contains('on'), text: b.innerText.replace(/\s+/g, ' ') })));
-  check('next to an empty spot the card offers its towers, default first', card.length === pad.opts.length && card[0].on, JSON.stringify(card));
-  check('a tip says how to pick', /按 1 \/ 2 \/ 3/.test(await toasts(C)), await toasts(C));
-  await C.keyboard.press('Digit2');
-  await sleep(300);
-  const c2 = await C.evaluate((id) => { const g = __app.game, p = g.sim.pads.find((q) => q.id === id); return { t: p.t, holo: g.world.padViews.find((v) => v.id === id).t, on: document.querySelector('.hud .copt.on')?.dataset.opt }; }, pad.id);
-  check('pressing 2 picks the second tower (card and hologram follow)', c2.t === pad.opts[1] && c2.holo === pad.opts[1] && c2.on === '1', JSON.stringify(c2));
-  await C.screenshot({ path: 'shots/play_choice_desktop.png' });
-  await C.evaluate((id) => { const s = __app.game.sim, b = s.builder, p = s.pads.find((q) => q.id === id); b.x = p.x; b.z = p.z; b.vx = b.vz = 0; }, pad.id);
+  await toasts(C);
+  const pad = await C.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 2); s.gold = 999; const b = s.builder; b.x = p.x; b.z = p.z + 2.6; return { id: p.id, cells: p.cells }; });
+  await C.evaluate((id) => { const p = __app.game.sim.pads.find((q) => q.id === id); __app.game.rig.snap(p.x, p.z); }, pad.id);
+  await sleep(700);
+  const c1 = await cells(C);
+  check('an empty spot shows two cells, each labelled with its tower and cost', c1.length >= 2 && c1.every((x) => /\d/.test(x.text)), JSON.stringify(c1));
+  check('3D: a ring and a preview per cell, the single spot preview hidden', await C.evaluate((id) => { const v = __app.game.world.padViews.find((q) => q.id === id); return v.cells.length === 2 && v.cells.every((c) => c.g.visible) && !v.holo.visible; }, pad.id));
+  check('a tip says to stand on the cell you want', /站在哪个格子上就建哪座/.test(await toasts(C)), await toasts(C));
+  check('the card has no extra buttons any more', await C.evaluate(() => !document.querySelector('.hud .copts, .hud .copt')));
+  // walk onto the second cell
+  await C.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, pad.cells[1]);
+  await sleep(500);
+  const c2 = await C.evaluate((id) => { const p = __app.game.sim.pads.find((q) => q.id === id); return { t: p.t, card: document.querySelector('.hud [data-r=cname]').textContent }; }, pad.id);
+  check('standing on the second cell selects its tower (card follows)', c2.t === pad.cells[1].t, JSON.stringify(c2));
+  check('its label is highlighted', (await cells(C)).some((x) => x.here));
+  await C.screenshot({ path: 'shots/play_cells_desktop.png' });
   await C.waitForFunction((id) => __app.game.sim.pads.find((q) => q.id === id).tower, { timeout: 8000 }, pad.id).catch(() => {});
-  const built = await C.evaluate((id) => { const p = __app.game.sim.pads.find((q) => q.id === id); return { t: p.t, tower: !!p.tower, copts: !!document.querySelector('.hud .copts:not(.hidden)') }; }, pad.id);
-  check('standing still builds the picked tower; no choice once built', built.tower && built.t === pad.opts[1] && !built.copts, JSON.stringify(built));
-  check('a built spot cannot be switched', await C.evaluate((id) => { const s = __app.game.sim, p = s.pads.find((q) => q.id === id); return !s.choose(p, p.opts[0]); }, pad.id));
-  await close('choice keys', C);
+  const built = await C.evaluate((id) => { const g = __app.game, p = g.sim.pads.find((q) => q.id === id), v = g.world.padViews.find((q) => q.id === id); return { t: p.t, tower: !!p.tower, cellsShown: v.cells.some((c) => c.g.visible), row: [...document.querySelectorAll('.hud .tag.cells-row')].filter((e) => e.style.display !== 'none').length }; }, pad.id);
+  check('after 3 s that tower is built and the cells go away', built.tower && built.t === pad.cells[1].t && !built.cellsShown, JSON.stringify(built));
+  // moving between cells restarts the build timer
+  const other = await C.evaluate(() => { const s = __app.game.sim; return s.pads.find((q) => q.open && !q.tower && q.cells.length === 2).cells; });
+  await C.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; }, other[0]);
+  await sleep(1500);
+  const d1 = await C.evaluate(() => __app.game.sim.builder.dwell);
+  await C.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; }, other[1]);
+  await sleep(150);
+  const d2 = await C.evaluate(() => ({ dwell: __app.game.sim.builder.dwell, t: __app.game.sim.builder.onPad?.t }));
+  check('switching cells restarts the timer', d1 > 0.3 && d2.dwell < 0.2 && d2.t === other[1].t, JSON.stringify({ d1, d2 }));
+  await close('cells desktop', C);
 
-  // ------------------------------------------------ tower choice, phone tap (level 5: three towers)
+  // ------------------------------------------------ phone, level 5: three cells
   const D = await open(PHONE, '?level=5&skipIntro=1');
-  const p5 = await D.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.opts.length === 3); s.gold = 999; const b = s.builder; b.x = p.x; b.z = p.z + 2.2; return { id: p.id, opts: p.opts }; });
-  await sleep(600);
-  check('phone: three options, no key badges', await D.evaluate(() => { const bs = [...document.querySelectorAll('.hud .copt')]; return bs.length === 3 && bs.every((b) => getComputedStyle(b.querySelector('kbd')).display === 'none'); }));
-  await D.tap('.hud .copt[data-opt="2"]');
-  await sleep(300);
-  check('phone: tapping picks the third tower', await D.evaluate((id) => __app.game.sim.pads.find((q) => q.id === id).t, p5.id) === p5.opts[2]);
-  check('phone: the tap did not start walking', await D.evaluate(() => !__app.input.stick.active));
-  await D.screenshot({ path: 'shots/play_choice_phone.png' });
-  await close('choice phone', D);
+  const p5 = await D.evaluate(() => { const s = __app.game.sim, p = s.pads.find((q) => q.open && q.cells.length === 3); s.gold = 999; const b = s.builder; b.x = p.x; b.z = p.z + 2.6; __app.game.rig.snap(p.x, p.z); return p.cells; });
+  await sleep(700);
+  check('phone: three cells with labels', (await cells(D)).length >= 3, JSON.stringify(await cells(D)));
+  await D.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, p5[2]);
+  await sleep(400);
+  check('phone: the third cell selects the third tower', await D.evaluate(() => __app.game.sim.builder.onPad?.t) === p5[2].t);
+  await D.screenshot({ path: 'shots/play_cells_phone.png' });
+  await close('cells phone', D);
 } finally {
   await browser.close();
 }

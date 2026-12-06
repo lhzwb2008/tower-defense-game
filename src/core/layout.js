@@ -5,6 +5,15 @@ import { RNG, fbm, smoothstep, clamp } from './rng.js';
 
 export const WATER_Y = -0.28;
 export const PAD_R = 1.35;
+// A build spot with a tower choice is split into cells, one per tower (difficulty.js padOptions):
+// standing on a cell builds its tower. The cells sit in a row from left to right (default first), so the
+// choice reads at a glance. r = cell radius.
+const CELL_AT = { 2: { dx: 0.64, r: 0.56 }, 3: { dx: 0.86, r: 0.42 } };
+export function padCells(x, z, opts) {
+  const L = CELL_AT[opts.length];
+  if (!L) return [{ t: opts[0], x, z, r: PAD_R }];
+  return opts.map((t, i) => ({ t, x: x + (i - (opts.length - 1) / 2) * L.dx * (opts.length === 2 ? 2 : 1), z, r: L.r }));
+}
 
 export function buildLayout(L) {
   const [W, H] = L.size;

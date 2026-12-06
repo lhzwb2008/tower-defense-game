@@ -77,8 +77,6 @@ class App {
     this.input.bind('Space', call);
     this.input.bind('Enter', call);
     this.input.bind('NumpadEnter', call);
-    // 1 / 2 / 3: which tower the empty spot nearby makes
-    for (let i = 0; i < 3; i++) for (const k of ['Digit', 'Numpad']) this.input.bind(k + (i + 1), () => this.game && this.game.state === 'play' && !this.paused && !this.game.demo && this.game.choose(i));
     this.input.bind('KeyP', () => this.togglePause());
     this.input.bind('Escape', () => this.togglePause());
     this.input.bind('KeyF', () => this.game && !this.paused && this.toggleSpeed());
