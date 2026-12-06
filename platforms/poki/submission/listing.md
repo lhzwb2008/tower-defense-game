@@ -12,12 +12,12 @@ Poki for Developers. Everything Poki shows to players is in English.
 | Registered company? | No |
 | Where is your team based? | China |
 | Team size | 1 |
-| Released games before on | Web / browser |
+| Released games before on | This is our first game |
 | Game title | Cloudhold |
 | Engine | Custom JavaScript + three.js (WebGL), single HTML file, no external requests |
-| Playable build | Upload `release/cloudhold-poki.zip` in Poki for Developers, or link a hosted copy of `dist/index.html` |
+| Playable build | Test build: https://td.101.201.237.149.sslip.io/?lang=en (private demo on my own server, not a release). Later, upload `release/cloudhold-poki.zip` in Poki for Developers |
 | Screenshots | `screenshot-1.png`, `screenshot-2.png`, `screenshot-3.png` |
-| Already released elsewhere? | Only on my own website (not on any web portal) |
+| Already released elsewhere? | No. The link above is only a test build for sharing the game |
 
 **Describe your game in a few sentences**
 
