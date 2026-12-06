@@ -1,5 +1,5 @@
 // Runs inside a Blob Web Worker: synthesizes every sound and posts the PCM back (transferred, no copy).
-import { SFX, musicCalm, musicBattle } from './synth.js';
+import { SFX, musicCalm, musicBattle, musicXmasCalm, musicXmasBattle } from './synth.js';
 
 const send = (name, data) => {
   const chans = Array.isArray(data) ? data : [data];
@@ -8,4 +8,6 @@ const send = (name, data) => {
 for (const n of Object.keys(SFX)) send(n, SFX[n]());
 send('calm', musicCalm());
 send('battle', musicBattle());
+send('xmasCalm', musicXmasCalm());
+send('xmasBattle', musicXmasBattle());
 postMessage({ done: true });

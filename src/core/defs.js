@@ -92,10 +92,67 @@ export const ENEMIES = {
   ogre: { name: '巨魔', hp: 800, speed: 0.9, armor: 0.3, mres: 0.1, bounty: 45, lives: 3, r: 0.72, h: 1.9, desc: '皮糙肉厚的大块头，漏掉会扣 3 点城堡生命。' },
   golem: { name: '石像巨人', hp: 4500, speed: 0.6, armor: 0.45, mres: 0.2, bounty: 300, lives: 10, r: 1.25, h: 3.2, boss: true, stomp: { every: 9, r: 4.6, stun: 2.5 }, desc: '首领。每隔一段时间重踏地面，让附近的塔眩晕。' },
   dragon: { name: '暗影巨龙', hp: 8000, speed: 0.85, armor: 0.25, mres: 0.3, bounty: 600, lives: 12, r: 1.5, h: 2.0, boss: true, flying: true, summon: { every: 10, type: 'bat', n: 4 }, desc: '最终首领，会飞，还会召唤蝙蝠群。' },
+  // ---- level enemies: each appears in one level only (levels.js LEVEL_FOES), some only when summoned.
+  // abilities (sim.js): dash = sprints now and then (mul x speed, optional armor), burrow = underground and
+  // untouchable, blink = jumps d along the road, dodge = chance to dodge arrows and bolts, revive = gets up
+  // once with that share of life, stealth = only towers within that range can target it, resist = damage
+  // multiplier per tower type, unstop = no slow / freeze / stun, regen = share of life healed per second
+  hopper: { name: '跳跳兔', hp: 40, speed: 1.5, armor: 0, mres: 0, bounty: 5, lives: 1, r: 0.32, h: 0.6, dash: { every: 3, dur: 0.8, mul: 2.6 }, desc: '一蹦一蹦，时不时猛地蹿出一大截。' },
+  mole: { name: '田鼠', hp: 55, speed: 1.6, armor: 0, mres: 0, bounty: 6, lives: 1, r: 0.32, h: 0.5, burrow: { every: 5, dur: 1.8 }, desc: '时不时钻进地里，这时什么都打不到它。' },
+  crow: { name: '乌鸦', hp: 30, speed: 2.6, armor: 0, mres: 0, bounty: 3, lives: 1, r: 0.3, h: 0.45, flying: true, desc: '稻草人王放出来的乌鸦，会飞。' },
+  yeti: { name: '雪怪幼崽', hp: 110, speed: 1.3, armor: 0.1, mres: 0, bounty: 10, lives: 1, r: 0.42, h: 0.95, unstop: true, desc: '皮毛厚实，不怕减速、冰冻和眩晕。' },
+  sprite: { name: '枫叶精', hp: 70, speed: 2.0, armor: 0, mres: 0, bounty: 8, lives: 1, r: 0.32, h: 0.8, dodge: 0.35, desc: '身轻如叶，有三成几率躲开箭和弩箭，躲不开炮火和闪电。' },
+  mummy: { name: '木乃伊', hp: 150, speed: 1.1, armor: 0.2, mres: 0, bounty: 12, lives: 1, r: 0.38, h: 1.1, revive: 0.5, desc: '倒下后会以一半生命爬起来一次。' },
+  hawk: { name: '风暴鹰', hp: 70, speed: 2.2, armor: 0, mres: 0, bounty: 8, lives: 1, r: 0.4, h: 0.5, flying: true, dash: { every: 4, dur: 0.9, mul: 1.9 }, desc: '会飞，时不时俯冲加速。' },
+  boulder: { name: '滚石怪', hp: 260, speed: 1.0, armor: 0.3, mres: 0, bounty: 18, lives: 1, r: 0.48, h: 0.9, dash: { every: 6, dur: 2, mul: 2.2, armor: 0.45 }, desc: '会缩成石球滚过来，滚动时又快又硬。' },
+  wraith: { name: '雾影', hp: 120, speed: 1.4, armor: 0, mres: 0.3, bounty: 12, lives: 1, r: 0.38, h: 1.0, stealth: 3.4, desc: '藏在雾里，只有走到离塔很近的地方才会被打到。' },
+  toad: { name: '毒蛙', hp: 90, speed: 1.2, armor: 0, mres: 0.1, bounty: 9, lives: 1, r: 0.36, h: 0.55, blink: { every: 3.5, d: 3 }, desc: '时不时往前跳一大步。' },
+  snake: { name: '小蛇', hp: 50, speed: 1.8, armor: 0, mres: 0, bounty: 3, lives: 1, r: 0.3, h: 0.35, desc: '九头蛇长出来的新头，落地就自己往前爬。' },
+  imp: { name: '火元素', hp: 150, speed: 1.4, armor: 0, mres: 0.2, bounty: 12, lives: 1, r: 0.38, h: 1.0, resist: { flame: 0, frost: 2 }, desc: '烈焰塔烧不动它，霜冻塔对它伤害翻倍。' },
+  assassin: { name: '暗影刺客', hp: 160, speed: 1.5, armor: 0.1, mres: 0.1, bounty: 14, lives: 1, r: 0.36, h: 1.0, blink: { every: 4, d: 3.5 }, desc: '时不时闪现向前一段。' },
+  skeleton: { name: '骷髅', hp: 80, speed: 1.4, armor: 0.2, mres: 0, bounty: 2, lives: 1, r: 0.34, h: 1.0, desc: '被暗影骑士唤醒的亡者。' },
+  // ---- the mini boss and boss of each level (difficulty.js BOSS_OF). hp is nominal: the real HP is a share of
+  // the wave's HP (CHIEF share / min). rank: mini | king. Extra abilities: summon, stomp, rally (speeds up those
+  // around it, every s or once at a share of life), aura (armor for those around), shieldCast, strike (stuns a
+  // tower in range), twin (when one twin dies the other goes berserk)
+  slimeQueen: { name: '史莱姆女王', rank: 'mini', hp: 100, speed: 1.1, armor: 0, mres: 0, bounty: 0, lives: 2, r: 0.7, h: 1.1, summon: { every: 5, type: 'slime', n: 2 }, desc: '头目。一边走一边生出小史莱姆。' },
+  goblinChief: { name: '哥布林酋长', rank: 'king', hp: 100, speed: 1.15, armor: 0.15, mres: 0, bounty: 0, lives: 4, r: 0.75, h: 1.6, rally: { at: 0.5, r: 7, mul: 1.5, dur: 6, self: 1.3 }, desc: '首领。血量掉到一半时吹响号角，周围的敌人跑得更快。' },
+  beetleQueen: { name: '甲虫母后', rank: 'mini', hp: 100, speed: 1.2, armor: 0.35, mres: 0, bounty: 0, lives: 2, r: 0.7, h: 0.8, summon: { every: 5, type: 'beetle', n: 3 }, desc: '头目。背甲坚硬，不停孵出甲虫。' },
+  scarecrow: { name: '稻草人王', rank: 'king', hp: 100, speed: 0.95, armor: 0.1, mres: 0.1, bounty: 0, lives: 4, r: 0.75, h: 1.9, summon: { every: 6, type: 'crow', n: 3 }, desc: '首领。时不时放出一群会飞的乌鸦。' },
+  alphaWolf: { name: '头狼', rank: 'mini', hp: 100, speed: 2.1, armor: 0.1, mres: 0, bounty: 0, lives: 2, r: 0.6, h: 0.9, rally: { every: 7, r: 5.5, mul: 1.6, dur: 3 }, desc: '头目。仰天长嚎，让附近的狼群一起加速。' },
+  frostGiant: { name: '冰霜巨人', rank: 'king', hp: 100, speed: 0.85, armor: 0.3, mres: 0.1, bounty: 0, lives: 4, r: 0.9, h: 2.0, strike: { every: 7, r: 6, stun: 2.5, kind: 'frost' }, desc: '首领。不时把附近的一座塔冻住。' },
+  general: { name: '关隘守将', rank: 'mini', hp: 100, speed: 1.05, armor: 0.5, mres: 0, bounty: 0, lives: 2, r: 0.6, h: 1.3, aura: { r: 3.5, armor: 0.35 }, desc: '头目。身边的敌人护甲更厚。先打掉它。' },
+  ram: { name: '攻城槌', rank: 'king', hp: 100, speed: 0.85, armor: 0.75, mres: 0, bounty: 0, lives: 6, r: 0.9, h: 1.3, unstop: true, desc: '首领。极厚的铁皮挡住大部分物理伤害，不吃眩晕和冰冻，漏掉扣 6 点生命。用雷电塔。' },
+  sorcerer: { name: '沙暴术士', rank: 'mini', hp: 100, speed: 1.05, armor: 0, mres: 0.5, bounty: 0, lives: 2, r: 0.55, h: 1.3, shieldCast: { every: 6, r: 3.8, pct: 0.35 }, desc: '头目。不时给身边的敌人套上沙之护盾。' },
+  harpy: { name: '鹰身女妖', rank: 'mini', hp: 100, speed: 1.4, armor: 0, mres: 0.2, bounty: 0, lives: 2, r: 0.6, h: 0.9, flying: true, summon: { every: 7, type: 'bat', n: 3 }, desc: '头目。会飞，一路召唤蝙蝠。' },
+  eagle: { name: '雷霆巨鹰', rank: 'king', hp: 100, speed: 1.15, armor: 0.15, mres: 0.2, bounty: 0, lives: 4, r: 0.9, h: 1.0, flying: true, strike: { every: 6, r: 6.5, stun: 2, kind: 'zap' }, desc: '首领。会飞，不时降下雷击，让一座塔瘫痪。' },
+  twoHead: { name: '双头巨魔', rank: 'mini', hp: 100, speed: 0.95, armor: 0.3, mres: 0.1, bounty: 0, lives: 3, r: 0.8, h: 1.9, regen: 0.02, desc: '头目。两颗脑袋轮流喘气，不停回血，烧着时才停。' },
+  twin: { name: '峡谷双子', rank: 'king', hp: 100, speed: 0.95, armor: 0.25, mres: 0.15, bounty: 0, lives: 4, r: 0.8, h: 1.7, twin: true, desc: '首领。兄弟俩从两条路同时杀来，一个倒下，另一个就会狂暴加速。' },
+  bigToad: { name: '沼泽巨蛙', rank: 'mini', hp: 100, speed: 0.95, armor: 0.1, mres: 0.1, bounty: 0, lives: 2, r: 0.8, h: 1.0, blink: { every: 4, d: 4 }, desc: '头目。一跳就是一大段路。' },
+  hydra: { name: '九头蛇', rank: 'king', hp: 100, speed: 0.85, armor: 0.2, mres: 0.2, bounty: 0, lives: 4, r: 0.9, h: 1.6, regen: 0.03, summon: { every: 6, type: 'snake', n: 2 }, desc: '首领。伤口飞快愈合，只有被烧着时才停；还会长出新头（小蛇）。' },
+  lavaGiant: { name: '熔岩巨人', rank: 'mini', hp: 100, speed: 0.85, armor: 0.3, mres: 0.1, bounty: 0, lives: 3, r: 0.85, h: 1.9, stomp: { every: 8, r: 4, stun: 2 }, desc: '头目。不时喷发，震晕附近的塔。' },
+  lavaLord: { name: '熔岩魔王', rank: 'king', hp: 100, speed: 0.85, armor: 0.35, mres: 0.2, bounty: 0, lives: 5, r: 0.95, h: 2.2, resist: { flame: 0 }, strike: { every: 6, r: 7, stun: 3, kind: 'lava' }, desc: '首领。不怕火，还会朝塔扔熔岩球，被砸中的塔停火 3 秒。' },
+  deathKnight: { name: '暗影骑士', rank: 'mini', hp: 100, speed: 1.0, armor: 0.4, mres: 0.3, bounty: 0, lives: 3, r: 0.65, h: 1.6, summon: { every: 5, type: 'skeleton', n: 2 }, desc: '头目。一路唤醒亡者，身后跟着骷髅兵。' },
+  // ---- Christmas challenge (levels.js XMAS): steal = gold taken if it reaches the castle
+  gingerbread: { name: '姜饼人', hp: 55, speed: 1.7, armor: 0, mres: 0, bounty: 5, lives: 1, r: 0.34, h: 0.95, dash: { every: 3.5, dur: 0.9, mul: 2.4 }, desc: '“你追不上我！”时不时撒腿狂奔。' },
+  elf: { name: '捣蛋精灵', hp: 70, speed: 1.9, armor: 0, mres: 0.2, bounty: 6, lives: 1, r: 0.32, h: 1.0, steal: 25, desc: '背着口袋专偷金币：溜进城堡不但扣生命，还会偷走 25 金币。' },
+  snowfoe: { name: '雪人兵', hp: 160, speed: 1.15, armor: 0.1, mres: 0.1, bounty: 9, lives: 1, r: 0.42, h: 1.3, unstop: true, split: { type: 'snowball', n: 3 }, desc: '不怕冰冻和减速，被打碎后变成三个滚雪球。' },
+  snowball: { name: '滚雪球', hp: 30, speed: 2.6, armor: 0, mres: 0, bounty: 2, lives: 1, r: 0.28, h: 0.45, desc: '雪人兵碎成的雪球，滚得飞快。' },
+  reindeer: { name: '失控驯鹿', hp: 90, speed: 2.1, armor: 0, mres: 0.1, bounty: 9, lives: 1, r: 0.4, h: 0.6, flying: true, dash: { every: 4, dur: 1, mul: 2.2 }, desc: '会飞，时不时加速冲刺。' },
+  gift: { name: '礼物怪', hp: 120, speed: 1.3, armor: 0.2, mres: 0, bounty: 8, lives: 1, r: 0.4, h: 0.75, split: { type: 'elf', n: 2 }, desc: '拆开它，里面会跳出两个捣蛋精灵。' },
+  nutcracker: { name: '胡桃夹子将军', rank: 'mini', hp: 100, speed: 1.0, armor: 0.45, mres: 0, bounty: 0, lives: 3, r: 0.6, h: 1.9, aura: { r: 3.8, armor: 0.35 }, rally: { every: 9, r: 5, mul: 1.5, dur: 3 }, desc: '头目。给身边的敌人加护甲，还会擂鼓让它们冲锋。' },
+  krampus: { name: '坎卜斯', rank: 'king', hp: 100, speed: 0.85, armor: 0.3, mres: 0.25, bounty: 0, lives: 6, r: 1.0, h: 2.2, summon: { every: 6, type: 'gift', n: 2 }, strike: { every: 7, r: 6.5, stun: 2.5, kind: 'frost' }, rally: { at: 0.5, r: 7, mul: 1.5, dur: 6, self: 1.3 }, desc: '圣诞夜的黑影。抢走礼物，一路扔出礼物怪，冻住防御塔；血量过半时狂暴。' },
   // only in normal / hard
   bomber: { name: '爆破鬼', hp: 70, speed: 1.55, armor: 0, mres: 0, bounty: 8, lives: 1, r: 0.38, h: 1.0, bomb: { r: 4.2, every: 6, windup: 0.6, n: 2 }, desc: '带着两颗炸弹，专炸附近最贵的塔。炸坏的塔要小匠站到旁边修理。' },
 };
 
+// mini boss and boss per level (difficulty.js addChiefs); levels 5 and 10 keep their authored final boss
+export const BOSS_OF = {
+  1: { mini: 'slimeQueen', king: 'goblinChief' }, 2: { mini: 'beetleQueen', king: 'scarecrow' }, 3: { mini: 'alphaWolf', king: 'frostGiant' },
+  4: { mini: 'general', king: 'ram' }, 5: { mini: 'sorcerer' }, 6: { mini: 'harpy', king: 'eagle' }, 7: { mini: 'twoHead', king: 'twin' },
+  8: { mini: 'bigToad', king: 'hydra' }, 9: { mini: 'lavaGiant', king: 'lavaLord' }, 10: { mini: 'deathKnight' },
+  11: { mini: 'nutcracker', king: 'krampus' }, // Christmas challenge
+};
 export const ELITE = { hp: 2.4, speed: 1.08, bounty: 2.5, affixHp: 1.9 };
 // Chiefs: a giant version of an ordinary enemy, placed by difficulty.js so every level has bosses.
 // mini = mid-level boss, king = the final boss of levels without an authored one.
@@ -135,5 +192,5 @@ export const ITEMS = {
 export const DEMOLISH = { dwell: 1.5, refund: 0.5 };
 export const ITEM_ORDER = ['freeze', 'meteor', 'rage', 'repair', 'dynamite'];
 // base price per level (about 4% of what a level pays in total), refresh = base x refresh x (1 + grow x refreshes so far)
-export const SHOP = { slots: 3, dwell: 1, base: { 2: 60, 3: 75, 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320 }, refresh: 0.3, grow: 0.5, traps: 4 };
+export const SHOP = { slots: 3, dwell: 1, base: { 2: 60, 3: 75, 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320, 11: 200 }, refresh: 0.3, grow: 0.5, traps: 4 };
 

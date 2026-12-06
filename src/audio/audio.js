@@ -1,5 +1,5 @@
 // WebAudio playback: generated buffers, per-sound throttling, simple stereo/distance placement, music crossfade.
-import { SR, SFX, musicCalm, musicBattle } from './synth.js';
+import { SR, SFX, musicCalm, musicBattle, musicXmasCalm, musicXmasBattle } from './synth.js';
 
 const LIMITS = { bow: [0.045, 4], hit: [0.035, 4], hitMetal: [0.05, 3], pop: [0.03, 5], coin: [0.03, 6], zap: [0.06, 3], cannon: [0.08, 3], frost: [0.07, 3], ballista: [0.08, 2], flame: [0.12, 2], tink: [0.05, 2], tick: [0.05, 2], spawn: [0.15, 2], mine: [0.1, 2], whoosh: [0.06, 2], fuse: [0.25, 2], crash: [0.12, 2] };
 
@@ -57,9 +57,10 @@ export class AudioSys {
 
   // Synthesize everything in a worker; fall back to the main thread (yielding between sounds) if workers fail.
   generate(onProgress) {
-    const total = Object.keys(SFX).length + 2;
+    const total = Object.keys(SFX).length + 4;
     let done = 0;
-    const got = (name, chans) => { this.raw[name] = chans.length === 1 ? chans[0] : chans; this.toBuffer(name); onProgress && onProgress(++done / total, name); };
+    // a track starts as soon as it is ready (the Christmas tracks come last and need not hold up the others)
+    const got = (name, chans) => { this.raw[name] = chans.length === 1 ? chans[0] : chans; this.toBuffer(name); onProgress && onProgress(++done / total, name); if (this.wantTrack === name && this.buffers[name]) this.music(name); };
     const finish = () => { this.ready = true; if (this.wantTrack) { const w = this.wantTrack; this.wantTrack = null; this.music(w); } };
     return new Promise((resolve) => {
       let w = null;
@@ -80,7 +81,9 @@ export class AudioSys {
     const tick = () => new Promise((r) => setTimeout(r, 0));
     for (const n of Object.keys(SFX)) { if (!this.raw[n]) got(n, [SFX[n]()]); await tick(); }
     if (!this.raw.calm) got('calm', musicCalm()); await tick();
-    if (!this.raw.battle) got('battle', musicBattle());
+    if (!this.raw.battle) got('battle', musicBattle()); await tick();
+    if (!this.raw.xmasCalm) got('xmasCalm', musicXmasCalm()); await tick();
+    if (!this.raw.xmasBattle) got('xmasBattle', musicXmasBattle());
   }
 
   play(name, o = {}) {
@@ -112,7 +115,7 @@ export class AudioSys {
   music(name) {
     this.wantTrack = name;
     const c = this.ctx;
-    if (!c || !this.ready || (this.track && this.track.name === name)) return;
+    if (!c || (name ? !this.buffers[name] : !this.ready) || (this.track && this.track.name === name)) return;
     const now = c.currentTime;
     if (this.track) {
       const old = this.track;

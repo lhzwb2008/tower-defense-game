@@ -17,7 +17,13 @@ const NOOP = () => {};
 const NULL_UI = new Proxy({}, { get: () => NOOP });
 const NULL_AUDIO = { play: NOOP, music: NOOP };
 
-const ENEMY_COLOR = { slime: '#7cf06a', goblin: '#9ad05a', beetle: '#e8574a', wolf: '#b4b8c0', knight: '#d8e0ea', bat: '#a07ad0', shaman: '#6dff7a', warden: '#7aa8ff', splitter: '#c792ff', ogre: '#a6b86c', golem: '#c8b8a0', dragon: '#ff4ad8', bomber: '#ff8a3a' };
+const ENEMY_COLOR = { slime: '#7cf06a', goblin: '#9ad05a', beetle: '#e8574a', wolf: '#b4b8c0', knight: '#d8e0ea', bat: '#a07ad0', shaman: '#6dff7a', warden: '#7aa8ff', splitter: '#c792ff', ogre: '#a6b86c', golem: '#c8b8a0', dragon: '#ff4ad8', bomber: '#ff8a3a',
+  hopper: '#f3ebe0', mole: '#8a6448', crow: '#3a3c4a', yeti: '#eef4fb', sprite: '#ff8a3a', mummy: '#d8cba8', hawk: '#8a9ac0', boulder: '#b88a66',
+  wraith: '#d8e0ea', toad: '#7ac85a', snake: '#4aa86a', imp: '#ffa020', assassin: '#8a5ac8', skeleton: '#eee8d8',
+  slimeQueen: '#ff9af0', goblinChief: '#6aa848', beetleQueen: '#3a9a6a', scarecrow: '#e8c860', alphaWolf: '#e8ecf2', frostGiant: '#b0d8ff',
+  general: '#c8d0dc', ram: '#8a5a32', sorcerer: '#ffd23a', harpy: '#b88ac8', eagle: '#7ae0ff', twoHead: '#a6b86c', twin: '#d8805a',
+  bigToad: '#6aa84a', hydra: '#3faa82', lavaGiant: '#ff6a1a', lavaLord: '#ff8a2a', deathKnight: '#b06aff',
+  gingerbread: '#d8843a', elf: '#3ac85a', snowfoe: '#ffffff', snowball: '#ffffff', reindeer: '#a87a4a', gift: '#ff3a4a', nutcracker: '#ff4a4a', krampus: '#ffd03a' };
 const _v = new THREE.Vector3();
 
 export class Game {
@@ -88,7 +94,7 @@ export class Game {
     this.introT = 0;
     this.introDur = 3.6;
     this.introPath = path;
-    this.audio.music('calm');
+    this.audio.music(this.track('calm'));
     this.closeIntro = this.ui.intro(this.L, this.news, () => this.endIntro());
   }
   endIntro() {
@@ -127,6 +133,8 @@ export class Game {
     if (!this.app.save.seen('tip:choose')) this.ui.toast(t('g.chooseTip'), 'gold');
   }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
+  // the Christmas challenge has its own music
+  track(name) { return this.L.special === 'xmas' ? 'xmas' + name[0].toUpperCase() + name.slice(1) : name; }
   useItem(i) { if (this.state === 'play' && !this.sim.result) { this.sim.useItem(i); this.handleEvents(); } }
   // shop circles show what is for sale
   syncShop() {
@@ -247,6 +255,7 @@ export class Game {
           this.shake(0.35);
           this.sfx('leak');
           this.float(`-${ev.lives}`, this.lay.base.x, 4.2, this.lay.base.z, 'bad');
+          if (ev.stole) this.float(t('g.stole', { n: ev.stole }), this.lay.base.x, 5, this.lay.base.z, 'bad');
           if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) try { navigator.vibrate(40); } catch { /* ignore */ }
           break;
         }
@@ -320,7 +329,7 @@ export class Game {
           fresh.forEach((t) => this.introduced.add(t));
           ui.banner(t('g.wave', { n: ev.n }), fresh.length ? t('g.newEnemies', { list: joinList(fresh.map((k) => ENEMIES[k].name)) }) : ev.n === sim.waves ? t('g.lastWave') : '', ev.boss ? 'boss' : '');
           if (!ev.boss) this.audio.play('horn');
-          this.audio.music('battle');
+          this.audio.music(this.track('battle'));
           for (const pt of this.world.portals) fx.summon(pt.x, 1.2, pt.z);
           if (this.tut) this.tut.on('wave');
           break;
@@ -328,7 +337,7 @@ export class Game {
         case 'waveClear': {
           ui.banner(t('g.clear'), ev.bonus ? t('g.bonus', { n: ev.bonus }) : '', 'clear');
           this.audio.play('clear');
-          this.audio.music('calm');
+          this.audio.music(this.track('calm'));
           if (this.tut) this.tut.on('clear');
           break;
         }
@@ -377,6 +386,31 @@ export class Game {
           this.float(t('g.demolished', { n: ev.refund }), p.x, 2.6, p.z, 'big');
           break;
         }
+        // ---- level abilities (defs.js)
+        case 'dash': this.fx.haste(ev.e.x, ev.e.z); break;
+        case 'burrow': case 'surface': fx.dust(ev.e.x, ev.e.z, 0.6); if (ev.type === 'burrow') this.sfx('whoosh', ev.e.x, ev.e.z, { vol: 0.3, rate: 0.6 }); break;
+        case 'blink': fx.summon(ev.x0, 0.6, ev.z0); fx.sparkleUp(ev.e.x, ev.e.z, ENEMY_COLOR[ev.e.type] || '#ffffff', 10); this.sfx('whoosh', ev.e.x, ev.e.z, { vol: 0.5, rate: 1.4 }); break;
+        case 'rally': {
+          const e = ev.e;
+          fx.rings.add({ x: e.x, y: 0.3, z: e.z, s0: 0.5, s1: ev.r * 2, life: 0.7, c: [1.6, 0.6, 0.3, 1], ease: 1 });
+          this.sfx('horn', e.x, e.z, { vol: 0.7, rate: 0.8 });
+          for (const o of ev.tg.slice(0, 20)) this.fx.haste(o.x, o.z);
+          if (!this.once.has('rally:' + e.type)) { this.once.add('rally:' + e.type); ui.toast(t('g.rally', { n: foeName(e) }), 'warn'); }
+          break;
+        }
+        case 'shieldCast': for (const o of ev.tg.slice(0, 20)) fx.shieldPop(o.x, (o.flying ? o.y : 0) + o.def.h * 0.6, o.z); fx.rings.add({ x: ev.e.x, y: 0.3, z: ev.e.z, s0: 0.5, s1: ev.r * 2, life: 0.6, c: [1.4, 1.2, 0.4, 1], ease: 1 }); this.sfx('frost', ev.e.x, ev.e.z, { vol: 0.5, rate: 1.4 }); break;
+        case 'strike': {
+          const p = ev.pad, e = ev.e, top = 2.6 + p.tower.lv * 0.35;
+          if (ev.kind === 'frost') { fx.frost(p.x, top * 0.6, p.z, 1.6, true); this.sfx('frost', p.x, p.z); }
+          else if (ev.kind === 'zap') { fx.zap([{ x: e.x, y: (e.flying ? e.y : 0) + 1, z: e.z }, { x: p.x, y: top, z: p.z }]); this.sfx('zap', p.x, p.z); }
+          else { fx.fireTrail(e.x, 2, e.z); fx.explosion(p.x, p.z, 1.4); this.sfx('cannon', p.x, p.z); }
+          this.float(t('g.struck'), p.x, top + 0.8, p.z, 'bad');
+          if (!this.once.has('strike')) { this.once.add('strike'); ui.toast(t('g.strikeTip', { n: foeName(e) }), 'warn'); }
+          break;
+        }
+        case 'revive': fx.sparkleUp(ev.e.x, ev.e.z, '#9aff9a', 16); this.float(t('g.revive'), ev.e.x, 1.8, ev.e.z, 'bad'); this.sfx('summon', ev.e.x, ev.e.z, { vol: 0.5 }); break;
+        case 'enrage': fx.rings.add({ x: ev.e.x, y: 0.3, z: ev.e.z, s0: 0.5, s1: 6, life: 0.8, c: [2, 0.4, 0.2, 1], ease: 1 }); ui.banner(t('g.enrage'), foeName(ev.e), 'boss'); this.audio.play('bossHorn'); break;
+        case 'dodge': if (this.app.save.settings.numbers) this.float(t('g.dodge'), ev.x, ev.y + 0.5, ev.z, 'dmg'); break;
         case 'trapBoom': fx.explosion(ev.x, ev.z, ev.r); fx.bombBlast(ev.x, 0.4, ev.z); this.shake(0.5); this.sfx('cannon', ev.x, ev.z); break;
         case 'win': case 'lose': break;
       }
@@ -435,6 +469,9 @@ export class Game {
       else if (e.slowT > 0 && Math.random() < vdt * 3) this.fx.frostMist(e.x, y, e.z);
       if (e.stunT > 0 && !e.frozen && Math.random() < vdt * 4) this.fx.stunStars(e.x, y + e.def.h * 0.6, e.z);
       if (e.regen && e.hp < e.maxHp && e.burnT <= 0 && Math.random() < vdt * 5) this.fx.heal(e.x, y + e.def.h * 0.4, e.z);
+      if (e.dashT > 0 && Math.random() < vdt * 12) this.fx.haste(e.x, e.z);
+      if (e.guardT > 0 && Math.random() < vdt * 2) this.fx.sparkleUp(e.x, e.z, '#c8d0ff', 2);
+      if (e.def.stealth && Math.random() < vdt * 3) this.fx.frostMist(e.x, y, e.z);
       if (e.def.bomb && e.bombs > 0 && Math.random() < vdt * (e.windup > 0 ? 30 : 4)) this.fx.fuse(e.x - e.dx * 0.35, y + 0.75, e.z - e.dz * 0.35);
     }
     if (vdt > 0) {
@@ -616,9 +653,9 @@ export class Game {
     let newBest = false;
     let nextDiff = null;
     if (r.win) {
-      newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id);
+      newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id, !!this.L.special);
       // nudge toward the next difficulty after a clean clear, once the same invitation shows on the menu
-      if (r.stars === 3 && app.save.diff === this.D.id) nextDiff = nextChallenge(app.save.d, LEVELS.length)?.id || null;
+      if (r.stars === 3 && app.save.diff === this.D.id && !this.L.special) nextDiff = nextChallenge(app.save.d, LEVELS.length)?.id || null;
       this.hero.cheer = 3; this.audio.music(null); setTimeout(() => this.audio.play('victory'), 300);
     }
     else { this.audio.music(null); this.audio.play('defeat'); }

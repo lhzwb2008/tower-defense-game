@@ -46,7 +46,8 @@ export class EnemyLayer {
     this.dying.push({ type: e.type, x: e.x, y: this.yOf(e), z: e.z, yaw: e.vyaw ?? Math.atan2(e.dx, e.dz), s: this.scaleOf(e), t: 0, elite: e.elite, ph: e.dist });
   }
   yOf(e) { return e.flying ? e.y : this.lay.heightAt(e.x, e.z); }
-  scaleOf(e) { return (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1) * (e.chief ? CHIEF[e.chief].size : 1); }
+  // a level's own boss types are modelled at size; grown ordinary enemies acting as chiefs are scaled up
+  scaleOf(e) { return (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1) * (e.chief && !e.def.rank ? CHIEF[e.chief].size : 1); }
   update(dt, enemies, time) {
     const counts = new Map();
     for (const e of enemies) if (e.alive) counts.set(e.type, (counts.get(e.type) || 0) + 1);
@@ -63,9 +64,12 @@ export class EnemyLayer {
       e.age = (e.age || 0) + dt;
       const spawn = Math.min(1, e.age / 0.35);
       const pop = spawn < 1 ? 0.3 + 0.7 * (1 - Math.pow(1 - spawn, 3)) : 1;
-      const ph = P.flap ? time * (e.type === 'dragon' ? 2.6 : 7.5) + e.phase : e.dist * P.step + e.phase;
+      const ph = P.flap ? time * (P.flapRate || (e.type === 'dragon' ? 2.6 : 7.5)) + e.phase : e.dist * P.step + e.phase;
       let y = this.yOf(e);
       if (!P.flap) y += Math.abs(Math.sin(ph)) * P.bob;
+      // underground (burrow): sink, coming up again smoothly
+      e.sink = (e.sink || 0) + ((e.hidden ? 1 : 0) - (e.sink || 0)) * Math.min(1, dt * 10);
+      y -= e.sink * e.def.h * 1.4;
       const s = this.scaleOf(e) * pop;
       _q.setFromAxisAngle(_up, e.vyaw);
       _p.set(e.x, y, e.z); _s.set(s, s, s);
@@ -77,7 +81,7 @@ export class EnemyLayer {
       a[i * 4 + 1] = e.flash;
       a[i * 4 + 2] = e.frozen > 0 ? 2 : e.slowT > 0 ? 1 : 0;
       a[i * 4 + 3] = e.burnT > 0 ? 1 : 0;
-      T.mesh.setColorAt(i, e.chief ? (e.chief === 'king' ? _c.setRGB(1.35, 0.75, 1.3) : _c.setRGB(1.3, 0.8, 0.7)) : e.elite ? _c.setRGB(1.25, 1.05, 0.55) : _c.setRGB(1, 1, 1));
+      T.mesh.setColorAt(i, e.enraged ? _c.setRGB(1.5, 0.6, 0.5) : e.def.stealth && !e.seenBy ? _c.setRGB(0.6, 0.65, 0.75) : e.def.rank ? _c.setRGB(1, 1, 1) : e.chief ? (e.chief === 'king' ? _c.setRGB(1.35, 0.75, 1.3) : _c.setRGB(1.3, 0.8, 0.7)) : e.elite ? _c.setRGB(1.25, 1.05, 0.55) : _c.setRGB(1, 1, 1));
     }
     for (let k = this.dying.length - 1; k >= 0; k--) {
       const d = this.dying[k];

@@ -44,11 +44,12 @@ export class Save {
     this.d.perks[id] = r + 1; this.d.perksRev++; this.write(); return true;
   }
   resetPerks() { this.d.perks = {}; this.d.perksRev++; this.write(); }
-  finish(levelId, stars, nLevels, diff = 'easy') {
+  // special levels (the Christmas challenge) keep their stars but unlock nothing
+  finish(levelId, stars, nLevels, diff = 'easy', special = false) {
     const tab = (this.d.stars[diff] = this.d.stars[diff] || {});
     const prev = tab[levelId] || 0;
     if (stars > prev) tab[levelId] = stars;
-    if (stars > 0) this.d.unlocked = Math.min(nLevels, Math.max(this.d.unlocked, levelId + 1));
+    if (stars > 0 && !special) this.d.unlocked = Math.min(nLevels, Math.max(this.d.unlocked, levelId + 1));
     this.write();
     return stars > prev;
   }

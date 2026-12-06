@@ -217,7 +217,7 @@ export class Sim {
     this.prepT = 0;
     this.spawnQ = [];
     for (const g of W.groups) for (let k = 0; k < g.n; k++) {
-      this.spawnQ.push({ t: this.time + 1.2 + g.at + k * g.gap, e: g.e, p: g.p, air: g.air, elite: g.elite, affix: g.affix, chief: g.chief, hpX: g.hpX });
+      this.spawnQ.push({ t: this.time + 1.2 + g.at + k * g.gap, e: g.e, p: g.p, air: g.air, elite: g.elite, affix: g.affix, chief: g.chief, hpX: g.hpX, bounty: g.bounty });
     }
     this.spawnQ.sort((a, b) => a.t - b.t);
     this.spawnI = 0;
@@ -372,7 +372,7 @@ export class Sim {
     if (b.dwell <= 0 && b.atkCd <= 0) {
       let tg = null, bd = BUILDER.atkRange * BUILDER.atkRange;
       for (const e of this.enemies) {
-        if (!e.alive) continue;
+        if (!e.alive || !this.seen(e, b.x, b.z)) continue;
         const d = (e.x - b.x) ** 2 + (e.z - b.z) ** 2;
         if (d < bd) { bd = d; tg = e; }
       }
@@ -416,20 +416,32 @@ export class Sim {
     const elite = !!q.elite;
     const affixed = elite && q.affix && q.affix.length > 0;
     const W = this.L.waves[this.wave - 1]; // wave ramp from difficulty.js (authored bosses keep their HP)
-    const C = q.chief ? CHIEF[q.chief] : null; // a grown ordinary enemy acting as a boss (difficulty.js addChiefs)
+    const C = q.chief ? CHIEF[q.chief] : null; // a mini boss / boss placed by difficulty.js addChiefs
+    const own = !!def.rank; // a level's own boss type (its speed and lives are its own); else a grown ordinary enemy
     const mul = this.L.hpScale * (1 + this.L.growth * Math.max(0, this.wave - 1)) * (elite ? (affixed ? ELITE.affixHp : ELITE.hp) : 1) * (C ? q.hpX : 1) * (def.boss ? 1 : W?.hpMul || 1);
     const path = def.flying ? (q.path || this.airPath(q)) : q.path || this.lay.paths[q.p || 0];
     const e = {
       id: this.nextId++, type, def, elite, hp: def.hp * mul, maxHp: def.hp * mul, mul, path, s: q.s || 0,
       lane: def.boss || C ? 0 : q.lane ?? this.rng.range(-1, 1), x: 0, z: 0, y: 0, dx: 1, dz: 0,
-      speed: def.speed * (elite ? ELITE.speed : 1) * (C ? C.speed : 1), armor: def.armor, mres: def.mres, flying: !!def.flying,
+      speed: def.speed * (elite ? ELITE.speed : 1) * (C && !own ? C.speed : 1), armor: def.armor, mres: def.mres, flying: !!def.flying,
       slow: 0, slowT: 0, burn: 0, burnT: 0, stunT: 0, frozen: 0, flash: 0, alive: true, dist: 0,
       abilityT: def.stomp ? def.stomp.every * 0.6 : def.summon ? def.summon.every * 0.5 : 0, healT: 0.5,
-      chief: q.chief || null, big: !!(def.boss || C), lives: C ? C.lives : def.lives,
-      bounty: Math.max(1, Math.round(def.bounty * (elite ? ELITE.bounty : 1) * (C ? C.bounty : 1) * (def.boss ? 1 : W?.bountyMul || 1))), phase: this.rng.range(0, 6.28),
+      chief: q.chief || null, big: !!(def.boss || C), lives: C && !own ? C.lives : def.lives,
+      bounty: q.bounty != null ? Math.max(1, q.bounty) : Math.max(1, Math.round(def.bounty * (elite ? ELITE.bounty : 1) * (C ? C.bounty : 1) * (def.boss ? 1 : W?.bountyMul || 1))), phase: this.rng.range(0, 6.28),
       affix: elite && q.affix && q.affix.length ? q.affix : null, shield: 0, maxShield: 0, regen: 0, unstop: false,
       bombCd: def.bomb ? 0.4 : 0, bombs: def.bomb ? def.bomb.n : 0, windup: 0, bombPad: null, breathT: BREATH.every * 0.6,
     };
+    // level abilities (defs.js): timers start part way, so a group does not act in lockstep
+    const rr = () => this.rng.range(0.3, 1);
+    if (def.unstop) e.unstop = true;
+    if (def.regen) e.regen = e.maxHp * def.regen;
+    if (def.dash) e.tDash = def.dash.every * rr();
+    if (def.burrow) e.tBurrow = def.burrow.every * rr();
+    if (def.blink) e.tBlink = def.blink.every * rr();
+    if (def.rally && def.rally.every) e.tRally = def.rally.every * 0.6;
+    if (def.shieldCast) e.tShield = def.shieldCast.every * 0.4;
+    if (def.strike) e.tStrike = def.strike.every * 0.6;
+    if (def.aura) e.tAura = 0;
     if (e.affix) for (const a of e.affix) {
       if (a === 'swift') e.speed *= 1.45;
       else if (a === 'shield') e.shield = e.maxShield = e.maxHp * 0.5;
@@ -463,10 +475,13 @@ export class Sim {
       if (e.regen && e.burnT <= 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.regen * dt);
       if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slow = 0; }
       if (e.frozen > 0) e.frozen -= dt;
+      if (e.hasteT > 0) e.hasteT -= dt;
+      if (e.guardT > 0) e.guardT -= dt;
       if (e.stunT > 0) { e.stunT -= dt; continue; }
+      this.abilities(e, dt);
       if (e.def.bomb && this.updateBomber(e, dt)) continue;
       if (e.def.boss && e.flying && this.D.bossBreak) this.updateBreath(e, dt);
-      const v = e.speed * (1 - e.slow);
+      const v = e.speed * (1 - e.slow) * (e.dashT > 0 ? e.def.dash.mul : 1) * (e.hasteT > 0 ? e.hasteMul : 1);
       e.s += v * dt;
       e.dist += v * dt;
       if (e.s >= e.path.length) { this.leak(e); continue; }
@@ -504,14 +519,73 @@ export class Sim {
         e.abilityT -= dt;
         if (e.abilityT <= 0) {
           e.abilityT = def.summon.every;
+          const fly = ENEMIES[def.summon.type].flying && !e.flying;
+          const path = fly ? this.airPath({ p: Math.max(0, this.lay.paths.indexOf(e.path)), air: null }) : e.path;
+          const s0 = fly ? (e.s / e.path.length) * path.length : e.s;
           for (let k = 0; k < def.summon.n; k++) {
-            this.spawn(def.summon.type, { path: e.path, s: Math.max(0, e.s - 1.5 - k * 0.8), lane: this.rng.range(-1, 1) });
+            this.spawn(def.summon.type, { path, s: Math.max(0, s0 - 1.5 - k * 0.8), lane: this.rng.range(-1, 1) });
           }
           this.emit('summon', { e });
         }
       }
     }
   }
+
+  // the level abilities of defs.js (dash, burrow, blink, rally, aura, shieldCast, strike)
+  abilities(e, dt) {
+    const def = e.def;
+    if (def.stealth) e.seenBy = this.pads.some((p) => p.tower && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 <= def.stealth ** 2);
+    const near = (r, fn) => { const out = []; for (const o of this.enemies) if (o.alive && o !== e && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 < r * r && fn(o)) out.push(o); return out; };
+    if (def.dash) {
+      if (e.dashT > 0) e.dashT -= dt;
+      else if ((e.tDash -= dt) <= 0) { e.tDash = def.dash.every; e.dashT = def.dash.dur; this.emit('dash', { e }); }
+    }
+    if (def.burrow) {
+      if ((e.tBurrow -= dt) <= 0) {
+        e.hidden = !e.hidden;
+        e.tBurrow = e.hidden ? def.burrow.dur : def.burrow.every;
+        this.emit(e.hidden ? 'burrow' : 'surface', { e });
+      }
+    }
+    if (def.blink && (e.tBlink -= dt) <= 0) {
+      e.tBlink = def.blink.every;
+      const x0 = e.x, z0 = e.z;
+      e.s = Math.min(e.path.length - 0.6, e.s + def.blink.d);
+      this.placeEnemy(e);
+      this.emit('blink', { e, x0, z0 });
+    }
+    if (def.rally) {
+      const R = def.rally;
+      let go = false;
+      if (R.at != null) { if (!e.rallied && e.hp <= e.maxHp * R.at) { e.rallied = true; go = true; } }
+      else if ((e.tRally -= dt) <= 0) { e.tRally = R.every; go = true; }
+      if (go) {
+        const tg = near(R.r, (o) => !o.big);
+        for (const o of tg) { o.hasteT = R.dur; o.hasteMul = R.mul; }
+        if (R.self) { e.hasteT = 1e9; e.hasteMul = R.self; }
+        this.emit('rally', { e, tg, r: R.r });
+      }
+    }
+    if (def.aura && (e.tAura -= dt) <= 0) { e.tAura = 0.4; for (const o of near(def.aura.r, () => true)) o.guardT = 0.6; }
+    if (def.shieldCast && (e.tShield -= dt) <= 0) {
+      const S = def.shieldCast;
+      e.tShield = S.every;
+      const tg = near(S.r, (o) => o.shield < o.maxHp * S.pct);
+      for (const o of tg) { o.shield = o.maxHp * S.pct; o.maxShield = Math.max(o.maxShield, o.shield); }
+      if (tg.length) this.emit('shieldCast', { e, tg, r: S.r });
+    }
+    if (def.strike && (e.tStrike -= dt) <= 0) {
+      const S = def.strike;
+      const cand = this.pads.filter((p) => p.tower && !p.tower.broken && p.def.kind !== 'mine' && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < S.r * S.r);
+      if (!cand.length) { e.tStrike = 0.5; return; }
+      const p = cand[Math.floor(this.rng.next() * cand.length)];
+      p.tower.stunT = Math.max(p.tower.stunT, S.stun);
+      e.tStrike = S.every;
+      this.emit('strike', { e, pad: p, kind: S.kind });
+    }
+  }
+  // underground enemies, and fog wraiths farther than their stealth range, cannot be targeted
+  seen(e, x, z) { return !e.hidden && (!e.def.stealth || (e.x - x) ** 2 + (e.z - z) ** 2 <= e.def.stealth ** 2); }
 
   // bombers stop next to a tower, wind up, then lob a bomb that breaks it. Returns true while standing still.
   updateBomber(e, dt) {
@@ -578,7 +652,9 @@ export class Sim {
     e.alive = false; e.leaked = true;
     this.lives = Math.max(0, this.lives - e.lives);
     this.stats.leaks += e.lives;
-    this.emit('leak', { e, lives: e.lives });
+    const stole = e.def.steal ? Math.min(Math.floor(this.gold), e.def.steal) : 0; // Christmas elves take gold too
+    this.gold -= stole;
+    this.emit('leak', { e, lives: e.lives, stole });
     if (this.lives <= 0 && this.phase !== 'lost') {
       this.phase = 'lost';
       this.result = { win: false, stars: 0 };
@@ -589,8 +665,12 @@ export class Sim {
   hurt(e, amt, dtype, src, quiet) {
     if (!e.alive) return 0;
     let m = 1;
-    if (dtype === 'phys') m = 1 - e.armor * (1 - (src?.pierce || 0));
-    else if (dtype === 'magic') m = 1 - e.mres;
+    if (dtype === 'phys') {
+      const ar = Math.min(0.9, e.armor + (e.guardT > 0 ? e.guardA || 0.35 : 0) + (e.dashT > 0 && e.def.dash.armor ? e.def.dash.armor : 0));
+      m = 1 - ar * (1 - (src?.pierce || 0));
+    } else if (dtype === 'magic') m = 1 - e.mres;
+    const rs = e.def.resist;
+    if (rs && src && src.pad && rs[src.pad.t] != null) m *= rs[src.pad.t];
     const dealt = amt * m;
     let d = dealt;
     if (e.shield > 0) {
@@ -606,7 +686,17 @@ export class Sim {
   }
 
   kill(e, src) {
+    if (e.def.revive && !e.revived) {
+      // mummies get up once
+      e.revived = true; e.hp = e.maxHp * e.def.revive; e.stunT = Math.max(e.stunT, 1.2); e.burn = 0; e.burnT = 0;
+      this.emit('revive', { e });
+      return;
+    }
     e.alive = false; e.hp = 0;
+    if (e.def.twin) for (const o of this.enemies) if (o.alive && o.def.twin && !o.enraged) {
+      o.enraged = true; o.hasteT = 1e9; o.hasteMul = 1.6; o.regen = o.maxHp * 0.02;
+      this.emit('enrage', { e: o });
+    }
     this.stats.kills++;
     if (src && src.tower) src.tower.kills++;
     this.dropCoins(e.x, e.z, e.bounty, 'enemy');
@@ -627,7 +717,7 @@ export class Sim {
     let best = null, bv = -Infinity;
     const r2 = range * range;
     for (const e of this.enemies) {
-      if (!e.alive || e === exclude) continue;
+      if (!e.alive || e === exclude || !this.seen(e, p.x, p.z)) continue;
       if (e.flying ? !def.air : !def.ground) continue;
       const d2 = (e.x - p.x) ** 2 + (e.z - p.z) ** 2;
       if (d2 > r2) continue;
@@ -690,7 +780,7 @@ export class Sim {
       for (let k = 1; k < st.chain; k++) {
         let nb = null, bd = st.chainR * st.chainR;
         for (const e of this.enemies) {
-          if (!e.alive || hit.includes(e)) continue;
+          if (!e.alive || hit.includes(e) || e.hidden) continue;
           const d = (e.x - cur.x) ** 2 + (e.z - cur.z) ** 2;
           if (d < bd) { bd = d; nb = e; }
         }
@@ -743,13 +833,13 @@ export class Sim {
     const src = { tower: t, pad: p };
     const r2 = st.range * st.range;
     for (const e of this.enemies) {
-      if (!e.alive || e.flying) continue;
+      if (!e.alive || e.flying || e.hidden) continue;
       const dx = e.x - p.x, dz = e.z - p.z, d2 = dx * dx + dz * dz;
       if (d2 > r2) continue;
       const dd = Math.sqrt(d2) || 1;
       if ((dx * ax + dz * az) / dd < cosC && dd > 1.0) continue;
       this.hurt(e, st.dps * dt * rm, 'magic', src, true);
-      if (e.alive) { e.burn = Math.max(e.burn, st.burn); e.burnT = st.burnT; }
+      if (e.alive && e.def.resist?.flame !== 0) { e.burn = Math.max(e.burn, st.burn); e.burnT = st.burnT; }
     }
   }
 
@@ -799,6 +889,7 @@ export class Sim {
   }
 
   impact(pr, tg) {
+    if (tg.hidden || (tg.def.dodge && this.rng.chance(tg.def.dodge))) { this.emit('dodge', { e: tg, x: pr.x, y: pr.y, z: pr.z }); return; }
     let dmg = pr.dmg;
     if (pr.kind === 'bolt') {
       if (tg.flying && pr.src.pad.def.airBonus) dmg *= pr.src.pad.def.airBonus;
@@ -812,7 +903,7 @@ export class Sim {
     const st = pr.st;
     const r2 = st.splash * st.splash;
     for (const e of this.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.hidden) continue;
       if ((e.x - pr.x) ** 2 + (e.z - pr.z) ** 2 > r2) continue;
       if (e.unstop) { this.hurt(e, st.dmg, 'magic', pr.src); continue; }
       const boss = e.big;
@@ -827,7 +918,7 @@ export class Sim {
   explode(pr) {
     const r = pr.splash, r2 = r * r;
     for (const e of this.enemies) {
-      if (!e.alive || e.flying) continue;
+      if (!e.alive || e.flying || e.hidden) continue;
       const d2 = (e.x - pr.tx) ** 2 + (e.z - pr.tz) ** 2;
       if (d2 > r2) continue;
       const f = Math.sqrt(d2) < r * 0.5 ? 1 : 0.6;

@@ -4,7 +4,8 @@
 // usage: node build.mjs && node tools/e2e-play.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
-import { LEVELS } from '../src/core/levels.js';
+import { LEVELS, XMAS, LEVEL_FOES } from '../src/core/levels.js';
+import { ENEMIES, BOSS_OF } from '../src/core/defs.js';
 import { applyDifficulty } from '../src/core/difficulty.js';
 import { buildLayout } from '../src/core/layout.js';
 
@@ -15,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------ data: every level and difficulty has bosses
 for (const d of ['easy', 'normal', 'hard']) {
-  const bad = LEVELS.filter((L0) => {
+  const bad = [...LEVELS, XMAS].filter((L0) => {
     const L = applyDifficulty(L0, d), gs = L.waves.flatMap((w) => w.groups);
     const mini = gs.some((g) => g.chief === 'mini'), last = L.waves.at(-1).groups.some((g) => g.chief === 'king' || g.e === 'golem' || g.e === 'dragon');
     return !mini || !last;
@@ -24,9 +25,27 @@ for (const d of ['easy', 'normal', 'hard']) {
   const noChoice = LEVELS.filter((L0) => L0.id >= 2 && !applyDifficulty(L0, d).pads.some((p) => p.opts.length >= 2)).map((L) => L.id);
   check(`${d}: from level 2 build spots offer a choice`, noChoice.length === 0, noChoice.join(','));
 }
+// every level has its own mini boss and boss (5 and 10 keep the golem and the dragon), different everywhere,
+// and 1-2 enemy types found in no other level
+{
+  const kings = new Set(), minis = new Set(), bad = [], foes = [];
+  const used = (L) => new Set(applyDifficulty(L, 'easy').waves.flatMap((w) => w.groups.map((g) => g.e)));
+  for (const L0 of [...LEVELS, XMAS]) {
+    const L = applyDifficulty(L0, 'normal'), gs = L.waves.flatMap((w) => w.groups);
+    const mini = gs.find((g) => g.chief === 'mini')?.e, king = gs.find((g) => g.chief === 'king')?.e || L.waves.at(-1).groups.find((g) => ENEMIES[g.e].boss)?.e;
+    if (mini !== BOSS_OF[L.id].mini || !ENEMIES[mini]?.rank) bad.push(`L${L.id} mini ${mini}`);
+    if (!king || kings.has(king) || minis.has(mini)) bad.push(`L${L.id} king ${king}`);
+    kings.add(king); minis.add(mini);
+    const others = [...LEVELS, XMAS].filter((P) => P !== L0).map(used);
+    const own = [...used(L0)].filter((e) => !ENEMIES[e].rank && !ENEMIES[e].boss && others.every((o) => !o.has(e)));
+    if (own.length < 1) bad.push(`L${L.id} no own enemy`);
+    foes.push(`L${L.id}:${own.join('+')}`);
+  }
+  check('every level has its own mini boss, final boss and enemies', bad.length === 0, bad.join(', ') + ' | ' + foes.join(' '));
+}
 {
   const bad = [];
-  for (const L0 of LEVELS) {
+  for (const L0 of [...LEVELS, XMAS]) {
     const L = applyDifficulty(L0, 'normal'), lay = buildLayout(L);
     for (const p of L.pads) {
       if (p.opts.length > 1 && (lay.padCells.get(p.id) || []).length !== p.opts.length) bad.push(`L${L.id}${p.id}:circles`);
@@ -79,20 +98,43 @@ try {
   await close('enter', A);
 
   // ------------------------------------------------ mini boss in level 1 (wave 4) and the final boss (wave 6)
-  for (const [kind, wave, lang, name] of [['mini', 4, 'zh', '哥布林头目'], ['king', 6, 'en', 'Goblin King']]) {
+  for (const [kind, wave, lang, name] of [['mini', 4, 'zh', '史莱姆女王'], ['king', 6, 'en', 'Goblin Chieftain']]) {
     const B = await open(DESKTOP, `?level=1&skipIntro=1&lang=${lang}`);
     await B.evaluate((w) => { const s = __app.game.sim; s.wave = w - 1; s.phase = 'prep'; for (const p of s.pads) p.open = true; __app.game.callWave(); }, wave);
     await B.waitForFunction((k) => __app.game.sim.enemies.some((e) => e.alive && e.chief === k), { timeout: 40000 }, kind).catch(() => {});
     await sleep(500);
     const o = await B.evaluate((k) => {
-      const s = __app.game.sim, c = s.enemies.find((e) => e.alive && e.chief === k), plain = s.enemies.find((e) => e.alive && !e.chief && e.type === c?.type);
-      return c && { hp: Math.round(c.maxHp), plainHp: plain && Math.round(plain.maxHp), lives: c.lives, bar: !document.querySelector('.hud .boss').classList.contains('hidden'), barName: document.querySelector('.hud [data-r=bossName]').textContent, banner: document.querySelector('.banner')?.textContent };
+      const s = __app.game.sim, c = s.enemies.find((e) => e.alive && e.chief === k), plain = s.enemies.find((e) => e.alive && !e.chief && e.type === 'goblin');
+      return c && { type: c.type, hp: Math.round(c.maxHp), plainHp: plain && Math.round(plain.maxHp), lives: c.lives, bar: !document.querySelector('.hud .boss').classList.contains('hidden'), barName: document.querySelector('.hud [data-r=bossName]').textContent, banner: document.querySelector('.banner')?.textContent };
     }, kind);
     check(`level 1 wave ${wave}: the ${kind} boss appears with a boss bar`, o && o.bar && o.barName === name && o.hp >= (o.plainHp || 1) * 3.5 && o.lives >= 2, JSON.stringify(o));
     await B.screenshot({ path: `shots/play_chief_${kind}.png` });
     await close(`chief ${kind}`, B);
   }
 
+  // ------------------------------------------------ Christmas challenge: from the main menu, its own music, enemies and boss
+  {
+    const X = await open(DESKTOP, '?lang=zh');
+    await sleep(800);
+    const btn = await X.evaluate(() => { const b = document.querySelector('.menu [data-a=xmas]'); return b && b.textContent; });
+    check('the main menu has a Christmas challenge button', /圣诞挑战/.test(btn || ''), btn);
+    await X.click('.menu [data-a=xmas]');
+    await X.waitForFunction(() => __app.game && !__app.game.demo && __app.game.L.id === 11, { timeout: 8000 }).catch(() => {});
+    await sleep(1200);
+    const x1 = await X.evaluate(() => { const g = __app.game; return { id: g.L.id, theme: g.L.theme, intro: [...document.querySelectorAll('.intro .icard.foe b')].map((e) => e.textContent), track: __app.audio.wantTrack || __app.audio.track?.name }; });
+    check('it opens the Christmas level, introducing its enemies', x1.id === 11 && x1.theme === 'xmas' && x1.intro.length >= 4, JSON.stringify(x1));
+    await X.keyboard.press('Enter');
+    await sleep(800);
+    await X.evaluate(() => { const s = __app.game.sim; s.wave = s.waves - 1; s.phase = 'prep'; __app.game.callWave(); });
+    await X.waitForFunction(() => __app.game.sim.enemies.some((e) => e.alive && e.type === 'krampus'), { timeout: 40000 }).catch(() => {});
+    const x2 = await X.evaluate(() => ({ track: __app.audio.wantTrack || __app.audio.track?.name, boss: document.querySelector('.hud [data-r=bossName]').textContent, have: !!__app.audio.buffers.xmasBattle }));
+    check('the final wave plays the Christmas battle music and brings Krampus', /xmasBattle/.test(x2.track) && x2.boss === '坎卜斯', JSON.stringify(x2));
+    // a win keeps its stars apart and unlocks nothing
+    const x3 = await X.evaluate(() => { const sv = __app.save, before = sv.d.unlocked; sv.finish(11, 3, 10, 'easy', true); return { before, after: sv.d.unlocked, stars: sv.starsOf('easy', 11) }; });
+    check('Christmas stars are kept on their own and unlock no campaign level', x3.after === x3.before && x3.stars === 3, JSON.stringify(x3));
+    await X.screenshot({ path: 'shots/play_xmas.png' });
+    await close('xmas', X);
+  }
   // ------------------------------------------------ tower choice: stand in the circle of the tower you want
   const prices = (p, id) => p.evaluate((id) => { const T = __app.ui.cellTags.get(id) || []; return T.map((x) => ({ vis: x.el.style.display !== 'none', text: x.el.innerText.trim(), here: x.el.classList.contains('here') })); }, id);
   const put = (p, c) => p.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, c);

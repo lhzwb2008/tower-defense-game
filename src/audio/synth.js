@@ -251,3 +251,69 @@ export function musicBattle() {
   for (let i = 0; i < outL.length; i++) { outL[i] = sat(outL[i], 1.2) * 0.9; outR[i] = sat(outR[i], 1.2) * 0.9; }
   return [outL, outR];
 }
+// ---------------------------------------------------------------- Christmas challenge music
+// "Jingle Bells" (James Lord Pierpont, 1857, public domain), chorus in C: [midi, beats] per bar, and a chord per bar.
+const JINGLE = [
+  [[76, 1], [76, 1], [76, 2]], [[76, 1], [76, 1], [76, 2]], [[76, 1], [79, 1], [72, 1.5], [74, 0.5]], [[76, 4]],
+  [[77, 1], [77, 1], [77, 1.5], [77, 0.5]], [[77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5]], [[76, 1], [74, 1], [74, 1], [76, 1]], [[74, 2], [79, 2]],
+  [[76, 1], [76, 1], [76, 2]], [[76, 1], [76, 1], [76, 2]], [[76, 1], [79, 1], [72, 1.5], [74, 0.5]], [[76, 4]],
+  [[77, 1], [77, 1], [77, 1], [77, 1]], [[77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5]], [[79, 1], [79, 1], [77, 1], [74, 1]], [[72, 4]],
+];
+const JCH = { C: [60, 64, 67], F: [65, 69, 72], G: [55, 59, 62, 65] };
+const JPROG = ['C', 'C', 'C', 'C', 'F', 'C', 'G', 'G', 'C', 'C', 'C', 'C', 'F', 'C', 'G', 'C'];
+// a bell: a few inharmonic partials with long decays (celesta / music box)
+function bell(x, start, freq, vol = 1, dec = 0.7) {
+  tone(x, start, dec * 4, freq, { a: 0.002, d: dec, vol });
+  tone(x, start, dec * 2, freq * 2.76, { a: 0.001, d: dec * 0.35, vol: vol * 0.35 });
+  tone(x, start, dec, freq * 5.4, { a: 0.001, d: dec * 0.12, vol: vol * 0.18 });
+}
+// sleigh bells: a bright noise burst plus a cluster of tiny high bells
+function sleigh(x, start, vol = 1) {
+  const tmp = buf(0.18);
+  noise(tmp, 0, 0.16, { a: 0.001, d: 0.05, vol });
+  hp(tmp, 6500);
+  for (const f of [5200, 6100, 7300]) tone(tmp, rnd() * 0.004 + 0.004, 0.15, f * (1 + rnd() * 0.02), { a: 0.001, d: 0.04, vol: vol * 0.25 });
+  mix(x, tmp, start);
+}
+function jingle(bpm, battle) {
+  const beat = 60 / bpm, bars = 16, sec = bars * 4 * beat;
+  const [L, R] = stereo(sec + 2.5);
+  for (let bar = 0; bar < bars; bar++) {
+    const t0 = bar * 4 * beat, ch = JCH[JPROG[bar]];
+    // melody: bells (calm) or a bright square lead doubled by bells (battle)
+    const mel = buf(4 * beat + 3);
+    let at = 0;
+    for (const [m, d] of JINGLE[bar]) {
+      if (battle) { tone(mel, at, d * beat * 0.9, N(m), { type: 'square', a: 0.005, d: 0.18, vol: 0.09, vib: 0.004 }); bell(mel, at, N(m + 12), 0.12, 0.35); }
+      else bell(mel, at, N(m), 0.3, 0.8);
+      at += d * beat;
+    }
+    if (battle) lp(mel, 4200);
+    pan(L, R, mel, t0, 0.1, 1);
+    // accompaniment: oom-pah bass and chords (pizzicato in the calm version)
+    const acc = buf(4 * beat + 1.2);
+    for (let k = 0; k < 4; k++) {
+      const bassNote = ch[0] - 24 + (k % 2 ? 7 : 0);
+      if (battle) tone(acc, k * beat, beat * 0.45, N(bassNote), { type: 'saw', a: 0.004, d: 0.12, vol: 0.32 });
+      else tone(acc, k * beat, beat * 0.9, N(bassNote), { type: 'tri', a: 0.01, d: 0.4, vol: 0.3 });
+      if (k % 2) for (const m of ch) pluck(acc, k * beat + (battle ? 0 : 0.02), N(m), 0.5, battle ? 0.12 : 0.16, 0.6);
+    }
+    if (battle) lp(acc, 1600);
+    pan(L, R, acc, t0, bar % 2 ? 0.25 : -0.25, 1);
+    // warm pad under the calm version
+    if (!battle) { const pad = buf(4 * beat + 0.6); for (const m of ch) tone(pad, 0, 4 * beat + 0.5, N(m - 12), { type: 'tri', a: 0.5, d: 2.5, vol: 0.07, vib: 0.003 }); lp(pad, 900); pan(L, R, pad, t0, 0, 1); }
+    // sleigh bells on the beat (eighths in battle), drums in battle
+    const dr = buf(4 * beat + 0.4);
+    for (let k = 0; k < (battle ? 8 : 4); k++) sleigh(dr, k * beat * (battle ? 0.5 : 1) + (battle && k % 2 ? 0.01 : 0), battle ? (k % 2 ? 0.16 : 0.24) : 0.13);
+    if (battle) {
+      for (let k = 0; k < 4; k++) { kick(dr, k * beat, k % 2 ? 0.7 : 1); if (k % 2) snare(dr, k * beat, 0.5); }
+      if (bar % 4 === 3) for (let k = 0; k < 4; k++) snare(dr, 3 * beat + k * beat * 0.25, 0.25 + k * 0.08);
+    }
+    pan(L, R, dr, t0, 0.3, 0.9);
+  }
+  const outL = fold(reverb(L, battle ? 0.2 : 0.32, battle ? 1.0 : 1.3), sec), outR = fold(reverb(R, battle ? 0.2 : 0.32, battle ? 1.05 : 1.35), sec);
+  normLoop(outL, outR, battle ? 0.6 : 0.55);
+  return [outL, outR];
+}
+export function musicXmasCalm() { return jingle(104, false); }
+export function musicXmasBattle() { return jingle(150, true); }

@@ -11,7 +11,7 @@ import { UI } from './ui/ui.js';
 import { Save } from './save.js';
 import { Cloud } from './cloud.js';
 import { Game } from './game.js';
-import { LEVELS } from './core/levels.js';
+import { LEVELS, levelById } from './core/levels.js';
 import { applyDifficulty, DIFFS } from './core/difficulty.js';
 import { modelViewer } from './viewer.js';
 import { hasProgress } from './core/progress.js';
@@ -126,7 +126,7 @@ class App {
     this.audio.music('calm');
   }
   startLevel(id, diff) {
-    const L0 = LEVELS[id - 1];
+    const L0 = levelById(id);
     if (!L0) return this.menu();
     diff = DIFFS[diff] ? diff : DIFFS[params.get('diff')] ? params.get('diff') : this.save.diff;
     const L = applyDifficulty(L0, diff);

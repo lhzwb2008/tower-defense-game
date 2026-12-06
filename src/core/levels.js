@@ -38,7 +38,7 @@ export const LEVELS = [
   },
   {
     id: 2, name: '金麦田野', sub: '第二章 · 炮火洗地', theme: 'farm', size: [34, 25],
-    gold: 150, lives: 20, prep: 15, hpScale: 1.46, growth: 0.05,
+    gold: 150, lives: 20, prep: 15, hpScale: 1.3, growth: 0.05,
     paths: [{ pts: [[-1, 5], [9, 5], [9, 12], [3.5, 12], [3.5, 19.5], [15.5, 19.5], [15.5, 8], [24, 8], [24, 17], [29.5, 17]] }],
     base: [30.8, 17], start: [28, 21.2],
     pads: [
@@ -68,7 +68,7 @@ export const LEVELS = [
   },
   {
     id: 3, name: '霜雪松林', sub: '第三章 · 寒冰与狼群', theme: 'snow', size: [36, 25],
-    gold: 170, lives: 20, prep: 15, hpScale: 1.01, growth: 0.05,
+    gold: 170, lives: 20, prep: 15, hpScale: 0.79, growth: 0.05,
     paths: [{ pts: [[-1, 12], [7, 12], [7, 4], [18, 4], [18, 19.5], [28, 19.5], [28, 8.5], [32.5, 8.5]] }],
     base: [33.8, 8.5], start: [31.6, 13.4],
     pads: [
@@ -97,7 +97,7 @@ export const LEVELS = [
   },
   {
     id: 4, name: '秋枫关隘', sub: '第四章 · 雷霆破甲', theme: 'autumn', size: [38, 26],
-    gold: 200, lives: 20, prep: 15, hpScale: 0.9, growth: 0.05,
+    gold: 200, lives: 20, prep: 15, hpScale: 0.93, growth: 0.05,
     paths: [
       { pts: [[-1, 6], [6, 6], [6, 13], [17, 13], [17, 5], [27, 5], [27, 19.5], [33.8, 19.5]] },
       { pts: [[-1, 21], [6, 21], [6, 13], [17, 13], [17, 5], [27, 5], [27, 19.5], [33.8, 19.5]] },
@@ -130,7 +130,7 @@ export const LEVELS = [
   },
   {
     id: 5, name: '黄沙遗迹', sub: '第五章 · 石像苏醒', theme: 'desert', size: [38, 26],
-    gold: 220, lives: 20, prep: 15, hpScale: 0.62, growth: 0.05,
+    gold: 220, lives: 20, prep: 15, hpScale: 0.57, growth: 0.05,
     paths: [{ pts: [[-1, 13], [7, 13], [7, 4], [19, 4], [19, 22], [30, 22], [30, 8], [34, 8]] }],
     base: [35.3, 8], start: [33.2, 13],
     pads: [
@@ -161,7 +161,7 @@ export const LEVELS = [
   },
   {
     id: 6, name: '风暴崖岸', sub: '第六章 · 空中来袭', theme: 'storm', size: [38, 26],
-    gold: 240, lives: 20, prep: 15, hpScale: 0.49, growth: 0.05,
+    gold: 240, lives: 20, prep: 15, hpScale: 0.31, growth: 0.05,
     paths: [{ pts: [[-1, 4], [11, 4], [11, 13], [4, 13], [4, 21.5], [22, 21.5], [22, 10], [33.8, 10]] }],
     air: [{ pts: [[-1, 15.5], [35, 10]] }, { pts: [[15, -1], [35, 10]] }],
     base: [35.1, 10], start: [33, 14.6],
@@ -194,7 +194,7 @@ export const LEVELS = [
   },
   {
     id: 7, name: '赤岩双峡', sub: '第七章 · 两线告急', theme: 'canyon', size: [40, 28],
-    gold: 260, lives: 20, prep: 14, hpScale: 0.66, growth: 0.05,
+    gold: 260, lives: 20, prep: 14, hpScale: 0.56, growth: 0.05,
     paths: [
       { pts: [[-1, 5], [11, 5], [11, 10.5], [23, 10.5], [23, 4.5], [33, 4.5], [33, 12.2], [36.6, 12.2]] },
       { pts: [[-1, 23], [11, 23], [11, 17.5], [23, 17.5], [23, 23.5], [33, 23.5], [33, 15.8], [36.6, 15.8]] },
@@ -232,7 +232,7 @@ export const LEVELS = [
   },
   {
     id: 8, name: '迷雾沼泽', sub: '第八章 · 烈焰净化', theme: 'swamp', size: [40, 28],
-    gold: 280, lives: 20, prep: 14, hpScale: 1.09, growth: 0.05,
+    gold: 280, lives: 20, prep: 14, hpScale: 0.76, growth: 0.05,
     paths: [{ pts: [[-1, 14], [8, 14], [8, 5], [18, 5], [18, 23], [28, 23], [28, 7.5], [35.6, 7.5]] }],
     base: [36.9, 7.5], start: [34.4, 12.2],
     pads: [
@@ -266,7 +266,7 @@ export const LEVELS = [
   },
   {
     id: 9, name: '熔岩之心', sub: '第九章 · 三路围城', theme: 'lava', size: [42, 30],
-    gold: 300, lives: 20, prep: 14, hpScale: 0.7, growth: 0.05,
+    gold: 300, lives: 20, prep: 14, hpScale: 0.67, growth: 0.05,
     paths: [
       { pts: [[-1, 4], [12, 4], [12, 15], [27, 15], [27, 24], [34, 24], [34, 9], [38.6, 9]] },
       { pts: [[-1, 15], [12, 15], [27, 15], [27, 24], [34, 24], [34, 9], [38.6, 9]] },
@@ -308,7 +308,7 @@ export const LEVELS = [
   },
   {
     id: 10, name: '暗影王座', sub: '终章 · 巨龙降临', theme: 'shadow', size: [42, 30],
-    gold: 320, lives: 20, prep: 14, hpScale: 0.75, growth: 0.05,
+    gold: 320, lives: 20, prep: 14, hpScale: 0.61, growth: 0.05,
     paths: [
       { pts: [[-1, 6], [8, 6], [8, 15], [18, 15], [18, 25], [27, 25], [27, 5], [34, 5], [34, 15], [38.6, 15]] },
       { pts: [[-1, 24], [8, 24], [8, 15], [18, 15], [18, 25], [27, 25], [27, 5], [34, 5], [34, 15], [38.6, 15]] },
@@ -351,3 +351,79 @@ export const LEVELS = [
     ],
   },
 ];
+// Each level's own enemies (defs.js, they appear nowhere else), added to its waves: wave number -> groups.
+// Ground groups without "#n" take the level's paths in turn, so multi-route levels see them everywhere.
+export const LEVEL_FOES = {
+  1: { 2: ['hopper*3/2@4'], 3: ['hopper*4/1.6@8'], 5: ['hopper*6/1.2@4'], 6: ['hopper*6/1@10'] },
+  2: { 2: ['mole*3/2@3'], 4: ['mole*4/1.6@6'], 6: ['mole*5/1.4@5'], 8: ['mole*6/1.2@8'] },
+  3: { 3: ['yeti*2/3@6'], 5: ['yeti*3/2.4@4'], 7: ['yeti*4/2@8'], 8: ['yeti*4/1.8@12'] },
+  4: { 2: ['sprite*4/1.4@4'], 4: ['sprite*5/1.2@6'], 6: ['sprite*6/1.1@4'], 8: ['sprite*6/1@8'], 9: ['sprite*8/0.9@10'] },
+  5: { 3: ['mummy*2/3@5'], 5: ['mummy*3/2.5@6'], 7: ['mummy*4/2.2@4'], 9: ['mummy*4/2@8'], 10: ['mummy*5/1.8@14'] },
+  6: { 2: ['hawk*3/1.6@4^0'], 4: ['hawk*3/1.6@6^0'], 6: ['hawk*5/1.2@4^0'], 8: ['hawk*6/1.1@8^1'], 10: ['hawk*6/1@12^0'] },
+  7: { 3: ['boulder*2/3@6'], 5: ['boulder*2/3@4'], 7: ['boulder*3/2.6@8'], 9: ['boulder*3/2.4@6'], 11: ['boulder*4/2.2@10'] },
+  8: { 2: ['toad*4/1.6@4'], 3: ['wraith*3/2@6'], 5: ['toad*5/1.4@6'], 6: ['wraith*4/1.8@4'], 8: ['toad*6/1.2@8'], 9: ['wraith*5/1.6@6'], 11: ['toad*6/1.1@10'], 12: ['wraith*5/1.5@12'] },
+  9: { 2: ['imp*3/2@4'], 4: ['imp*4/1.8@6'], 6: ['imp*4/1.6@4'], 8: ['imp*5/1.5@8'], 10: ['imp*5/1.4@6'], 12: ['imp*6/1.3@10'], 14: ['imp*6/1.2@12'] },
+  10: { 3: ['assassin*3/2@6'], 6: ['assassin*4/1.8@4'], 9: ['assassin*5/1.6@8'], 12: ['assassin*5/1.5@6'], 14: ['assassin*6/1.4@10'] },
+};
+for (const L of LEVELS) {
+  let k = 0;
+  for (const [n, list] of Object.entries(LEVEL_FOES[L.id] || {})) for (const str of list) {
+    const g = G(str);
+    if (!/#\d/.test(str) && g.air == null) g.p = k++ % L.paths.length;
+    L.waves[n - 1].groups.push(g);
+  }
+}
+
+// ---------------------------------------------------------------- Christmas challenge
+// A stand-alone level (not part of the campaign, playable any time from the main menu): a snowy night at
+// Santa's workshop, its own enemies (defs.js gingerbread ... krampus), music (audio synth xmasCalm / xmasBattle),
+// theme and decorations. Every tower is available. Stars go to its own slot (id 11) and unlock nothing.
+export const XMAS = {
+  id: 11, special: 'xmas', name: '圣诞挑战 · 雪夜工坊', sub: '特别关卡 · 夺回圣诞礼物', theme: 'xmas', size: [40, 28],
+  gold: 360, lives: 20, prep: 15, hpScale: 0.46, growth: 0.05,
+  paths: [
+    { pts: [[-1, 6], [8, 6], [8, 11], [19, 11], [19, 4], [30, 4], [30, 12.2], [36.6, 12.2]] },
+    { pts: [[-1, 22], [8, 22], [8, 17], [19, 17], [19, 24], [30, 24], [30, 15.8], [36.6, 15.8]] },
+  ],
+  base: [37.9, 14], start: [35.4, 14],
+  pads: [
+    { id: 'a', t: 'arrow', x: 8.2, z: 14 },
+    { id: 'b', t: 'cannon', x: 13.5, z: 14 },
+    { id: 'c', t: 'arrow', x: 24.5, z: 8 },
+    { id: 'd', t: 'arrow', x: 24.5, z: 20, u: 'c' },
+    { id: 'm', t: 'mine', x: 38, z: 25.4, u: 'a' },
+    { id: 'e', t: 'tesla', x: 24.5, z: 14, u: 2 },
+    { id: 'f', t: 'ballista', x: 33.2, z: 8, u: 4 },
+    { id: 'g', t: 'ballista', x: 33.2, z: 20, u: 4 },
+    { id: 'h', t: 'flame', x: 13.5, z: 7.4, u: 6 },
+    { id: 'i', t: 'flame', x: 13.5, z: 20.6, u: 6 },
+  ],
+  lakes: [],
+  hills: [],
+  forest: [[1, 1, 2], [1, 27, 2], [24.5, 1.2, 1.4], [24.5, 26.8, 1.4]],
+  props: [
+    { t: 'xtree', x: 37.2, z: 4.2 }, { t: 'xtree', x: 4.5, z: 26.2 }, { t: 'xtree', x: 4.5, z: 1.8 },
+    { t: 'gift', x: 36.2, z: 6.4, r: 0.4 }, { t: 'gift', x: 38.4, z: 6.2, r: -0.3 }, { t: 'gift', x: 6.2, z: 25.2, r: 0.8 },
+    { t: 'gift', x: 2.6, z: 24.8, r: 0.2 }, { t: 'gift', x: 36.2, z: 21.8, r: 1.1 },
+    { t: 'snowman', x: 3.6, z: 14, r: 0.3 },
+    { t: 'cane', x: 10.4, z: 8.4 }, { t: 'cane', x: 10.4, z: 19.6 }, { t: 'cane', x: 21.4, z: 6.6 }, { t: 'cane', x: 21.4, z: 21.4 },
+    { t: 'lamp', x: 28, z: 10 }, { t: 'lamp', x: 28, z: 18 }, { t: 'lamp', x: 17.2, z: 14 },
+  ],
+  waves: [
+    W(25, 'gingerbread*8/1.0#0', 'gingerbread*8/1.0@3#1'),
+    W(25, 'elf*8/0.9#0', 'goblin*8/1.0@2#1', 'gingerbread*6/0.8@6#0'),
+    W(30, 'snowfoe*3/2.4#1', 'gingerbread*10/0.7@3#0', 'elf*6/0.9@6#1'),
+    W(30, 'gift*4/2#0', 'reindeer*6/1@4#1', 'wolf*8/0.6@8#1'),
+    W(35, 'snowfoe*4/2#0', 'elf*12/0.6@2#1', 'knight*3/2@8#0'),
+    W(35, 'gift*6/1.6#1', 'reindeer*8/0.8@4#0', 'warden*4/1.8@6#1', 'gingerbread*12/0.5@8#0'),
+    W(40, 'snowfoe*6/1.6#0', 'snowfoe*6/1.6@2#1', 'elf*12/0.5@10#0'),
+    W(40, 'reindeer*12/0.6#1', 'gift*6/1.4@4#0', 'knight*6/1.4@6#1'),
+    W(45, 'gingerbread*20/0.35#0', 'gingerbread*20/0.35@2#1', 'ogre*2/5@8#0', 'elf*10/0.6@10#1'),
+    W(45, 'snowfoe*8/1.2#1', 'gift*8/1.2@3#0', 'reindeer*12/0.5@8#0', 'shaman*3/2@6#1'),
+    W(50, 'elf*20/0.4#0', 'elf*20/0.4@2#1', 'knight*8/1.1@6#0', 'warden*8/1.1@6#1'),
+    W(0, 'snowfoe*10/1#0', 'gift*10/1@2#1', 'reindeer*16/0.45@8#0', 'ogre*3/4@10#1', 'gingerbread*24/0.3@14#0'),
+  ],
+};
+export const SPECIALS = [XMAS];
+// a level by id: the campaign (1..10) or a special level
+export const levelById = (id) => LEVELS[id - 1] || SPECIALS.find((L) => L.id === id) || null;

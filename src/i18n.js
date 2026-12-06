@@ -4,7 +4,7 @@
 // Node tools and the cloud server also use; localizeData() swaps those fields in place for English and
 // restores them for Chinese.
 import { TOWERS, ENEMIES, AFFIXES, BUFFS, ITEMS } from './core/defs.js';
-import { LEVELS } from './core/levels.js';
+import { LEVELS, SPECIALS } from './core/levels.js';
 import { DIFFS } from './core/difficulty.js';
 import { PERKS } from './core/progress.js';
 
@@ -174,6 +174,7 @@ const S = {
   'hud.pause': ['暂停', 'Pause'],
   'hud.keys': ['WASD / 方向键 移动 · Enter / 空格 开战 · 1 2 3 道具 · F 加速 · P 暂停', 'WASD / arrows move · Enter / Space start wave · 1 2 3 items · F speed · P pause'],
   'shop.title': ['道具商店', 'Item Shop'],
+  'menu.xmas': ['圣诞挑战', 'Christmas Challenge'],
   'demo.tag': ['拆除', 'Demolish'],
   'demo.title': ['拆除{t}', 'Demolish {t}'],
   'demo.desc': ['退还这座塔总花费的 {p}%，建筑位空出来，可以重新选塔。', 'Refunds {p}% of what the tower cost; the spot is free to build again, any tower.'],
@@ -243,6 +244,13 @@ const S = {
   'chief.mini': ['{name}头目', '{name} Captain'],
   'chief.king': ['{name}之王', '{name} King'],
   'g.chiefIn': ['头目来袭', 'Mini boss incoming'],
+  'g.rally': ['{n}让周围的敌人加速了！', '{n} spurs the enemies around it on!'],
+  'g.struck': ['停火！', 'Jammed!'],
+  'g.strikeTip': ['{n}会让附近的塔停火一会儿', '{n} jams nearby towers for a while'],
+  'g.revive': ['又爬起来了！', 'Back up!'],
+  'g.enrage': ['狂暴！', 'Berserk!'],
+  'g.dodge': ['闪避', 'Dodge'],
+  'g.stole': ['被偷 {n} 金币', '{n} gold stolen'],
   'g.chiefDown': ['击败头目！', 'Mini boss defeated!'],
   'g.chooseTip': ['建筑位旁有几个站位圈，每个圈一种塔：站进哪个圈就建哪座', 'Each circle by the spot is one tower: stand in the circle of the tower you want'],
   'g.bossIn': ['首领来袭', 'Boss incoming'],
@@ -301,7 +309,7 @@ export function t(key, vars) {
 }
 export const joinList = (items) => items.join(t('list'));
 // an enemy on screen: chiefs (grown ordinary enemies acting as bosses) get a title
-export const foeName = (e) => (e.chief ? t('chief.' + e.chief, { name: ENEMIES[e.type].name }) : ENEMIES[e.type].name);
+export const foeName = (e) => (e.chief && !ENEMIES[e.type].rank ? t('chief.' + e.chief, { name: ENEMIES[e.type].name }) : ENEMIES[e.type].name);
 
 // English versions of the game data, keyed like the objects in core/*.js
 const EN = {
@@ -327,6 +335,46 @@ const EN = {
     ogre: { name: 'Ogre', desc: 'A big, tough brute. Costs 3 castle lives if it gets through.' },
     golem: { name: 'Stone Golem', desc: 'Boss. Stomps the ground now and then, stunning nearby towers.' },
     dragon: { name: 'Shadow Dragon', desc: 'Final boss. It flies and summons swarms of bats.' },
+    hopper: { name: 'Hop Rabbit', desc: 'Hops along, and every now and then shoots ahead in a burst.' },
+    mole: { name: 'Field Mole', desc: 'Dives underground now and then. Nothing can hit it down there.' },
+    crow: { name: 'Crow', desc: 'Let loose by the Scarecrow King. It flies.' },
+    yeti: { name: 'Yeti Cub', desc: 'Thick fur: immune to slow, freeze and stun.' },
+    sprite: { name: 'Maple Sprite', desc: 'Light as a leaf: dodges a third of arrows and bolts, but not shells or lightning.' },
+    mummy: { name: 'Mummy', desc: 'Gets back up once with half its life.' },
+    hawk: { name: 'Storm Hawk', desc: 'Flies, and dives ahead in bursts.' },
+    boulder: { name: 'Rock Roller', desc: 'Curls into a boulder now and then: faster and much tougher while rolling.' },
+    wraith: { name: 'Fog Wraith', desc: 'Hides in the mist: only towers close by can target it.' },
+    toad: { name: 'Poison Toad', desc: 'Leaps a long way down the road now and then.' },
+    snake: { name: 'Hydra Spawn', desc: 'A new head grown by the Hydra. It crawls on by itself.' },
+    imp: { name: 'Fire Elemental', desc: 'Flame Towers cannot burn it; Frost Towers deal double damage.' },
+    assassin: { name: 'Shadow Assassin', desc: 'Blinks ahead every few seconds.' },
+    skeleton: { name: 'Skeleton', desc: 'Raised from the dead by the Death Knight.' },
+    slimeQueen: { name: 'Slime Queen', desc: 'Mini boss. Spawns little slimes as she goes.' },
+    goblinChief: { name: 'Goblin Chieftain', desc: 'Boss. At half life he blows his horn and the enemies around him speed up.' },
+    beetleQueen: { name: 'Beetle Matriarch', desc: 'Mini boss. A hard shell, and a steady stream of beetles.' },
+    scarecrow: { name: 'Scarecrow King', desc: 'Boss. Sends out flocks of crows.' },
+    alphaWolf: { name: 'Alpha Wolf', desc: 'Mini boss. Howls, and the pack around it speeds up.' },
+    frostGiant: { name: 'Frost Giant', desc: 'Boss. Freezes a nearby tower every so often.' },
+    general: { name: 'Pass Warlord', desc: 'Mini boss. Enemies near him get extra armor. Take him down first.' },
+    ram: { name: 'Battering Ram', desc: 'Boss. Iron plating stops most physical damage; immune to stun and freeze. Costs 6 lives if it gets through. Use Lightning Towers.' },
+    sorcerer: { name: 'Sandstorm Sorcerer', desc: 'Mini boss. Wraps the enemies around him in sand shields.' },
+    harpy: { name: 'Harpy', desc: 'Mini boss. Flies and summons bats along the way.' },
+    eagle: { name: 'Thunder Roc', desc: 'Boss. Flies, and calls down lightning that jams a tower.' },
+    twoHead: { name: 'Two-headed Troll', desc: 'Mini boss. Keeps healing, except while burning.' },
+    twin: { name: 'Canyon Twins', desc: 'Boss. Two brothers charge down both roads at once; when one falls the other goes berserk.' },
+    bigToad: { name: 'Bog Toad', desc: 'Mini boss. Each leap covers a long stretch of road.' },
+    hydra: { name: 'Hydra', desc: 'Boss. Heals fast unless it is burning, and grows new heads (Hydra Spawn).' },
+    lavaGiant: { name: 'Lava Giant', desc: 'Mini boss. Erupts now and then, stunning nearby towers.' },
+    lavaLord: { name: 'Lava Lord', desc: 'Boss. Immune to fire; hurls lava that jams a tower for 3 s.' },
+    deathKnight: { name: 'Death Knight', desc: 'Mini boss. Raises the dead as he walks: skeletons follow him.' },
+    gingerbread: { name: 'Gingerbread Man', desc: '"You can\'t catch me!" Breaks into a sprint now and then.' },
+    elf: { name: 'Naughty Elf', desc: 'Carries a sack for your gold: if it reaches the castle it also steals 25 gold.' },
+    snowfoe: { name: 'Snow Trooper', desc: 'Immune to freeze and slow; shatters into three snowballs.' },
+    snowball: { name: 'Snowball', desc: 'What is left of a Snow Trooper. It rolls fast.' },
+    reindeer: { name: 'Runaway Reindeer', desc: 'Flies, and charges ahead in bursts.' },
+    gift: { name: 'Gift Mimic', desc: 'Unwrap it and two Naughty Elves jump out.' },
+    nutcracker: { name: 'Nutcracker General', desc: 'Mini boss. Gives the enemies around him armor and drums them into a charge.' },
+    krampus: { name: 'Krampus', desc: 'The shadow of Christmas night. He stole the presents, throws Gift Mimics, freezes towers and goes berserk at half life.' },
     bomber: { name: 'Bomb Imp', desc: 'Carries two bombs and targets the most expensive tower nearby. Tinker repairs a broken tower by standing next to it.' },
   },
   affixes: {
@@ -360,6 +408,7 @@ const EN = {
     8: { name: 'Misty Marsh', sub: 'Chapter 8 · Cleansing Fire' },
     9: { name: 'Heart of Lava', sub: 'Chapter 9 · Siege from Three Sides' },
     10: { name: 'Shadow Throne', sub: 'Finale · The Dragon Descends' },
+    11: { name: 'Christmas Challenge · Snowy Workshop', sub: 'Special level · Win back the presents' },
   },
   diffs: {
     easy: { name: 'Easy', desc: 'The original campaign. Good for learning the game.', tags: [] },
@@ -399,7 +448,7 @@ function swap(obj, en, fields) {
 }
 export function localizeData() {
   for (const [table, k, fields] of TABLES) for (const id of Object.keys(table)) swap(table[id], EN[k][id], fields);
-  for (const L of LEVELS) swap(L, EN.levels[L.id], ['name', 'sub']);
+  for (const L of [...LEVELS, ...SPECIALS]) swap(L, EN.levels[L.id], ['name', 'sub']);
   for (const p of PERKS) swap(p, EN.perks[p.id], ['name', 'desc']);
 }
 

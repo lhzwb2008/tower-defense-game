@@ -1,7 +1,7 @@
 // DOM UI: menus, level select, perks, settings, pause, results and the in-game HUD.
 import { ICON, AFFIX_ICON, BUFF_ICON, ITEM_ICON } from './icons.js';
 import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS, ITEMS, SHOP, DEMOLISH } from '../core/defs.js';
-import { LEVELS } from '../core/levels.js';
+import { LEVELS, XMAS } from '../core/levels.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
 import { nameProblem, hasProgress, NAME_MAX } from '../core/progress.js';
 import { PERKS, PERK_COST } from '../save.js';
@@ -122,7 +122,8 @@ export class UI {
       <div class="menu-btns">
         <button class="btn big gold" data-a="play">${ICON.play}<span>${save.d.unlocked > 1 ? t('menu.continue', { n: next }) : t('menu.start')}${chip}</span></button>
         <button class="btn" data-a="levels">${ICON.sword}<span>${t('menu.levels')}</span><em>${total} / ${LEVELS.length * 3 * DIFF_ORDER.length} ★</em></button>
-        <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button>
+        <div class="pair"><button class="btn xmas-btn" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span>${t('menu.xmas')}</span><em>${stars(save.starsOf(save.diff, XMAS.id))}</em></button>
+        <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button></div>
         <div class="row">
           <button class="btn sq" data-a="settings" aria-label="${t('menu.settings')}">${ICON.gear}</button>
           <button class="btn sq" data-a="mute" aria-label="${this.app.muted ? t('unmute') : t('mute')}">${this.app.muted ? ICON.muted : ICON.sound}</button>
@@ -136,6 +137,7 @@ export class UI {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'play') this.app.play(next);
       else if (a === 'levels') this.levels(save);
+      else if (a === 'xmas') this.app.play(XMAS.id);
       else if (a === 'perks') this.perks(save);
       else if (a === 'settings') this.settings(save, () => this.menu(save));
       else if (a === 'full') this.app.fullscreen();
@@ -366,7 +368,7 @@ export class UI {
     const el = h('div', `scr panel-scr dim result ${r.win ? 'win' : 'lose'}`);
     const L = r.level;
     const D = L.diff || DIFFS.easy;
-    const hasNext = r.win && L.id < LEVELS.length;
+    const hasNext = r.win && L.id < LEVELS.length && !L.special;
     const extra = D.id !== 'easy' ? `<div class="rextra"><span>${ICON.wrench} ${t('res.repairs', { n: r.stats.repairs })}</span><span>${ICON.chest} ${t('res.chests', { n: r.stats.chests })}</span></div>` : '';
     const go = { next: () => this.app.play(L.id + 1, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
     // keyboard: Enter takes the main button, R plays again, Esc goes to the menu. The key badges show on computers only.
@@ -375,7 +377,7 @@ export class UI {
     el.keys = { Enter: go[main], KeyR: go.restart, Escape: go.quit };
     el.innerHTML = `<div class="panel narrow">
       <div class="rtitle">${r.win ? t('res.win') : t('res.lose')}</div>
-      <div class="rsub">${L.id} · ${L.name} <i class="dchip d-${D.id}">${D.name}</i></div>
+      <div class="rsub">${L.special ? '' : L.id + ' · '}${L.name} <i class="dchip d-${D.id}">${D.name}</i></div>
       ${r.win ? `<div class="bigstars">${[0, 1, 2].map((i) => `<i class="bs" style="--d:${0.35 + i * 0.28}s">${ICON.star}</i>`).join('')}</div>` : `<div class="tipbox">${r.tip}</div>`}
       <div class="stats">
         <div><b>${r.stats.kills}</b><span>${t('res.kills')}</span></div>

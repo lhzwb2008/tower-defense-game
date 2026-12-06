@@ -7,7 +7,7 @@
 //   - elites and bosses drop chests with power-ups
 //   - hard only: bosses break towers too
 import { RNG } from './rng.js';
-import { ENEMIES, AFFIXES, AFFIX_ORDER, ELITE, CHIEF, TOWER_ORDER } from './defs.js';
+import { ENEMIES, AFFIXES, AFFIX_ORDER, ELITE, CHIEF, TOWER_ORDER, BOSS_OF } from './defs.js';
 import { LEVELS } from './levels.js';
 
 export const DIFFS = {
@@ -50,8 +50,8 @@ export function nextChallenge(p, nLevels) {
 
 // Per-level HP multipliers applied on top of DIFFS[id].hp (written by tools/tune.mjs --diff).
 export const HP_TUNE = {
-  normal: { 1: 1.03, 2: 0.99, 3: 0.96, 4: 1.25, 5: 0.88, 6: 1, 7: 0.83, 8: 0.86, 9: 0.93, 10: 0.88 },
-  hard: { 1: 0.86, 2: 0.82, 3: 0.72, 4: 0.84, 5: 0.81, 6: 0.76, 7: 0.65, 8: 0.78, 9: 0.7, 10: 0.6 },
+  normal: { 1: 1.02, 2: 1.13, 3: 1.14, 4: 1.1, 5: 0.93, 6: 1.5, 7: 0.86, 8: 0.97, 9: 0.94, 10: 1, 11: 1.22 },
+  hard: { 1: 0.9, 2: 0.8, 3: 0.78, 4: 0.86, 5: 0.86, 6: 1.1, 7: 0.58, 8: 1.05, 9: 0.76, 10: 0.64, 11: 0.96 },
 };
 
 // Wave ramp inside every level (all difficulties): the later the wave, the more enemies (same group
@@ -109,7 +109,7 @@ export function applyDifficulty(L, id = 'easy') {
     // prep: the break before this wave (the first one waits for the player)
     return { ...W, groups, hpMul: +(1 + R.hp * k).toFixed(3), bountyMul: +(1 / Math.sqrt(more)).toFixed(3), prep: Math.max(6, Math.round(prep * (1 - R.prep * k))) };
   });
-  addChiefs(waves, D);
+  addChiefs(waves, D, L);
   const tune = HP_TUNE[D.id]?.[L.id] ?? 1;
   return { ...L, orig: L, diff: D, hpScale: L.hpScale * D.hp * tune, prep, waves, pads: padOptions(L) };
 }
@@ -133,12 +133,13 @@ export function padOptions(L) {
 }
 
 // Bosses in every level (all difficulties): a mini boss in the middle wave (normal and hard: another at
-// three quarters), and a king as the final boss when the last wave has no authored boss (levels 5 and 10 do).
-// A chief is the strongest ground enemy of its wave, grown (CHIEF in defs.js); its HP is a fixed share of
-// the wave's HP, so it scales with the level by itself.
+// three quarters), and a final boss in the last wave unless it has an authored one (levels 5 and 10 do).
+// Each level has its own (defs.js BOSS_OF); without one, the strongest ground enemy of the wave is grown.
+// HP and gold are set by the wave: HP = a share of the wave's HP (at least min x its strongest ground enemy),
+// gold = that enemy's bounty x CHIEF bounty, so a chief scales with its level by itself.
 const CHIEF_SKIP = new Set(['bomber']);
-function addChiefs(waves, D) {
-  const n = waves.length, last = n - 1;
+function addChiefs(waves, D, L) {
+  const n = waves.length, last = n - 1, own = BOSS_OF[L.id] || {};
   const mids = [Math.round(last * 0.5)];
   if (D.id !== 'easy' && n >= 8) mids.push(Math.round(last * 0.78));
   const place = (wi, kind) => {
@@ -152,11 +153,14 @@ function addChiefs(waves, D) {
       if (!def.flying && !CHIEF_SKIP.has(g.e) && (!pick || def.hp > ENEMIES[pick.e].hp)) pick = g;
     }
     if (!pick) return;
-    const C = CHIEF[kind], def = ENEMIES[pick.e];
-    const hpX = Math.max(C.min, (hp * C.share) / def.hp);
+    const C = CHIEF[kind], base = ENEMIES[pick.e], type = own[kind] || pick.e, def = ENEMIES[type];
+    const total = Math.max(C.min * base.hp, hp * C.share);
     // mini: mid-wave; king: after most of the wave is out, so it walks in behind its army
     const at = +(kind === 'king' ? end * 0.72 : end * 0.45).toFixed(1);
-    W.groups.push({ e: pick.e, n: 1, gap: 1, at, p: pick.p, air: null, elite: false, affix: null, chief: kind, hpX: +hpX.toFixed(2) });
+    const bounty = Math.round(base.bounty * C.bounty);
+    // twins come down two roads at once and split the HP
+    const roads = def.twin ? [0, 1 % L.paths.length] : [pick.p];
+    for (const p of roads) W.groups.push({ e: type, n: 1, gap: 1, at, p, air: null, elite: false, affix: null, chief: kind, hpX: +(total / roads.length / def.hp).toFixed(2), bounty: Math.round(bounty / roads.length) });
   };
   for (const wi of mids) if (wi > 0 && wi < last) place(wi, 'mini');
   place(last, 'king');

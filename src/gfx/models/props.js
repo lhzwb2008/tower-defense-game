@@ -5,6 +5,8 @@ import { GeoBuilder } from '../geo.js';
 const PI = Math.PI;
 const WOOD = 0x8a5a32, WOOD_D = 0x64401f, GOLD = 0xffc93a;
 const col = (c) => new THREE.Color(c).getHex();
+const GIFT_COLORS = [0xd8302a, 0x2a9a4a, 0x3a6ad8, 0xd8a02a];
+let giftN = 0;
 
 // ---------------------------------------------------------------- castle (gate faces +Z)
 export function castleGeo(theme) {
@@ -265,6 +267,43 @@ export function propGeo(t, theme) {
       }
       break;
     }
+    // ---- Christmas challenge
+    case 'xtree': {
+      g.cyl(0.18, 0.22, 0.5, 6, { at: [0, 0.25, 0], color: 0x6a4a36 });
+      for (let k = 0; k < 4; k++) g.cone(1.3 - k * 0.27, 1.1, 8, { at: [0, 0.9 + k * 0.72, 0], color: 0x2f7a52, top: 0x4a9a6a, grad: 0.3 });
+      const lights = [0xff3a4a, 0xffd23a, 0x5ab8ff, 0xffffff, 0x7aff7a];
+      for (let k = 0; k < 26; k++) {
+        const y = 0.7 + (k / 26) * 2.8, rr = 1.15 * (1 - (y - 0.4) / 3.6) + 0.06, a = k * 2.4;
+        g.sphere(0.08, 6, 5, { at: [Math.sin(a) * rr, y, Math.cos(a) * rr], color: lights[k % lights.length], emit: 2.6, jitter: 0 });
+      }
+      g.octa(0.28, { at: [0, 3.95, 0], scale: [1, 1.3, 0.5], color: 0xffd23a, emit: 2.6 });
+      for (const [x, z, c] of [[0.8, 0.6, 0xd8302a], [-0.7, 0.7, 0x2a9a4a], [0.2, -0.9, 0x3a6ad8]]) {
+        g.box(0.42, 0.34, 0.42, { at: [x, 0.17, z], rot: [0, x, 0], color: c });
+        g.box(0.44, 0.36, 0.08, { at: [x, 0.17, z], rot: [0, x, 0], color: 0xffd23a, emit: 0.3 });
+      }
+      break;
+    }
+    case 'gift': {
+      const c = GIFT_COLORS[giftN++ % GIFT_COLORS.length]; // each pile a different colour
+      g.box(0.6, 0.5, 0.6, { at: [0, 0.25, 0], color: c, grad: 0.2 });
+      g.box(0.62, 0.52, 0.1, { at: [0, 0.25, 0], color: 0xffd23a, emit: 0.3 });
+      g.box(0.1, 0.52, 0.62, { at: [0, 0.25, 0], color: 0xffd23a, emit: 0.3 });
+      for (const s of [-1, 1]) g.torus(0.1, 0.035, 5, 10, { at: [s * 0.09, 0.56, 0], rot: [0, 0, s * 0.6], color: 0xffd23a, emit: 0.3 });
+      g.box(0.4, 0.3, 0.4, { at: [0.5, 0.15, 0.3], rot: [0, 0.6, 0], color: 0xffffff });
+      g.box(0.42, 0.32, 0.07, { at: [0.5, 0.15, 0.3], rot: [0, 0.6, 0], color: 0xd8302a });
+      break;
+    }
+    case 'cane':
+      for (let k = 0; k < 6; k++) g.cyl(0.07, 0.07, 0.2, 8, { at: [0, 0.1 + k * 0.2, 0], color: k % 2 ? 0xffffff : 0xe8303a });
+      g.add(new THREE.TorusGeometry(0.18, 0.07, 6, 12, PI), { at: [0.18, 1.2, 0], color: 0xe8303a });
+      break;
+    case 'lamp':
+      g.cyl(0.05, 0.07, 1.6, 6, { at: [0, 0.8, 0], color: 0x2a2a34 });
+      g.box(0.26, 0.3, 0.26, { at: [0, 1.75, 0], color: 0x2a2a34 });
+      g.box(0.2, 0.24, 0.2, { at: [0, 1.75, 0], color: 0xffd88a, emit: 3 });
+      g.torus(0.16, 0.05, 5, 10, { at: [0, 1.3, 0.06], color: 0x2f7a52 });
+      g.sphere(0.05, 5, 4, { at: [0, 1.15, 0.12], color: 0xd8302a, emit: 1 });
+      break;
     case 'tent':
       g.add(new THREE.CylinderGeometry(0.01, 1.2, 1.5, 6, 1), { at: [0, 0.75, 0], color: 0xd8c8a8, grad: 0.35 });
       g.box(0.04, 0.6, 0.04, { at: [0, 1.7, 0], color: WOOD });

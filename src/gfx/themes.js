@@ -63,6 +63,14 @@ export const THEMES = {
     tree: 'spike', leaf: ['#2a2224', '#3a2f30', '#1e1819', '#4a3a3a'], trunk: '#2a2020', rock: ['#4a3f42', '#3a3034'], bush: '#3a2a2a',
     flowers: ['#ff6a2a', '#ffb347', '#ff3a1a', '#ffd27a'], ambient: 'embers', exposure: 1.05, bloom: 0.6, night: 0.6, noFlowers: true,
   },
+  // Christmas challenge: a snowy evening, warm lights, red and gold berries in the snow
+  xmas: {
+    sky: ['#2a3a7a', '#e8b8c8'], fog: '#c8c4e4', sun: ['#ffe2c4', 2.2], hemi: ['#dfe4ff', '#7a7aa0', 0.95], sunDir: [-0.5, 0.8, -0.55],
+    grass: ['#eef2fa', '#ffffff', '#dce4f2'], dirt: ['#7e6a78', '#665462'], cliff: ['#8a90b0', '#6a7090', '#525874'],
+    water: ['#bfefff', '#7ab8e0', '#ffffff'], cloud: ['#ffffff', '#a0a8d8'], ice: true,
+    tree: 'pine', leaf: ['#2f7a52', '#3a8a5e', '#276a48', '#4a9a6a'], trunk: '#6a4a36', rock: ['#a9b0c8', '#8a90aa'], bush: '#3f7f5a',
+    flowers: ['#ff3a4a', '#ffd23a', '#ffffff', '#ff3a4a'], ambient: 'snow', exposure: 0.95, bloom: 0.6, snowCap: true, night: 0.3,
+  },
   shadow: {
     sky: ['#140f2e', '#4a2f7a'], fog: '#2c2150', sun: ['#d2bcff', 2.1], hemi: ['#b8a4ff', '#2a2048', 1.1], sunDir: [-0.5, 1.0, -0.4],
     grass: ['#3e3a5c', '#4a456c', '#33304e'], dirt: ['#7c7494', '#655d7e'], cliff: ['#3a2f5a', '#2a2244', '#1c1630'],

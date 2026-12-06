@@ -465,3 +465,16 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
   .acct { max-width: 62vw; } /* portrait: the chip sits above the logo, which leaves it room */
   .menu .title { margin-top: max(4vh, 42px); }
 }
+
+/* main menu: the Christmas challenge (a stand-alone level) */
+.btn.xmas-btn { background: linear-gradient(135deg, #d8302a, #a81a22 55%, #2a8a4a); color: #fff; border-color: #ffd0c0; box-shadow: 0 4px 0 #6a1016, 0 0 18px rgba(255,80,60,.35); position: relative; overflow: hidden; }
+.btn.xmas-btn .xm-i { display: inline-flex; color: #fff; animation: xmSpin 6s linear infinite; }
+.btn.xmas-btn em { color: #ffe066; } .btn.xmas-btn em .st { opacity: .35; } .btn.xmas-btn em .st.on { opacity: 1; }
+.btn.xmas-btn::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 18% 30%, rgba(255,255,255,.5) 0 2px, transparent 3px), radial-gradient(circle at 72% 65%, rgba(255,255,255,.45) 0 1.5px, transparent 3px), radial-gradient(circle at 45% 20%, rgba(255,255,255,.4) 0 1.5px, transparent 3px); pointer-events: none; }
+@keyframes xmSpin { to { transform: rotate(360deg); } }
+/* the Christmas challenge and the perks share a row on short screens, so the menu keeps its height */
+.menu-btns .pair { display: contents; }
+@media (max-height: 480px) {
+  .menu-btns .pair { display: flex; gap: 8px; width: 100%; } .menu-btns .pair .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; }
+  .menu-btns .pair .btn em { display: none; }
+}

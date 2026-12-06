@@ -102,7 +102,7 @@ export function buildLayout(L) {
   const colliders = [];
   const props = (L.props || []).map((p) => ({ ...p }));
   const PROP_R = { house: 1.5, barn: 1.9, windmill: 1.4, well: 0.8, fence: 0, hay: 0.6, cabin: 1.5, snowman: 0.5, ruin: 1.3, tent: 1.2,
-    banner: 0.3, pyramid: 2.6, column: 0.55, obelisk: 0.6, lighthouse: 1.3, mesa: 2.2, hut: 1.3, totem: 0.5, spire: 0.9, brazier: 0.5, crystal: 1.0 };
+    banner: 0.3, xtree: 1.3, gift: 0.5, cane: 0.25, lamp: 0.25, pyramid: 2.6, column: 0.55, obelisk: 0.6, lighthouse: 1.3, mesa: 2.2, hut: 1.3, totem: 0.5, spire: 0.9, brazier: 0.5, crystal: 1.0 };
   for (const p of props) { const r = PROP_R[p.t] ?? 1; if (r > 0) colliders.push({ x: p.x, z: p.z, r }); }
   colliders.push({ x: base.x, z: base.z, r: 1.75 });
 

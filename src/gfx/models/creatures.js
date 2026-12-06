@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../geo.js';
 import { vcMat } from '../materials.js';
+import { FOE_BUILD, FOE_PARAMS, FOE_SCALE } from './foes.js';
 
 const PI = Math.PI;
 
@@ -31,6 +32,7 @@ export const CREATURE_PARAMS = {
   golem: { leg: 0.4, arm: 0.35, bob: 0.08, step: 2.6, rough: 0.9 },
   dragon: { wing: 0.6, tail: 0.35, bob: 0.25, step: 1.2, flap: true },
   bomber: { leg: 0.75, arm: 0.5, bob: 0.07, step: 7.5 },
+  ...FOE_PARAMS,
 };
 
 const BUILD = {
@@ -211,7 +213,8 @@ const BUILD = {
   },
 };
 
-export const ENEMY_SCALE = { slime: 1.3, goblin: 1.25, beetle: 1.45, wolf: 1.25, knight: 1.2, bat: 1.35, shaman: 1.2, warden: 1.2, splitter: 1.2, ogre: 1.1, golem: 1, dragon: 1.1, bomber: 1.3 };
+export const ENEMY_SCALE = { slime: 1.3, goblin: 1.25, beetle: 1.45, wolf: 1.25, knight: 1.2, bat: 1.35, shaman: 1.2, warden: 1.2, splitter: 1.2, ogre: 1.1, golem: 1, dragon: 1.1, bomber: 1.3, ...FOE_SCALE };
+Object.assign(BUILD, FOE_BUILD);
 
 export function buildCreatureGeo(type) {
   const g = new GeoBuilder();
