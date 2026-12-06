@@ -1,0 +1,378 @@
+// UI language: Simplified Chinese (the original text) and English.
+// t(key, vars) looks a string up for the current language; {name} placeholders are filled from vars.
+// Game data (tower, enemy, level, difficulty, perk names) is written in Chinese in core/*.js, which the
+// Node tools and the cloud server also use; localizeData() swaps those fields in place for English and
+// restores them for Chinese.
+import { TOWERS, ENEMIES, AFFIXES, BUFFS } from './core/defs.js';
+import { LEVELS } from './core/levels.js';
+import { DIFFS } from './core/difficulty.js';
+import { PERKS } from './core/progress.js';
+
+export const LANGS = ['zh', 'en'];
+export const LANG_NAMES = { zh: '中文', en: 'English' };
+let cur = 'zh';
+export const lang = () => cur;
+
+// [Chinese, English]
+const S = {
+  title: ['云海孤城 · Cloudhold', 'Cloudhold'],
+  'logo.1': ['云海', 'Cloud'],
+  'logo.2': ['孤城', 'hold'],
+  tagline: ['CLOUDHOLD · 站定三秒，高塔拔地而起', 'STAND STILL · RAISE A TOWER'],
+  list: ['、', ', '],
+  on: ['开', 'On'],
+  off: ['关', 'Off'],
+
+  // boot
+  'boot.0': ['正在搭建脚手架…', 'Putting up the scaffolding…'],
+  'boot.1': ['正在点亮画布…', 'Lighting the canvas…'],
+  'boot.2': ['正在雕刻小匠和他的敌人…', 'Carving Tinker and his foes…'],
+  'boot.3': ['正在搭建浮空岛…', 'Raising the floating islands…'],
+  'boot.4': ['正在调制音效…', 'Mixing the sounds…'],
+  'boot.5': ['准备就绪', 'Ready'],
+  'boot.fail': ['启动失败：', 'Failed to start: '],
+  'fs.unsupported': ['此浏览器不支持全屏。iPhone 请用 Safari「分享 → 添加到主屏幕」', 'This browser can\'t go fullscreen. On iPhone, use Safari "Share → Add to Home Screen"'],
+  'fs.failed': ['无法进入全屏', 'Couldn\'t enter fullscreen'],
+  'fs.enter': ['全屏', 'Fullscreen'],
+  'fs.exit': ['退出全屏', 'Exit fullscreen'],
+  mute: ['静音', 'Mute'],
+  unmute: ['取消静音', 'Unmute'],
+
+  // cloud save
+  'sync.ok': ['已保存到云端', 'Saved to the cloud'],
+  'sync.saving': ['正在保存…', 'Saving…'],
+  'sync.offline': ['暂时连不上服务器，联网后会自动保存', 'Can\'t reach the server. Progress uploads once you\'re back online'],
+  'net.offline': ['连不上服务器，请检查网络后再试', 'Can\'t reach the server. Check your connection and try again'],
+  'net.busy': ['操作太频繁，请稍后再试', 'Too many requests. Please try again in a moment'],
+  'net.error': ['服务器出错了（{s}），请稍后再试', 'Server error ({s}). Please try again later'],
+  'name.short': ['用户名至少 {n} 个字', 'Usernames need at least {n} characters'],
+  'name.long': ['用户名最多 {n} 个字', 'Usernames can have at most {n} characters'],
+  'name.chars': ['只能用中文、字母、数字和 _ - ·', 'Use only letters, digits, Chinese and _ - ·'],
+  'acct.title': ['云存档', 'Cloud save'],
+  'acct.login': ['登录 · 保存进度', 'Log in · Save progress'],
+  'acct.sameName': ['换了设备，输入同一个用户名就能接着玩。', 'On another device, enter the same username to keep playing.'],
+  'acct.switch': ['换个用户名', 'Use another name'],
+  'acct.logout': ['退出登录', 'Log out'],
+  'acct.intro': ['输入一个用户名，进度就会保存到云端。换了设备，输入同一个用户名就能接着玩。不需要密码，所以取个别人想不到的名字。',
+    'Enter a username and your progress is saved to the cloud. On another device, enter the same name to continue. There is no password, so pick a name nobody would guess.'],
+  'acct.placeholder': ['用户名', 'Username'],
+  'acct.enter': ['进入', 'Go'],
+  'acct.connecting': ['连接中…', 'Connecting…'],
+  'acct.carry': ['本机现有的进度会一起存进这个用户名。', 'Progress on this device is saved under this name too.'],
+  'acct.rule': ['2~16 个字，可以用中文、字母、数字。', '2–16 characters: letters, digits or Chinese.'],
+  'acct.loggedOut': ['已退出登录', 'Logged out'],
+  'acct.loggedOutLocal': ['已退出，没上传的进度留在本机', 'Logged out. Progress that didn\'t upload stays on this device'],
+  'acct.created': ['已创建存档「{name}」', 'Created the save "{name}"'],
+  'acct.welcome': ['欢迎回来，{name}', 'Welcome back, {name}'],
+
+  // main menu
+  'menu.tip': ['移动：拖动屏幕 / WASD · 站在建筑位上 {s} 秒建造', 'Move: drag the screen / WASD · Stand on a build spot for {s} s to build'],
+  'menu.continue': ['继续 · 第 {n} 关', 'Continue · Level {n}'],
+  'menu.start': ['开始游戏', 'Play'],
+  'menu.levels': ['选择关卡 · 难度', 'Levels · Difficulty'],
+  'menu.perks': ['工匠天赋', 'Builder Perks'],
+  'menu.perksDot': ['可升级', 'New'],
+  'menu.settings': ['设置', 'Settings'],
+  'menu.help': ['玩法', 'How to play'],
+  'invite.done': ['{d}难度已全部通关！', 'You cleared all of {d}! '],
+  'invite.easy': ['{d}难度太轻松了？', 'Breezing through {d}? '],
+  'invite.try': ['试试', 'Try '],
+  'invite.close': ['不再提示', 'Don\'t show again'],
+  'invite.toast': ['想挑战时，在「选择关卡」顶部切换难度', 'Switch difficulty at the top of Levels whenever you want a challenge'],
+
+  // help
+  'help.title': ['玩法说明', 'How to play'],
+  'help.1': ['<strong>移动小匠</strong>：手机拖动屏幕任意位置（虚拟摇杆），电脑用 WASD / 方向键。滚轮或双指缩放视角。',
+    '<strong>Move Tinker</strong>: on phones, drag anywhere on the screen (virtual joystick); on computers, use WASD / arrow keys. Scroll or pinch to zoom.'],
+  'help.2': ['<strong>建造与升级</strong>：走到发光的建筑位上<em>站稳 {b} 秒</em>，金币足够就会建造对应的防御塔。建好后离开再回来站在塔旁，可以继续升级（最多 3 级）。',
+    '<strong>Build and upgrade</strong>: walk onto a glowing build spot and <em>stand still for {b} s</em>. If you have enough gold, its tower goes up. Step off, then stand next to the tower again to upgrade it (up to level 3).'],
+  'help.3': ['<strong>赚金币</strong>：塔和小匠击败敌人会掉落金币，靠近自动吸取；每波结束时地上的金币会自动飞回。金矿会持续产出金币，存满就停工，记得常去收。',
+    '<strong>Earn gold</strong>: defeated enemies drop gold; walk close to collect it. Gold left on the ground flies back to you when a wave ends. Gold Mines keep digging until they are full, so collect often.'],
+  'help.4': ['<strong>克制关系</strong>：铁甲兵怕魔法（雷电塔）和巨弩，魔盾卫士怕物理（箭塔、炮塔、巨弩）；飞行单位只有箭塔、霜冻塔、雷电塔、巨弩打得到。',
+    '<strong>Counters</strong>: Iron Knights are weak to magic (Lightning Tower) and Ballistas; Spell Wardens are weak to physical damage (Arrow Tower, Cannon, Ballista). Only Arrow, Frost and Lightning Towers and Ballistas can hit flying enemies.'],
+  'help.5': ['<strong>解锁</strong>：灰色建筑位会在指定波次或建好某座塔后解锁。提前开战可以拿到额外金币。',
+    '<strong>Unlocks</strong>: grey build spots open at a set wave or after you build a certain tower. Calling a wave early earns bonus gold.'],
+  'help.6': ['<strong>难度</strong>：在「选择关卡」顶部切换<em>简单 / 中等 / 困难</em>，每个难度的星星分开计算，都能用来点天赋。中等和困难里：精英怪带<em>词缀</em>（疾风、坚盾、再生、霸体）；<em>爆破鬼</em>会把塔炸坏，坏掉的塔要站到旁边 {r} 秒免费修理；精英和首领会掉<em>宝箱</em>，捡到能触发战鼓、寒潮、金币雨、疾行或流星火雨。困难里首领还会摧毁防御塔。',
+    '<strong>Difficulty</strong>: switch between <em>Easy / Normal / Hard</em> at the top of Levels. Stars count separately per difficulty, and all of them go toward perks. On Normal and Hard, elites have <em>traits</em> (Swift, Shielded, Regenerating, Unstoppable); <em>Bomb Imps</em> blow up towers, and standing next to a broken tower for {r} s repairs it for free; elites and bosses drop <em>chests</em> with War Drums, Cold Snap, Gold Rain, Haste or Meteor Shower. On Hard, bosses destroy towers too.'],
+
+  // level select, perks, settings
+  'levels.title': ['选择关卡', 'Levels'],
+  'perks.title': ['工匠天赋', 'Builder Perks'],
+  'perks.free': ['可用 {n}', '{n} to spend'],
+  'perks.intro': ['通关获得的星星可以用来强化小匠。随时可以重置并退回全部星星。', 'Spend the stars you earn to power up Tinker. Reset anytime to get every star back.'],
+  'perks.per': ['（每级）', ' (per rank)'],
+  'perks.max': ['已满级', 'Maxed'],
+  'perks.reset': ['重置天赋', 'Reset perks'],
+  'set.title': ['设置', 'Settings'],
+  'set.lang': ['语言', 'Language'],
+  'set.quality': ['画质', 'Graphics'],
+  'q.auto': ['自动', 'Auto'],
+  'q.low': ['流畅', 'Low'],
+  'q.medium': ['均衡', 'Medium'],
+  'q.high': ['精美', 'High'],
+  'set.music': ['音乐', 'Music'],
+  'set.sfx': ['音效', 'Sound'],
+  'set.shake': ['镜头震动', 'Screen shake'],
+  'set.numbers': ['伤害数字', 'Damage numbers'],
+  'set.full': ['全屏', 'Fullscreen'],
+  'set.fullBtn': ['切换全屏', 'Toggle fullscreen'],
+  'set.fsTip': ['此浏览器不支持网页全屏。iPhone 请用 Safari「分享 → 添加到主屏幕」，从桌面图标打开即全屏。',
+    'This browser can\'t go fullscreen. On iPhone, use Safari "Share → Add to Home Screen" and open the game from the icon.'],
+  'set.save': ['存档', 'Progress'],
+  'set.loggedIn': ['已登录「{name}」，进度自动保存到云端，在主菜单左上角可以切换。', 'Logged in as "{name}". Progress saves to the cloud; switch accounts at the top left of the main menu.'],
+  'set.wipe': ['清除进度', 'Clear progress'],
+  'set.wipeSure': ['再点一次确认清除', 'Tap again to confirm'],
+  'set.wiped': ['已清除', 'Cleared'],
+  'set.current': ['当前画质：{q} · 分辨率 {r}', 'Current graphics: {q} · Resolution {r}'],
+  'set.auto': ['自动 · ', 'Auto · '],
+
+  // pause, results, level intro
+  'pause.title': ['暂停', 'Paused'],
+  'pause.resume': ['继续', 'Resume'],
+  'pause.restart': ['重新开始', 'Restart'],
+  'pause.quit': ['返回主菜单', 'Main menu'],
+  'res.win': ['守城成功！', 'Castle defended!'],
+  'res.lose': ['城堡失守', 'The castle fell'],
+  'res.repairs': ['修理 {n} 次', '{n} repairs'],
+  'res.chests': ['宝箱 {n} 个', '{n} chests'],
+  'res.kills': ['击败敌人', 'Defeated'],
+  'res.gold': ['获得金币', 'Gold earned'],
+  'res.lives': ['城堡生命', 'Castle lives'],
+  'res.time': ['用时', 'Time'],
+  'res.newBest': ['新纪录！获得的星星可用于「工匠天赋」', 'New record! Spend your stars on Builder Perks'],
+  'res.nudge': ['敢不敢试试「{d}」难度？在选择关卡顶部切换', 'Up for {d}? Switch at the top of Levels'],
+  'res.next': ['下一关', 'Next level'],
+  'res.retry': ['再来一次', 'Try again'],
+  'res.replay': ['重玩本关', 'Replay'],
+  'res.menu': ['主菜单', 'Menu'],
+  'intro.diff': ['{d}难度', '{d} mode'],
+  'intro.newTower': ['新防御塔', 'New tower'],
+  'intro.newEnemy': ['新敌人', 'New enemy'],
+  'intro.level': ['第 {n} 关', 'Level {n}'],
+  'intro.skip1': ['点击任意处', 'Tap anywhere '],
+  'intro.skipKb': ['或按 Enter ', 'or press Enter '],
+  'intro.skip2': ['继续', 'to continue'],
+
+  // HUD
+  'hud.prep': ['准备', 'Get ready'],
+  'hud.prepPhase': ['准备阶段', 'Get ready'],
+  'hud.nextWave': ['下一波 {n}/{t}', 'Next wave {n}/{t}'],
+  'hud.wave': ['第 {n}/{t} 波', 'Wave {n}/{t}'],
+  'hud.call': ['开始进攻', 'Start wave'],
+  'hud.callFirst': ['开始进攻 ▶', 'Start wave ▶'],
+  'hud.callEarly': ['立即开战 +{g}', 'Call early +{g}'],
+  'hud.speed': ['加速', 'Speed'],
+  'hud.pause': ['暂停', 'Pause'],
+  'hud.keys': ['WASD / 方向键 移动 · 空格 开战 · F 加速 · P 暂停', 'WASD / arrows move · Space start wave · F speed · P pause'],
+  'pad.locked': ['未解锁', 'Locked'],
+  'pad.broken': ['已损坏', 'broken'],
+  'pad.max': ['满级', 'max'],
+  'pad.build': ['建造', 'Build'],
+  'pad.freeRepair': ['免费修理', 'Free repair'],
+  'pad.brokenGo': ['被炸坏了！站到塔旁边修理', 'Blown up! Stand next to it to repair'],
+  'pad.repairing': ['修理中…', 'Repairing…'],
+  'pad.standRepair': ['站稳不动即可修理', 'Stand still to repair'],
+  'pad.unlockWave': ['第 {n} 波开始时解锁', 'Unlocks when wave {n} starts'],
+  'pad.unlockAfter': ['建成「{t}」后解锁', 'Unlocks after you build the {t}'],
+  'pad.maxMine': ['已满级 · 矿口存放 {a}/{b}', 'Max level · Stored {a}/{b}'],
+  'pad.maxed': ['已满级', 'Max level'],
+  'pad.goUpgrade': ['站到塔旁边升级', 'Stand next to the tower to upgrade'],
+  'pad.goBuild': ['站到建筑位上建造', 'Stand on the spot to build'],
+  'pad.leave': ['离开后再站上来，可以继续升级', 'Step off and back on to upgrade again'],
+  'pad.poor': ['金币不足，还差 {n}', 'Not enough gold: {n} more'],
+  'pad.upgrading': ['升级中…', 'Upgrading…'],
+  'pad.building': ['建造中…', 'Building…'],
+  'pad.still': ['站稳不动即可开工', 'Stand still to start'],
+  'pad.ready': ['准备开工…', 'Getting ready…'],
+  'pad.stored': [' · 存放 {a}/{b}', ' · Stored {a}/{b}'],
+  'tag.repair': ['修理', 'Fix'],
+  'tag.wave': ['第{n}波', 'W{n}'],
+  'tag.locked': ['待解锁', 'Locked'],
+  'st.income': ['产量', 'Yield'],
+  'st.gold': ['金', 'g'],
+  'st.period': ['间隔', 'Every'],
+  'st.sec': ['秒', 's'],
+  'st.store': ['存放', 'Storage'],
+  'st.dps': ['秒伤', 'DPS'],
+  'st.burn': ['灼烧', 'Burn'],
+  'st.perSec': ['/秒', '/s'],
+  'st.range': ['射程', 'Range'],
+  'st.dmg': ['伤害', 'Damage'],
+  'st.rate': ['射速', 'Rate'],
+  'st.splash': ['爆炸', 'Splash'],
+  'st.slow': ['减速', 'Slow'],
+  'st.chain': ['连锁', 'Chain'],
+  'st.pierce': ['穿甲', 'Pierce'],
+
+  // in-level messages (game.js)
+  'g.firstToast': ['站在建筑位上 3 秒即可建造，准备好后点击「开始进攻」', 'Stand on a build spot for 3 s to build. Tap "Start wave" when you\'re ready'],
+  'g.bossIn': ['首领来袭', 'Boss incoming'],
+  'g.newEnemy': ['新敌人：{n} — {d}', 'New enemy: {n} — {d}'],
+  'g.affixes': ['精英词缀 {list}', 'Elite traits: {list}'],
+  'g.affix': ['「{n}」{d}', '{n} ({d})'],
+  'g.affixSep': ['；', '; '],
+  'g.broken': ['炸坏了！', 'Blown up!'],
+  'g.brokenToast': ['{t}被炸坏了！站到塔旁边 {s} 秒就能免费修好', 'The {t} got blown up! Stand next to it for {s} s to repair it for free'],
+  'g.fixed': ['修好了！', 'Repaired!'],
+  'g.chest': ['精英掉落了宝箱！20 秒内跑过去捡起来', 'An elite dropped a chest! Grab it within 20 s'],
+  'g.bossDown': ['击败首领！', 'Boss defeated!'],
+  'g.crit': ['暴击 {n}', 'Crit {n}'],
+  'g.built': ['{t} 建成！', '{t} built!'],
+  'g.padOpen': ['新建筑位已解锁：{t}', 'New build spot: {t}'],
+  'g.wave': ['第 {n} 波', 'Wave {n}'],
+  'g.newEnemies': ['新敌人：{list}', 'New: {list}'],
+  'g.lastWave': ['最后一波！', 'Final wave!'],
+  'g.clear': ['波次完成', 'Wave cleared'],
+  'g.bonus': ['奖励 +{n} 金币', 'Bonus +{n} gold'],
+  'g.early': ['提前开战奖励 +{n} 金币', 'Early call bonus +{n} gold'],
+  'g.stompBreak': ['{boss}踩碎了{list}！快去修', 'The {boss} smashed the {list}! Go fix it'],
+  'g.stompStun': ['{boss}震晕了 {n} 座塔！', 'The {boss} stunned {n} towers!'],
+  'tip.knight': ['铁甲兵挡住六成物理伤害，多用雷电塔和巨弩对付它们。', 'Iron Knights block 60% of physical damage. Use Lightning Towers and Ballistas.'],
+  'tip.warden': ['魔盾卫士几乎不怕魔法，用箭塔、加农炮和巨弩。', 'Spell Wardens shrug off magic. Use Arrow Towers, Cannons and Ballistas.'],
+  'tip.wolf': ['野狼跑得很快，在长直道旁建霜冻塔让它们减速。', 'Wolves are fast. Build Frost Towers along long straight roads to slow them.'],
+  'tip.bat': ['蝙蝠会直线飞向城堡，地面上的紫色箭头标出了飞行路线，沿途要有箭塔、雷电塔或巨弩。', 'Bats fly straight at the castle; purple arrows on the ground mark their route. Line it with Arrow Towers, Lightning Towers or Ballistas.'],
+  'tip.beetle': ['甲虫成群结队，加农炮和雷电塔的范围伤害最有效。', 'Beetles come in swarms. Splash damage from Cannons and Lightning Towers works best.'],
+  'tip.ogre': ['巨魔血很厚，提前把巨弩和雷电塔升级。', 'Ogres are very tough. Upgrade Ballistas and Lightning Towers early.'],
+  'tip.golem': ['石像巨人会震晕附近的塔，把巨弩建在远处输出。', 'The Stone Golem stuns nearby towers. Build Ballistas far from its path.'],
+  'tip.dragon': ['暗影巨龙会飞，集中升级对空的巨弩和雷电塔。', 'The Shadow Dragon flies. Upgrade Ballistas and Lightning Towers, which hit air.'],
+  'tip.shaman': ['萨满会治疗同伴，优先用单体高伤害的塔击杀。', 'Shamans heal their allies. Take them out first with strong single-target towers.'],
+  'tip.splitter': ['分裂泥怪死后会分裂，烈焰塔和加农炮很克制它。', 'Splitting Oozes split when they die. Flame Towers and Cannons counter them.'],
+  'tip.bomber': ['爆破鬼会炸坏防御塔：用射程远的巨弩和箭塔在它靠近前击杀，塔一坏马上去修。', 'Bomb Imps blow up towers. Kill them early with long-range Ballistas and Arrow Towers, and repair right away.'],
+  'tip.default': ['多去捡金币，优先建造和升级靠近道路拐角的塔；金矿越早建，收益越高。', 'Pick up more gold, and build and upgrade towers near bends in the road first. The earlier you build a Gold Mine, the more it pays.'],
+  'tip.repair': ['好几座塔被炸坏后没修好：塔一冒烟就跑过去站 1 秒，修理是免费的。', 'Several towers stayed broken. When a tower starts smoking, run over and stand next to it for 1 s. Repairs are free.'],
+  'tut.moveTouch': ['用手指在屏幕上拖动，控制小匠移动', 'Drag your finger on the screen to move Tinker'],
+  'tut.moveKeys': ['用 WASD / 方向键（或按住鼠标拖动）控制小匠移动', 'Move Tinker with WASD / arrow keys (or hold and drag the mouse)'],
+  'tut.poor': ['金币不够了', 'Not enough gold'],
+  'tut.building': ['站着别动…建造中！', 'Stay still… building!'],
+  'tut.build': ['走到发光的建筑位上，<b>站稳 3 秒</b>建造箭塔', 'Walk onto the glowing spot and <b>stand still for 3 s</b> to build an Arrow Tower'],
+  'tut.call': ['点击上方的「开始进攻」迎战第一波敌人（电脑也可以按空格）', 'Tap "Start wave" at the top to face the first wave (or press Space)'],
+  'tut.coins': ['敌人掉落了金币！靠近就能捡起来，用来建造更多防御塔', 'Enemies dropped gold! Walk close to pick it up, then build more towers'],
+  'tut.auto': ['箭塔会自动攻击，小匠也会扔扳手帮忙', 'Towers attack on their own, and Tinker throws wrenches to help'],
+  'tut.second': ['金币够了，去另一个建筑位再建一座箭塔', 'You have enough gold. Build a second Arrow Tower on the other spot'],
+  'tut.upgrade': ['站在已建好的塔旁边 3 秒可以升级（离开后再回来可以继续升级）', 'Stand next to a tower for 3 s to upgrade it (step off and back on to upgrade again)'],
+  'tut.mine': ['金矿解锁了！建好后它会不断产出金币，存满会停工，记得常回来收', 'The Gold Mine is open! It keeps making gold until it\'s full, so come back often to collect'],
+};
+
+export function t(key, vars) {
+  const e = S[key];
+  let s = e ? e[cur === 'en' ? 1 : 0] : key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return s;
+}
+export const joinList = (items) => items.join(t('list'));
+
+// English versions of the game data, keyed like the objects in core/*.js
+const EN = {
+  towers: {
+    arrow: { name: 'Arrow Tower', role: 'Fast single target · Hits air', desc: 'Quick-firing archers that can hit a bit of everything. Fires two arrows at once at level 3.' },
+    cannon: { name: 'Cannon', role: 'Splash damage · Ground only', desc: 'Shells explode on impact, great against crowds. Can\'t hit flying enemies. Level 3 shells stun.' },
+    frost: { name: 'Frost Tower', role: 'Area slow · Hits air', desc: 'Frost shots slow a group of enemies. At level 3, every fourth shot freezes them solid.' },
+    tesla: { name: 'Lightning Tower', role: 'Chain lightning · Magic', desc: 'Lightning jumps between enemies. Magic damage ignores armor and beats Iron Knights.' },
+    ballista: { name: 'Ballista', role: 'Long-range pierce · Bonus vs air', desc: 'A heavy crossbow with huge range that ignores most armor. Built for the toughest enemies. Crits at level 3.' },
+    flame: { name: 'Flame Tower', role: 'Short-range fire · Ground only', desc: 'Sprays fire ahead, burning a wide area over time. Short range, can\'t hit flying enemies.' },
+    mine: { name: 'Gold Mine', role: 'Makes gold · Economy', desc: 'Digs up gold every few seconds and piles it at the entrance. Stops when full, so come back often to collect.' },
+  },
+  enemies: {
+    slime: { name: 'Slime', desc: 'The most basic enemy.' },
+    goblin: { name: 'Goblin', desc: 'Tougher than a slime and a bit faster.' },
+    beetle: { name: 'Beetle', desc: 'Small, fast and comes in swarms. Splash damage is the answer.' },
+    wolf: { name: 'Wolf', desc: 'Very fast. Slow it down with Frost Towers.' },
+    knight: { name: 'Iron Knight', desc: 'Heavy armor blocks 60% of physical damage. Use Lightning Towers or Ballistas.' },
+    bat: { name: 'Bat', desc: 'Flies straight at the castle. Cannons and Flame Towers can\'t hit it.' },
+    shaman: { name: 'Shaman', desc: 'Keeps healing nearby allies. Kill it first!' },
+    warden: { name: 'Spell Warden', desc: 'A magic shield blocks 75% of magic damage. Use Arrow Towers, Cannons or Ballistas.' },
+    splitter: { name: 'Splitting Ooze', desc: 'Splits into three slimes when it dies.' },
+    ogre: { name: 'Ogre', desc: 'A big, tough brute. Costs 3 castle lives if it gets through.' },
+    golem: { name: 'Stone Golem', desc: 'Boss. Stomps the ground now and then, stunning nearby towers.' },
+    dragon: { name: 'Shadow Dragon', desc: 'Final boss. It flies and summons swarms of bats.' },
+    bomber: { name: 'Bomb Imp', desc: 'Carries two bombs and targets the most expensive tower nearby. Tinker repairs a broken tower by standing next to it.' },
+  },
+  affixes: {
+    swift: { name: 'Swift', desc: 'moves 45% faster, hold it back with Frost Towers' },
+    shield: { name: 'Shielded', desc: 'a shield worth half its life soaks up damage first' },
+    regen: { name: 'Regenerating', desc: 'heals 4% of its life per second, but not while burning' },
+    unstop: { name: 'Unstoppable', desc: 'immune to slow, freeze and stun' },
+  },
+  buffs: {
+    rage: { name: 'War Drums', desc: 'All towers attack 60% faster for 12 s' },
+    freeze: { name: 'Cold Snap', desc: 'Freezes every enemy for 3 s' },
+    gold: { name: 'Gold Rain', desc: 'A shower of gold coins' },
+    haste: { name: 'Haste', desc: 'Tinker moves 40% faster and builds and repairs twice as fast for 15 s' },
+    meteor: { name: 'Meteor Shower', desc: 'Meteors hit every enemy for 25% of its max life' },
+  },
+  levels: {
+    1: { name: 'Dawn Village', sub: 'Chapter 1 · Learn to Build' },
+    2: { name: 'Golden Fields', sub: 'Chapter 2 · Cannon Fire' },
+    3: { name: 'Snowy Pines', sub: 'Chapter 3 · Ice and Wolves' },
+    4: { name: 'Maple Pass', sub: 'Chapter 4 · Thunder Breaks Armor' },
+    5: { name: 'Desert Ruins', sub: 'Chapter 5 · The Golem Wakes' },
+    6: { name: 'Storm Cliffs', sub: 'Chapter 6 · Attack from the Sky' },
+    7: { name: 'Red Rock Gorges', sub: 'Chapter 7 · Two Fronts' },
+    8: { name: 'Misty Marsh', sub: 'Chapter 8 · Cleansing Fire' },
+    9: { name: 'Heart of Lava', sub: 'Chapter 9 · Siege from Three Sides' },
+    10: { name: 'Shadow Throne', sub: 'Finale · The Dragon Descends' },
+  },
+  diffs: {
+    easy: { name: 'Easy', desc: 'The original campaign. Good for learning the game.', tags: [] },
+    normal: {
+      name: 'Normal', desc: 'Tougher, denser waves; elites have 1 trait; Bomb Imps blow up towers; elites drop chests.',
+      tags: ['Elite traits', 'Bomb Imps', 'Chests'], invite: 'New enemy: Bomb Imp · Elite traits · Repairs and chests',
+    },
+    hard: {
+      name: 'Hard', desc: 'Tougher enemies and more elites with 2 traits; Bomb Imps every wave; bosses destroy towers; shorter prep time.',
+      tags: ['Double-trait elites', 'Bomb Imps', 'Bosses break towers', 'Chests'], invite: 'Bosses break towers · Double-trait elites · Bomb Imps every wave',
+    },
+  },
+  perks: {
+    speed: { name: 'Swift Boots', desc: 'Move speed +8%' },
+    dwell: { name: 'Quick Hands', desc: 'Build / upgrade stand time -0.35 s' },
+    magnet: { name: 'Coin Magnet', desc: 'Gold pickup range +25%' },
+    gold: { name: 'Starting Funds', desc: '+40 starting gold per level' },
+    lives: { name: 'Thick Walls', desc: 'Castle lives +2' },
+    wrench: { name: 'Master Thrower', desc: 'Wrench damage +40%' },
+  },
+};
+
+// [object, key in EN, translated fields]
+const TABLES = [
+  [TOWERS, 'towers', ['name', 'role', 'desc']],
+  [ENEMIES, 'enemies', ['name', 'desc']],
+  [AFFIXES, 'affixes', ['name', 'desc']],
+  [BUFFS, 'buffs', ['name', 'desc']],
+  [DIFFS, 'diffs', ['name', 'desc', 'tags', 'invite']],
+];
+const ZH = new Map(); // object -> its original Chinese fields
+function swap(obj, en, fields) {
+  if (!ZH.has(obj)) ZH.set(obj, Object.fromEntries(fields.filter((f) => f in obj).map((f) => [f, obj[f]])));
+  const src = cur === 'en' && en ? en : ZH.get(obj);
+  for (const f of fields) if (f in src) obj[f] = src[f];
+}
+export function localizeData() {
+  for (const [table, k, fields] of TABLES) for (const id of Object.keys(table)) swap(table[id], EN[k][id], fields);
+  for (const L of LEVELS) swap(L, EN.levels[L.id], ['name', 'sub']);
+  for (const p of PERKS) swap(p, EN.perks[p.id], ['name', 'desc']);
+}
+
+// URL ?lang= > the player's own choice > what the platform says > browser languages
+// (Chinese if the first one listed is Chinese, otherwise English)
+export function pickLang({ url, saved, platform } = {}) {
+  for (const l of [url, saved, platform]) {
+    const s = String(l || '').toLowerCase().slice(0, 2);
+    if (LANGS.includes(s)) return s;
+  }
+  const list = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+  for (const l of list) {
+    const s = String(l || '').toLowerCase();
+    if (s.startsWith('zh')) return 'zh';
+    if (s) return 'en';
+  }
+  return 'en';
+}
+export function setLang(l) {
+  cur = LANGS.includes(l) ? l : 'en';
+  localizeData();
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = cur === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('title');
+  }
+}

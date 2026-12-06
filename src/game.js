@@ -11,6 +11,7 @@ import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLay
 import { U } from './gfx/materials.js';
 import { levelNews } from './ui/ui.js';
 import { Bot } from './core/bot.js';
+import { t, joinList } from './i18n.js';
 
 const NOOP = () => {};
 const NULL_UI = new Proxy({}, { get: () => NOOP });
@@ -96,7 +97,7 @@ export class Game {
     this.ui.hudShow(true);
     this.app.input.enabled = true;
     if (this.tut) this.tut.start();
-    else this.ui.toast('站在建筑位上 3 秒即可建造，准备好后点击「开始进攻」', 'gold');
+    else this.ui.toast(t('g.firstToast'), 'gold');
   }
 
   // ---------------------------------------------------------------- controls
@@ -132,12 +133,12 @@ export class Game {
         case 'spawn': {
           const e = ev.e;
           if (e.def.boss) {
-            ui.banner('首领来袭', ENEMIES[e.type].name, 'boss');
+            ui.banner(t('g.bossIn'), ENEMIES[e.type].name, 'boss');
             this.audio.play('bossHorn');
             this.shake(0.5);
             fx.summon(e.x, 2, e.z);
           } else if (Math.random() < 0.3) this.sfx('spawn', e.x, e.z, { vol: 0.5 });
-          if (!this.seenEnemy.has(e.type)) { this.seenEnemy.add(e.type); ui.toast(`新敌人：${ENEMIES[e.type].name} — ${ENEMIES[e.type].desc}`, 'warn'); }
+          if (!this.seenEnemy.has(e.type)) { this.seenEnemy.add(e.type); ui.toast(t('g.newEnemy', { n: ENEMIES[e.type].name, d: ENEMIES[e.type].desc }), 'warn'); }
           if (e.affix) {
             // explain each affix the first three levels it shows up in, then rely on the HUD icons
             const seen = this.app.save.d.seen;
@@ -146,7 +147,7 @@ export class Game {
             if (fresh.length) {
               fresh.forEach((a) => { seen['ax:' + a] = (seen['ax:' + a] || 0) + 1; });
               this.app.save.write();
-              ui.toast('精英词缀 ' + fresh.map((a) => `「${AFFIXES[a].name}」${AFFIXES[a].desc}`).join('；'), 'warn');
+              ui.toast(t('g.affixes', { list: fresh.map((a) => t('g.affix', { n: AFFIXES[a].name, d: AFFIXES[a].desc })).join(t('g.affixSep')) }), 'warn');
             }
           }
           break;
@@ -160,22 +161,22 @@ export class Game {
           this.sfx('crash', p.x, p.z);
           this.shake(0.3);
           fx.dust(p.x, p.z, 1.1);
-          this.float('炸坏了！', p.x, 3.6, p.z, 'bad');
-          if (!this.once.has('broken')) { this.once.add('broken'); ui.toast(`${TOWERS[p.t].name}被炸坏了！站到塔旁边 ${REPAIR_DWELL} 秒就能免费修好`, 'warn'); }
+          this.float(t('g.broken'), p.x, 3.6, p.z, 'bad');
+          if (!this.once.has('broken')) { this.once.add('broken'); ui.toast(t('g.brokenToast', { t: TOWERS[p.t].name, s: REPAIR_DWELL }), 'warn'); }
           break;
         }
         case 'repair': {
           const p = ev.pad;
           fx.repair(p.x, p.z, 2.6 + p.tower.lv * 0.35);
           this.sfx('repair', p.x, p.z);
-          this.float('修好了！', p.x, 3.4, p.z, 'big');
+          this.float(t('g.fixed'), p.x, 3.4, p.z, 'big');
           break;
         }
         case 'chest': {
           const c = ev.c;
           fx.chestDrop(c.x, c.z);
           this.sfx('unlock', c.x, c.z, { vol: 0.7 });
-          if (!this.once.has('chest')) { this.once.add('chest'); ui.toast('精英掉落了宝箱！20 秒内跑过去捡起来', 'gold'); }
+          if (!this.once.has('chest')) { this.once.add('chest'); ui.toast(t('g.chest'), 'gold'); }
           break;
         }
         case 'chestGone': fx.sparkleUp(ev.c.x, ev.c.z, '#ffffff', 10); break;
@@ -199,7 +200,7 @@ export class Game {
           const big = e.def.boss ? 4 : e.def.r > 0.6 ? 2 : 1;
           fx.death(e.x, y, e.z, ENEMY_COLOR[e.type] || '#fff', big);
           this.sfx(big > 1 ? 'popBig' : 'pop', e.x, e.z, { rate: 1.25 - Math.min(0.5, e.def.r * 0.5) });
-          if (e.def.boss) { this.slowmo = 1.1; this.shake(0.9); fx.explosion(e.x, e.z, 3); this.sfx('cannon', e.x, e.z); ui.banner('击败首领！', '', 'clear'); }
+          if (e.def.boss) { this.slowmo = 1.1; this.shake(0.9); fx.explosion(e.x, e.z, 3); this.sfx('cannon', e.x, e.z); ui.banner(t('g.bossDown'), '', 'clear'); }
           break;
         }
         case 'leak': {
@@ -217,7 +218,7 @@ export class Game {
         case 'hit': {
           const e = ev.e;
           if (ev.kind === 'arrow') fx.arrowHit(ev.x, ev.y, ev.z);
-          else if (ev.kind === 'bolt') { fx.hit(ev.x, ev.y, ev.z, '#ffd27a'); if (ev.crit && this.app.save.settings.numbers) this.float(`暴击 ${Math.round(ev.dmg)}`, ev.x, ev.y + 0.8, ev.z, 'crit'); }
+          else if (ev.kind === 'bolt') { fx.hit(ev.x, ev.y, ev.z, '#ffd27a'); if (ev.crit && this.app.save.settings.numbers) this.float(t('g.crit', { n: Math.round(ev.dmg) }), ev.x, ev.y + 0.8, ev.z, 'crit'); }
           else fx.hit(ev.x, ev.y, ev.z);
           this.sfx(e && e.armor > 0.4 ? 'hitMetal' : 'hit', ev.x, ev.z, { vol: 0.5 });
           if (this.app.save.settings.numbers && ev.kind === 'bolt' && !ev.crit) this.float(String(Math.round(ev.dmg)), ev.x, ev.y + 0.6, ev.z, 'dmg');
@@ -253,7 +254,7 @@ export class Game {
           fx.sparkleUp(p.x, p.z, TOWERS[p.t].color, 26);
           this.sfx('build', p.x, p.z);
           this.shake(0.15);
-          this.float(`${TOWERS[p.t].name} 建成！`, p.x, 3.2, p.z, 'big');
+          this.float(t('g.built', { t: TOWERS[p.t].name }), p.x, 3.2, p.z, 'big');
           if (this.tut) this.tut.on('build', p);
           break;
         }
@@ -274,7 +275,7 @@ export class Game {
           const pv = this.world.padViews.find((v) => v.id === p.id);
           if (pv) pv.pop = 0;
           this.sfx('unlock');
-          ui.toast(`新建筑位已解锁：${TOWERS[p.t].name}`, 'good');
+          ui.toast(t('g.padOpen', { t: TOWERS[p.t].name }), 'good');
           break;
         }
         case 'wave': {
@@ -282,7 +283,7 @@ export class Game {
           const fresh = [...new Set(W.groups.map((g) => g.e))].filter((t) => this.news.enemies.includes(t) && !this.introduced?.has(t));
           this.introduced = this.introduced || new Set();
           fresh.forEach((t) => this.introduced.add(t));
-          ui.banner(`第 ${ev.n} 波`, fresh.length ? '新敌人：' + fresh.map((t) => ENEMIES[t].name).join('、') : ev.n === sim.waves ? '最后一波！' : '', ev.boss ? 'boss' : '');
+          ui.banner(t('g.wave', { n: ev.n }), fresh.length ? t('g.newEnemies', { list: joinList(fresh.map((k) => ENEMIES[k].name)) }) : ev.n === sim.waves ? t('g.lastWave') : '', ev.boss ? 'boss' : '');
           if (!ev.boss) this.audio.play('horn');
           this.audio.music('battle');
           for (const pt of this.world.portals) fx.summon(pt.x, 1.2, pt.z);
@@ -290,17 +291,17 @@ export class Game {
           break;
         }
         case 'waveClear': {
-          ui.banner('波次完成', ev.bonus ? `奖励 +${ev.bonus} 金币` : '', 'clear');
+          ui.banner(t('g.clear'), ev.bonus ? t('g.bonus', { n: ev.bonus }) : '', 'clear');
           this.audio.play('clear');
           this.audio.music('calm');
           if (this.tut) this.tut.on('clear');
           break;
         }
-        case 'early': ui.toast(`提前开战奖励 +${ev.bonus} 金币`, 'gold'); break;
+        case 'early': ui.toast(t('g.early', { n: ev.bonus }), 'gold'); break;
         case 'stomp':
           fx.stomp(ev.x, ev.z, ev.r); this.shake(0.6); this.sfx('stomp', ev.x, ev.z);
-          if (ev.broke && ev.broke.length) ui.toast(`石像巨人踩碎了${ev.broke.map((p) => TOWERS[p.t].name).join('、')}！快去修`, 'warn');
-          else if (ev.hit.length) ui.toast(`石像巨人震晕了 ${ev.hit.length} 座塔！`, 'warn');
+          if (ev.broke && ev.broke.length) ui.toast(t('g.stompBreak', { boss: ENEMIES.golem.name, list: joinList(ev.broke.map((p) => TOWERS[p.t].name)) }), 'warn');
+          else if (ev.hit.length) ui.toast(t('g.stompStun', { boss: ENEMIES.golem.name, n: ev.hit.length }), 'warn');
           break;
         case 'summon': fx.summon(ev.e.x, ev.e.y, ev.e.z); this.sfx('summon', ev.e.x, ev.e.z); break;
         case 'heal': if (Math.random() < 0.5) for (const t of ev.tg) fx.heal(t.x, (t.flying ? t.y : 0) + t.def.h, t.z); break;
@@ -484,14 +485,9 @@ export class Game {
     }
     else { this.audio.music(null); this.audio.play('defeat'); }
     const worst = Object.entries(this.leaksBy).sort((a, b) => b[1] - a[1])[0]?.[0];
-    const TIPS = {
-      knight: '铁甲兵挡住六成物理伤害，多用雷电塔和巨弩对付它们。', warden: '魔盾卫士几乎不怕魔法，用箭塔、加农炮和巨弩。', wolf: '野狼跑得很快，在长直道旁建霜冻塔让它们减速。',
-      bat: '蝙蝠会直线飞向城堡，地面上的紫色箭头标出了飞行路线，沿途要有箭塔、雷电塔或巨弩。', beetle: '甲虫成群结队，加农炮和雷电塔的范围伤害最有效。', ogre: '巨魔血很厚，提前把巨弩和雷电塔升级。',
-      golem: '石像巨人会震晕附近的塔，把巨弩建在远处输出。', dragon: '暗影巨龙会飞，集中升级对空的巨弩和雷电塔。', shaman: '萨满会治疗同伴，优先用单体高伤害的塔击杀。', splitter: '分裂泥怪死后会分裂，烈焰塔和加农炮很克制它。',
-      bomber: '爆破鬼会炸坏防御塔：用射程远的巨弩和箭塔在它靠近前击杀，塔一坏马上去修。',
-    };
-    let tip = TIPS[worst] || '多去捡金币，优先建造和升级靠近道路拐角的塔；金矿越早建，收益越高。';
-    if (!r.win && sim.stats.broken >= 4 && sim.stats.repairs < sim.stats.broken * 0.7) tip = '好几座塔被炸坏后没修好：塔一冒烟就跑过去站 1 秒，修理是免费的。';
+    const TIPS = ['knight', 'warden', 'wolf', 'bat', 'beetle', 'ogre', 'golem', 'dragon', 'shaman', 'splitter', 'bomber'];
+    let tip = t(TIPS.includes(worst) ? 'tip.' + worst : 'tip.default');
+    if (!r.win && sim.stats.broken >= 4 && sim.stats.repairs < sim.stats.broken * 0.7) tip = t('tip.repair');
     setTimeout(() => {
       app.ui.hudShow(false);
       app.ui.result({ win: r.win, stars: r.stars, level: this.L, stats: sim.stats, lives: sim.lives, maxLives: sim.maxLives, time: `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, newBest, tip, nextDiff });
@@ -527,36 +523,36 @@ class Tutorial {
     const touch = document.documentElement.classList.contains('is-touch');
     switch (this.step) {
       case 0:
-        text = touch ? '用手指在屏幕上拖动，控制小匠移动' : '用 WASD / 方向键（或按住鼠标拖动）控制小匠移动';
+        text = touch ? t('tut.moveTouch') : t('tut.moveKeys');
         this.moved += Math.hypot(b.vx, b.vz) * dt;
         if (this.moved > 2.5) this.go(1);
         break;
       case 1: {
         const p = sim.pads.find((q) => q.id === 'a');
         target = p;
-        text = b.onPad === p ? (b.blocked ? '金币不够了' : '站着别动…建造中！') : '走到发光的建筑位上，<b>站稳 3 秒</b>建造箭塔';
+        text = b.onPad === p ? (b.blocked ? t('tut.poor') : t('tut.building')) : t('tut.build');
         break;
       }
-      case 2: text = '点击上方的「开始进攻」迎战第一波敌人（电脑也可以按空格）'; if (this.t > 12) text = null; break;
+      case 2: text = t('tut.call'); if (this.t > 12) text = null; break;
       case 3:
-        text = sim.coins.length ? '敌人掉落了金币！靠近就能捡起来，用来建造更多防御塔' : '箭塔会自动攻击，小匠也会扔扳手帮忙';
+        text = sim.coins.length ? t('tut.coins') : t('tut.auto');
         if (this.t > 9) this.go(4);
         break;
       case 4: {
         const p = sim.pads.find((q) => q.id === 'b');
-        if (p.open && !p.tower && sim.gold >= 60) { target = p; text = '金币够了，去另一个建筑位再建一座箭塔'; }
+        if (p.open && !p.tower && sim.gold >= 60) { target = p; text = t('tut.second'); }
         if (this.t > 20) this.go(5);
         break;
       }
       case 5: {
         const p = sim.pads.find((q) => q.id === 'a');
-        if (p.tower && p.tower.lv === 0) { target = p; text = '站在已建好的塔旁边 3 秒可以升级（离开后再回来可以继续升级）'; }
+        if (p.tower && p.tower.lv === 0) { target = p; text = t('tut.upgrade'); }
         if (this.t > 25) this.go(6);
         break;
       }
       case 6: {
         const m = sim.pads.find((q) => q.id === 'm');
-        if (m.open && !m.tower) { target = m; text = '金矿解锁了！建好后它会不断产出金币，存满会停工，记得常回来收'; }
+        if (m.open && !m.tower) { target = m; text = t('tut.mine'); }
         if (this.t > 18 || (m.tower)) this.go(7);
         break;
       }

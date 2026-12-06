@@ -7,7 +7,8 @@ export { PERKS, PERK_COST };
 
 const KEY = 'builders-stand.v1'; // named after the working title; kept so existing saves still load
 const DEVICE = 'cloudhold.device';
-const SETTINGS = { quality: 'auto', music: 0.55, sfx: 0.85, shake: true, numbers: true };
+// lang: '' = follow the browser (see i18n.pickLang)
+const SETTINGS = { quality: 'auto', music: 0.55, sfx: 0.85, shake: true, numbers: true, muted: false, lang: '' };
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 const keyOf = (user) => (user ? KEY + '@' + user.key : KEY);

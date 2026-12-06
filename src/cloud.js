@@ -2,19 +2,20 @@
 // ./api/users/<name> after every change; the server merges it with its copy and sends the result back.
 // Opened from file:// there is no server, and the game simply keeps its local save.
 import { cleanName, nameKey, merge, sanitize, sameProgress } from './core/progress.js';
+import { t } from './i18n.js';
 
-const OFFLINE = '连不上服务器，请检查网络后再试';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function problem(r) {
-  if (r.status === 429) return '操作太频繁，请稍后再试';
+  if (r.status === 429) return t('net.busy');
   if (r.status === 400 && r.data.message) return r.data.message;
-  return `服务器出错了（${r.status}），请稍后再试`;
+  return t('net.error', { s: r.status });
 }
 
 export class Cloud {
-  constructor(save) {
+  // enabled = false (portal builds): no server, the game keeps its local save only
+  constructor(save, enabled = true) {
     this.save = save;
-    this.base = /^https?:$/.test(location.protocol) ? new URL('api/', location.href).href : null;
+    this.base = enabled && /^https?:$/.test(location.protocol) ? new URL('api/', location.href).href : null;
     this.state = 'off'; // off (guest or no server) | saving | ok | offline
     this.pending = false; // local changes the server has not confirmed yet
     this.onState = null;
@@ -33,14 +34,14 @@ export class Cloud {
   }
 
   async put(name, progress, keepalive = false) {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
     try {
       const res = await fetch(this.base + 'users/' + encodeURIComponent(cleanName(name)), {
         method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ progress }),
         cache: 'no-store', keepalive, signal: ctl.signal,
       });
       return { status: res.status, data: await res.json().catch(() => ({})) };
-    } catch { throw new Error(OFFLINE); } finally { clearTimeout(t); }
+    } catch { throw new Error(t('net.offline')); } finally { clearTimeout(timer); }
   }
 
   // log in as `name`, registering it if nobody has used it yet. What this device has for that player

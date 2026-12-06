@@ -21,12 +21,19 @@ export const NAME_MIN = 2, NAME_MAX = 16;
 const NAME_RE = /^[\p{L}\p{M}\p{N}_\-·]+$/u;
 export const cleanName = (s) => String(s ?? '').normalize('NFKC').trim();
 export const nameKey = (s) => cleanName(s).toLowerCase();
-export function nameError(s) {
+// -> null, or { code: 'short' | 'long' | 'chars', n } (the game shows it in the player's language)
+export function nameProblem(s) {
   const n = cleanName(s), len = [...n].length;
-  if (len < NAME_MIN) return `用户名至少 ${NAME_MIN} 个字`;
-  if (len > NAME_MAX) return `用户名最多 ${NAME_MAX} 个字`;
-  if (!NAME_RE.test(n)) return '只能用中文、字母、数字和 _ - ·';
+  if (len < NAME_MIN) return { code: 'short', n: NAME_MIN };
+  if (len > NAME_MAX) return { code: 'long', n: NAME_MAX };
+  if (!NAME_RE.test(n)) return { code: 'chars' };
   return null;
+}
+// the same check as a Chinese message, for the server's error replies
+export function nameError(s) {
+  const p = nameProblem(s);
+  if (!p) return null;
+  return p.code === 'short' ? `用户名至少 ${p.n} 个字` : p.code === 'long' ? `用户名最多 ${p.n} 个字` : '只能用中文、字母、数字和 _ - ·';
 }
 
 // ---------------------------------------------------------------- progress

@@ -3,12 +3,14 @@ import { ICON, AFFIX_ICON, BUFF_ICON } from './icons.js';
 import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS } from '../core/defs.js';
 import { LEVELS } from '../core/levels.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
-import { nameError, hasProgress, NAME_MAX } from '../core/progress.js';
+import { nameProblem, hasProgress, NAME_MAX } from '../core/progress.js';
 import { PERKS, PERK_COST } from '../save.js';
+import { t, joinList, lang, LANGS, LANG_NAMES } from '../i18n.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const SYNC_TXT = { ok: '已保存到云端', saving: '正在保存…', offline: '暂时连不上服务器，联网后会自动保存', off: '' };
+const syncTxt = (state) => (state === 'ok' || state === 'saving' || state === 'offline' ? t('sync.' + state) : '');
+const nameErr = (v) => { const p = nameProblem(v); return p && t('name.' + p.code, { n: p.n }); };
 const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(Math.floor(n)));
 const stars = (n, total = 3) => Array.from({ length: total }, (_, i) => `<i class="st ${i < n ? 'on' : ''}">${ICON.star}</i>`).join('');
 // launched from the home screen: already fullscreen and there is nothing to toggle. (display-mode: fullscreen)
@@ -44,6 +46,16 @@ export class UI {
     this.floatI = 0;
     this.screen = null;
     this.buildHud();
+    const H = this.hudEl;
+    H.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'call') this.app.callWave();
+      else if (a === 'speed') this.app.toggleSpeed();
+      else if (a === 'pause') this.app.pause();
+      else if (a === 'full') this.app.fullscreen();
+      else if (a === 'mute') this.app.toggleMute();
+    });
+    H.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .minimap')) e.stopPropagation(); });
     root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) app.sound('click'); });
     window.addEventListener('keydown', (e) => this.key(e), true);
   }
@@ -94,39 +106,41 @@ export class UI {
     const total = save.totalStars();
     const D = DIFFS[save.diff];
     const chip = D.id !== 'easy' ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
-    const tip = `<span class="tip">移动：拖动屏幕 / WASD · 站在建筑位上 ${BUILD_DWELL} 秒建造</span>`;
+    const tip = `<span class="tip">${t('menu.tip', { s: BUILD_DWELL })}</span>`;
     const inv = nextChallenge(save.d, LEVELS.length);
     el.innerHTML = `
       <div class="title">
-        <div class="logo"><span class="l1">云海</span><span class="l2">孤城</span></div>
-        <div class="tagline">CLOUDHOLD · 站定三秒，高塔拔地而起</div>
+        <div class="logo"><span class="l1">${t('logo.1')}</span><span class="l2">${t('logo.2')}</span></div>
+        <div class="tagline">${t('tagline')}</div>
       </div>
       <div class="menu-btns">
-        <button class="btn big gold" data-a="play">${ICON.play}<span>${save.d.unlocked > 1 ? '继续 · 第 ' + next + ' 关' : '开始游戏'}${chip}</span></button>
-        <button class="btn" data-a="levels">${ICON.sword}<span>选择关卡 · 难度</span><em>${total} / ${LEVELS.length * 3 * DIFF_ORDER.length} ★</em></button>
-        <button class="btn" data-a="perks">${ICON.hammer}<span>工匠天赋</span>${save.freeStars() > 0 ? '<em class="dot">可升级</em>' : ''}</button>
+        <button class="btn big gold" data-a="play">${ICON.play}<span>${save.d.unlocked > 1 ? t('menu.continue', { n: next }) : t('menu.start')}${chip}</span></button>
+        <button class="btn" data-a="levels">${ICON.sword}<span>${t('menu.levels')}</span><em>${total} / ${LEVELS.length * 3 * DIFF_ORDER.length} ★</em></button>
+        <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button>
         <div class="row">
-          <button class="btn sq" data-a="settings" aria-label="设置">${ICON.gear}</button>
-          <button class="btn sq${appMode() ? ' hidden' : ''}" data-a="full" aria-label="${isFull() ? '退出全屏' : '全屏'}">${isFull() ? ICON.unfull : ICON.full}</button>
-          <button class="btn sq" data-a="help" aria-label="玩法">${ICON.info}</button>
+          <button class="btn sq" data-a="settings" aria-label="${t('menu.settings')}">${ICON.gear}</button>
+          <button class="btn sq" data-a="mute" aria-label="${this.app.muted ? t('unmute') : t('mute')}">${this.app.muted ? ICON.muted : ICON.sound}</button>
+          <button class="btn sq${appMode() ? ' hidden' : ''}" data-a="full" aria-label="${isFull() ? t('fs.exit') : t('fs.enter')}">${isFull() ? ICON.unfull : ICON.full}</button>
+          <button class="btn sq" data-a="help" aria-label="${t('menu.help')}">${ICON.info}</button>
         </div>
       </div>
       <div class="foot">${inv ? this.invite(inv, D) : tip}<span class="sign">design by wenbo</span></div>
-      ${this.app.cloud.available ? `<button class="acct" data-a="account"><i>${ICON.user}</i><span>${save.user ? esc(save.user.name) : '登录 · 保存进度'}</span><b class="sync s-${this.app.cloud.state}" data-sync></b></button>` : ''}`;
+      ${this.app.cloud.available ? `<button class="acct" data-a="account"><i>${ICON.user}</i><span>${save.user ? esc(save.user.name) : t('acct.login')}</span><b class="sync s-${this.app.cloud.state}" data-sync></b></button>` : ''}`;
     el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'play') this.app.startLevel(next);
+      if (a === 'play') this.app.play(next);
       else if (a === 'levels') this.levels(save);
       else if (a === 'perks') this.perks(save);
       else if (a === 'settings') this.settings(save, () => this.menu(save));
       else if (a === 'full') this.app.fullscreen();
+      else if (a === 'mute') this.app.toggleMute();
       else if (a === 'help') this.help(() => this.menu(save));
       else if (a === 'account') this.account(save);
       else if (a === 'invite') { this.pickDiff(save, inv.id); this.levels(save); }
       else if (a === 'invite-x') {
         save.seen('invite:' + inv.id);
         el.querySelector('.invite').outerHTML = tip;
-        this.toast('想挑战时，在「选择关卡」顶部切换难度');
+        this.toast(t('invite.toast'));
       }
     });
     this.show(el);
@@ -136,7 +150,7 @@ export class UI {
   invite(inv, cur) {
     const N = DIFFS[inv.id];
     return `<span class="invite d-${N.id}"><button class="iv-go" data-a="invite">${this.img('enemy', N.face)}
-      <span><b>${cur.name}${inv.done ? '难度已全部通关！' : '难度太轻松了？'}试试<i class="dchip d-${N.id}">${N.name}</i></b><small>${N.invite}</small></span>${ICON.next}</button><button class="iv-x" data-a="invite-x" aria-label="不再提示">${ICON.close}</button></span>`;
+      <span><b>${t(inv.done ? 'invite.done' : 'invite.easy', { d: cur.name })}${t('invite.try')}<i class="dchip d-${N.id}">${N.name}</i></b><small>${N.invite}</small></span>${ICON.next}</button><button class="iv-x" data-a="invite-x" aria-label="${t('invite.close')}">${ICON.close}</button></span>`;
   }
   // choosing a difficulty also answers the menu's invitation to it (and to any below it)
   pickDiff(save, id) {
@@ -147,7 +161,7 @@ export class UI {
   refreshMenu(save) { if (this.screen && this.screen.classList.contains('menu')) this.menu(save); }
   syncState(state) {
     for (const e of this.root.querySelectorAll('[data-sync]')) e.className = (e.tagName === 'B' ? 'sync' : '') + ' s-' + state;
-    for (const e of this.root.querySelectorAll('[data-synctxt]')) e.textContent = SYNC_TXT[state] || '';
+    for (const e of this.root.querySelectorAll('[data-synctxt]')) e.textContent = syncTxt(state);
   }
 
   // ---------------------------------------------------------------- cloud save: the username is the account
@@ -155,15 +169,15 @@ export class UI {
     const cloud = this.app.cloud, el = h('div', 'scr panel-scr');
     const u = switching ? null : save.user;
     el.innerHTML = `<div class="panel narrow acct-panel">
-      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>云存档</h2></div>
-      ${u ? `<div class="who"><i>${ICON.user}</i><div><b>${esc(u.name)}</b><small class="s-${cloud.state}" data-sync data-synctxt>${SYNC_TXT[cloud.state] || ''}</small></div></div>
-        <p class="muted">换了设备，输入同一个用户名就能接着玩。</p>
-        <div class="col"><button class="btn" data-a="switch">换个用户名</button><button class="btn ghost" data-a="logout">退出登录</button></div>`
-      : `<p class="muted">输入一个用户名，进度就会保存到云端。换了设备，输入同一个用户名就能接着玩。不需要密码，所以取个别人想不到的名字。</p>
-        <form class="uform"><input type="text" maxlength="${NAME_MAX * 2}" placeholder="用户名" value="${esc(save.user ? '' : save.lastName)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="用户名">
-          <button class="btn gold" type="submit">进入</button></form>
+      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('acct.title')}</h2></div>
+      ${u ? `<div class="who"><i>${ICON.user}</i><div><b>${esc(u.name)}</b><small class="s-${cloud.state}" data-sync data-synctxt>${syncTxt(cloud.state)}</small></div></div>
+        <p class="muted">${t('acct.sameName')}</p>
+        <div class="col"><button class="btn" data-a="switch">${t('acct.switch')}</button><button class="btn ghost" data-a="logout">${t('acct.logout')}</button></div>`
+      : `<p class="muted">${t('acct.intro')}</p>
+        <form class="uform"><input type="text" maxlength="${NAME_MAX * 2}" placeholder="${t('acct.placeholder')}" value="${esc(save.user ? '' : save.lastName)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="${t('acct.placeholder')}">
+          <button class="btn gold" type="submit">${t('acct.enter')}</button></form>
         <div class="uerr"></div>
-        <p class="muted small">${!save.user && hasProgress(save.d) ? '本机现有的进度会一起存进这个用户名。' : '2~16 个字，可以用中文、字母、数字。'}</p>`}
+        <p class="muted small">${!save.user && hasProgress(save.d) ? t('acct.carry') : t('acct.rule')}</p>`}
     </div>`;
     const back = () => this.menu(save);
     el.addEventListener('click', async (e) => {
@@ -173,22 +187,22 @@ export class UI {
       else if (a === 'logout') {
         e.target.closest('button').disabled = true;
         const ok = await cloud.logout();
-        this.toast(ok ? '已退出登录' : '已退出，没上传的进度留在本机', ok ? '' : 'warn');
+        this.toast(ok ? t('acct.loggedOut') : t('acct.loggedOutLocal'), ok ? '' : 'warn');
         back();
       }
     });
     el.addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = el.querySelector('input'), btn = el.querySelector('form .btn'), err = el.querySelector('.uerr');
-      const bad = nameError(input.value);
+      const bad = nameErr(input.value);
       if (bad) { err.textContent = bad; input.focus(); return; }
       input.blur();
-      btn.disabled = true; btn.textContent = '连接中…'; err.textContent = '';
+      btn.disabled = true; btn.textContent = t('acct.connecting'); err.textContent = '';
       try {
         const r = await cloud.enter(input.value);
-        this.toast(r.created ? `已创建存档「${esc(r.name)}」` : `欢迎回来，${esc(r.name)}`, 'good');
+        this.toast(t(r.created ? 'acct.created' : 'acct.welcome', { name: esc(r.name) }), 'good');
         back();
-      } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = '进入'; }
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = t('acct.enter'); }
     });
     this.show(el);
     const input = el.querySelector('input');
@@ -199,14 +213,9 @@ export class UI {
   help(back) {
     const el = h('div', 'scr panel-scr');
     el.innerHTML = `<div class="panel wide">
-      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>玩法说明</h2></div>
+      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('help.title')}</h2></div>
       <div class="help">
-        <div class="hrow"><b>1</b><p><strong>移动小匠</strong>：手机拖动屏幕任意位置（虚拟摇杆），电脑用 WASD / 方向键。滚轮或双指缩放视角。</p></div>
-        <div class="hrow"><b>2</b><p><strong>建造与升级</strong>：走到发光的建筑位上<em>站稳 ${BUILD_DWELL} 秒</em>，金币足够就会建造对应的防御塔。建好后离开再回来站在塔旁，可以继续升级（最多 3 级）。</p></div>
-        <div class="hrow"><b>3</b><p><strong>赚金币</strong>：塔和小匠击败敌人会掉落金币，靠近自动吸取；每波结束时地上的金币会自动飞回。金矿会持续产出金币，存满就停工，记得常去收。</p></div>
-        <div class="hrow"><b>4</b><p><strong>克制关系</strong>：铁甲兵怕魔法（雷电塔）和巨弩，魔盾卫士怕物理（箭塔、炮塔、巨弩）；飞行单位只有箭塔、霜冻塔、雷电塔、巨弩打得到。</p></div>
-        <div class="hrow"><b>5</b><p><strong>解锁</strong>：灰色建筑位会在指定波次或建好某座塔后解锁。提前开战可以拿到额外金币。</p></div>
-        <div class="hrow"><b>6</b><p><strong>难度</strong>：在「选择关卡」顶部切换<em>简单 / 中等 / 困难</em>，每个难度的星星分开计算，都能用来点天赋。中等和困难里：精英怪带<em>词缀</em>（疾风、坚盾、再生、霸体）；<em>爆破鬼</em>会把塔炸坏，坏掉的塔要站到旁边 ${REPAIR_DWELL} 秒免费修理；精英和首领会掉<em>宝箱</em>，捡到能触发战鼓、寒潮、金币雨、疾行或流星火雨。困难里首领还会摧毁防御塔。</p></div>
+        ${[1, 2, 3, 4, 5, 6].map((i) => `<div class="hrow"><b>${i}</b><p>${t('help.' + i, { b: BUILD_DWELL, r: REPAIR_DWELL })}</p></div>`).join('\n        ')}
       </div></div>`;
     el.addEventListener('click', (e) => { if (e.target.closest('[data-a=back]')) back(); });
     this.show(el);
@@ -233,7 +242,7 @@ export class UI {
       }).join('');
       const tabs = DIFF_ORDER.map((k) => `<button class="${k === diff ? 'on' : ''} d-${k}" data-d="${k}">${DIFFS[k].name}<small>${save.diffStars(k)}★</small></button>`).join('');
       el.innerHTML = `<div class="panel wide lv-panel">
-        <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>选择关卡</h2>
+        <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('levels.title')}</h2>
           <div class="seg dseg">${tabs}</div>
           <span class="pill">${ICON.star}${save.totalStars()} / ${LEVELS.length * 3 * DIFF_ORDER.length}</span></div>
         <div class="ddesc d-${diff}"><b>${D.name}</b>${D.desc}</div>
@@ -245,7 +254,7 @@ export class UI {
       const d = e.target.closest('[data-d]');
       if (d) { this.pickDiff(save, d.dataset.d); render(); return; }
       const c = e.target.closest('.lv');
-      if (c && !c.disabled) this.app.startLevel(+c.dataset.id, save.diff);
+      if (c && !c.disabled) this.app.play(+c.dataset.id, save.diff);
     });
     this.show(el);
   }
@@ -255,15 +264,15 @@ export class UI {
     const el = h('div', 'scr panel-scr');
     const render = () => {
       el.innerHTML = `<div class="panel">
-        <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>工匠天赋</h2><span class="pill">${ICON.star}可用 ${save.freeStars()}</span></div>
-        <p class="muted">通关获得的星星可以用来强化小匠。随时可以重置并退回全部星星。</p>
+        <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('perks.title')}</h2><span class="pill">${ICON.star}${t('perks.free', { n: save.freeStars() })}</span></div>
+        <p class="muted">${t('perks.intro')}</p>
         <div class="perks">${PERKS.map((p) => {
           const r = save.perkRank(p.id), max = r >= PERK_COST.length, cost = PERK_COST[r];
-          return `<div class="perk"><span class="pi">${ICON[p.icon]}</span><div class="pt-txt"><b>${p.name}</b><small>${p.desc}（每级）</small>
+          return `<div class="perk"><span class="pi">${ICON[p.icon]}</span><div class="pt-txt"><b>${p.name}</b><small>${p.desc}${t('perks.per')}</small>
             <span class="pips">${[0, 1, 2].map((k) => `<i class="${k < r ? 'on' : ''}"></i>`).join('')}</span></div>
-            <button class="btn sm ${max ? '' : 'gold'}" data-p="${p.id}" ${max || save.freeStars() < cost ? 'disabled' : ''}>${max ? '已满级' : ICON.star + cost}</button></div>`;
+            <button class="btn sm ${max ? '' : 'gold'}" data-p="${p.id}" ${max || save.freeStars() < cost ? 'disabled' : ''}>${max ? t('perks.max') : ICON.star + cost}</button></div>`;
         }).join('')}</div>
-        <div class="row end"><button class="btn sm ghost" data-a="reset">重置天赋</button></div></div>`;
+        <div class="row end"><button class="btn sm ghost" data-a="reset">${t('perks.reset')}</button></div></div>`;
     };
     render();
     el.addEventListener('click', (e) => {
@@ -281,28 +290,33 @@ export class UI {
     const el = h('div', 'scr panel-scr');
     const fsOK = this.app.fullscreenSupported();
     const item = (label, ctrl) => `<div class="si"><label>${label}</label>${ctrl}</div>`;
-    const onOff = (k) => `<div class="seg" data-k="${k}"><button class="${s[k] ? 'on' : ''}" data-v="1">开</button><button class="${!s[k] ? 'on' : ''}" data-v="0">关</button></div>`;
+    const onOff = (k) => `<div class="seg" data-k="${k}"><button class="${s[k] ? 'on' : ''}" data-v="1">${t('on')}</button><button class="${!s[k] ? 'on' : ''}" data-v="0">${t('off')}</button></div>`;
     el.innerHTML = `<div class="panel set-panel">
-      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>设置</h2></div>
+      <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('set.title')}</h2></div>
       <div class="set">
-        ${item('画质', `<div class="seg" data-k="quality">${[['auto', '自动'], ['low', '流畅'], ['medium', '均衡'], ['high', '精美']].map(([k, n]) => `<button class="${s.quality === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>`)}
-        ${item(`${ICON.music} 音乐`, `<input type="range" min="0" max="100" value="${Math.round(s.music * 100)}" data-k="music">`)}
-        ${item(`${ICON.sound} 音效`, `<input type="range" min="0" max="100" value="${Math.round(s.sfx * 100)}" data-k="sfx">`)}
-        ${item('镜头震动', onOff('shake'))}
-        ${item('伤害数字', onOff('numbers'))}
-        ${item('全屏', `<div>${fsOK ? `<button class="btn sm" data-a="full">${ICON.full}<span>切换全屏</span></button>` : '<small class="fs-tip">此浏览器不支持网页全屏。iPhone 请用 Safari「分享 → 添加到主屏幕」，从桌面图标打开即全屏。</small>'}</div>`)}
-        ${item('存档', save.user ? `<small class="fs-tip">已登录「${esc(save.user.name)}」，进度自动保存到云端，在主菜单左上角可以切换。</small>` : '<div><button class="btn sm danger" data-a="wipe">清除进度</button></div>')}
+        ${item(t('set.lang'), `<div class="seg" data-k="lang">${LANGS.map((k) => `<button class="${lang() === k ? 'on' : ''}" data-v="${k}" lang="${k}">${LANG_NAMES[k]}</button>`).join('')}</div>`)}
+        ${item(t('set.quality'), `<div class="seg" data-k="quality">${['auto', 'low', 'medium', 'high'].map((k) => `<button class="${s.quality === k ? 'on' : ''}" data-v="${k}">${t('q.' + k)}</button>`).join('')}</div>`)}
+        ${item(`${ICON.music} ${t('set.music')}`, `<input type="range" min="0" max="100" value="${Math.round(s.music * 100)}" data-k="music">`)}
+        ${item(`${ICON.sound} ${t('set.sfx')}`, `<input type="range" min="0" max="100" value="${Math.round(s.sfx * 100)}" data-k="sfx">`)}
+        ${item(t('set.shake'), onOff('shake'))}
+        ${item(t('set.numbers'), onOff('numbers'))}
+        ${this.app.platform.features.fullscreen ? item(t('set.full'), `<div>${fsOK ? `<button class="btn sm" data-a="full">${ICON.full}<span>${t('set.fullBtn')}</span></button>` : `<small class="fs-tip">${t('set.fsTip')}</small>`}</div>`) : ''}
+        ${item(t('set.save'), save.user ? `<small class="fs-tip">${t('set.loggedIn', { name: esc(save.user.name) })}</small>` : `<div><button class="btn sm danger" data-a="wipe">${t('set.wipe')}</button></div>`)}
       </div>
-      <div class="muted small">当前画质：${this.app.qualityLabel()} · 分辨率 ${this.app.resInfo()}</div></div>`;
+      <div class="muted small">${t('set.current', { q: this.app.qualityLabel(), r: this.app.resInfo() })}</div></div>`;
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-a=back]')) return back();
       if (e.target.closest('[data-a=full]')) return this.app.fullscreen();
       if (e.target.closest('[data-a=wipe]')) {
         const b = e.target.closest('[data-a=wipe]');
-        if (b.dataset.sure) { save.reset(); b.textContent = '已清除'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '再点一次确认清除'; }
+        if (b.dataset.sure) { save.reset(); b.textContent = t('set.wiped'); b.disabled = true; } else { b.dataset.sure = 1; b.textContent = t('set.wipeSure'); }
         return;
       }
       const sb = e.target.closest('.seg button');
+      if (sb && sb.parentElement.dataset.k === 'lang') {
+        if (sb.dataset.v !== lang()) { this.app.setLanguage(sb.dataset.v); this.settings(save, back); }
+        return;
+      }
       if (sb) {
         const k = sb.parentElement.dataset.k, v = sb.dataset.v;
         s[k] = k === 'quality' ? v : v === '1';
@@ -322,13 +336,13 @@ export class UI {
   pause(save) {
     const el = h('div', 'scr panel-scr dim');
     el.innerHTML = `<div class="panel narrow">
-      <h2 class="center">暂停</h2>
+      <h2 class="center">${t('pause.title')}</h2>
       <div class="col">
-        <button class="btn big gold" data-a="resume">${ICON.play}<span>继续</span></button>
-        <button class="btn" data-a="restart">${ICON.retry}<span>重新开始</span></button>
-        <button class="btn" data-a="settings">${ICON.gear}<span>设置</span></button>
-        <button class="btn" data-a="help">${ICON.info}<span>玩法说明</span></button>
-        <button class="btn ghost" data-a="quit">${ICON.home}<span>返回主菜单</span></button>
+        <button class="btn big gold" data-a="resume">${ICON.play}<span>${t('pause.resume')}</span></button>
+        <button class="btn" data-a="restart">${ICON.retry}<span>${t('pause.restart')}</span></button>
+        <button class="btn" data-a="settings">${ICON.gear}<span>${t('set.title')}</span></button>
+        <button class="btn" data-a="help">${ICON.info}<span>${t('help.title')}</span></button>
+        <button class="btn ghost" data-a="quit">${ICON.home}<span>${t('pause.quit')}</span></button>
       </div></div>`;
     el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
@@ -346,29 +360,29 @@ export class UI {
     const L = r.level;
     const D = L.diff || DIFFS.easy;
     const hasNext = r.win && L.id < LEVELS.length;
-    const extra = D.id !== 'easy' ? `<div class="rextra"><span>${ICON.wrench} 修理 ${r.stats.repairs} 次</span><span>${ICON.chest} 宝箱 ${r.stats.chests} 个</span></div>` : '';
-    const go = { next: () => this.app.startLevel(L.id + 1, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
+    const extra = D.id !== 'easy' ? `<div class="rextra"><span>${ICON.wrench} ${t('res.repairs', { n: r.stats.repairs })}</span><span>${ICON.chest} ${t('res.chests', { n: r.stats.chests })}</span></div>` : '';
+    const go = { next: () => this.app.play(L.id + 1, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
     // keyboard: Enter takes the main button, R plays again, Esc goes to the menu. The key badges show on computers only.
     const main = hasNext ? 'next' : r.win ? 'quit' : 'restart';
     const kb = (a) => `<kbd>${a === main ? 'Enter' : a === 'restart' ? 'R' : 'Esc'}</kbd>`;
     el.keys = { Enter: go[main], KeyR: go.restart, Escape: go.quit };
     el.innerHTML = `<div class="panel narrow">
-      <div class="rtitle">${r.win ? '守城成功！' : '城堡失守'}</div>
+      <div class="rtitle">${r.win ? t('res.win') : t('res.lose')}</div>
       <div class="rsub">${L.id} · ${L.name} <i class="dchip d-${D.id}">${D.name}</i></div>
       ${r.win ? `<div class="bigstars">${[0, 1, 2].map((i) => `<i class="bs" style="--d:${0.35 + i * 0.28}s">${ICON.star}</i>`).join('')}</div>` : `<div class="tipbox">${r.tip}</div>`}
       <div class="stats">
-        <div><b>${r.stats.kills}</b><span>击败敌人</span></div>
-        <div><b>${r.stats.gold}</b><span>获得金币</span></div>
-        <div><b>${r.lives}/${r.maxLives}</b><span>城堡生命</span></div>
-        <div><b>${r.time}</b><span>用时</span></div>
+        <div><b>${r.stats.kills}</b><span>${t('res.kills')}</span></div>
+        <div><b>${r.stats.gold}</b><span>${t('res.gold')}</span></div>
+        <div><b>${r.lives}/${r.maxLives}</b><span>${t('res.lives')}</span></div>
+        <div><b>${r.time}</b><span>${t('res.time')}</span></div>
       </div>
       ${extra}
-      ${r.win && r.newBest ? '<div class="newbest">新纪录！获得的星星可用于「工匠天赋」</div>' : ''}
-      ${r.win && r.nextDiff ? `<div class="newbest">敢不敢试试「${DIFFS[r.nextDiff].name}」难度？在选择关卡顶部切换</div>` : ''}
+      ${r.win && r.newBest ? `<div class="newbest">${t('res.newBest')}</div>` : ''}
+      ${r.win && r.nextDiff ? `<div class="newbest">${t('res.nudge', { d: DIFFS[r.nextDiff].name })}</div>` : ''}
       <div class="col">
-        ${hasNext ? `<button class="btn big gold" data-a="next">${ICON.next}<span>下一关</span>${kb('next')}</button>` : ''}
-        ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>再来一次</span>${kb('restart')}</button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>重玩本关</span>${kb('restart')}</button>`}
-        <button class="btn ghost" data-a="quit">${ICON.home}<span>主菜单</span>${kb('quit')}</button>
+        ${hasNext ? `<button class="btn big gold" data-a="next">${ICON.next}<span>${t('res.next')}</span>${kb('next')}</button>` : ''}
+        ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>${t('res.retry')}</span>${kb('restart')}</button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>${t('res.replay')}</span>${kb('restart')}</button>`}
+        <button class="btn ghost" data-a="quit">${ICON.home}<span>${t('res.menu')}</span>${kb('quit')}</button>
       </div></div>`;
     if (r.win) setTimeout(() => el.querySelectorAll('.bs').forEach((s, i) => { if (i < r.stars) { s.classList.add('on'); setTimeout(() => this.app.sound('coin', { rate: 1 + i * 0.2 }), 350 + i * 280); } }), 10);
     el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (go[a]) go[a](); });
@@ -380,11 +394,11 @@ export class UI {
     const el = h('div', 'intro');
     const D = L.diff || DIFFS.easy;
     const cards = [
-      ...(D.id !== 'easy' ? [`<div class="icard dcard d-${D.id}"><div class="ik">${D.name}难度</div><b>${D.tags.join(' · ')}</b><small>${D.desc}</small></div>`] : []),
-      ...news.towers.map((t) => `<div class="icard"><div class="ik">新防御塔</div>${this.img('tower', t)}<b>${TOWERS[t].name}</b><small>${TOWERS[t].role}</small></div>`),
-      ...news.enemies.map((t) => `<div class="icard foe"><div class="ik">新敌人</div>${this.img('enemy', t)}<b>${ENEMIES[t].name}</b><small>${ENEMIES[t].desc}</small></div>`),
+      ...(D.id !== 'easy' ? [`<div class="icard dcard d-${D.id}"><div class="ik">${t('intro.diff', { d: D.name })}</div><b>${D.tags.join(' · ')}</b><small>${D.desc}</small></div>`] : []),
+      ...news.towers.map((k) => `<div class="icard"><div class="ik">${t('intro.newTower')}</div>${this.img('tower', k)}<b>${TOWERS[k].name}</b><small>${TOWERS[k].role}</small></div>`),
+      ...news.enemies.map((k) => `<div class="icard foe"><div class="ik">${t('intro.newEnemy')}</div>${this.img('enemy', k)}<b>${ENEMIES[k].name}</b><small>${ENEMIES[k].desc}</small></div>`),
     ].join('');
-    el.innerHTML = `<div class="ititle"><span>第 ${L.id} 关${D.id !== 'easy' ? ' · ' + D.name : ''}</span><b>${L.name}</b><em>${L.sub}</em></div>${cards ? `<div class="icards">${cards}</div>` : ''}<div class="iskip">点击任意处<span class="kb-only">或按 Enter </span>继续</div>`;
+    el.innerHTML = `<div class="ititle"><span>${t('intro.level', { n: L.id })}${D.id !== 'easy' ? ' · ' + D.name : ''}</span><b>${L.name}</b><em>${L.sub}</em></div>${cards ? `<div class="icards">${cards}</div>` : ''}<div class="iskip">${t('intro.skip1')}<span class="kb-only">${t('intro.skipKb')}</span>${t('intro.skip2')}</div>`;
     this.root.append(el);
     requestAnimationFrame(() => el.classList.add('in'));
     let done = false;
@@ -427,6 +441,8 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- HUD
+  // (re)builds the HUD markup; the click handlers live on hudEl itself (constructor), so this can run again
+  // after a language change
   buildHud() {
     const H = this.hudEl;
     H.innerHTML = `
@@ -436,14 +452,15 @@ export class UI {
         <div class="buffs" data-r="buffs"></div>
       </div>
       <div class="tc">
-        <div class="wave"><i class="dchip hidden" data-r="dchip"></i><span data-r="waveTxt">准备</span><div class="preview" data-r="preview"></div><span class="cd" data-r="cd"></span></div>
-        <button class="btn call gold" data-a="call"><span data-r="callTxt">开始进攻</span></button>
+        <div class="wave"><i class="dchip hidden" data-r="dchip"></i><span data-r="waveTxt">${t('hud.prep')}</span><div class="preview" data-r="preview"></div><span class="cd" data-r="cd"></span></div>
+        <button class="btn call gold" data-a="call"><span data-r="callTxt">${t('hud.call')}</span></button>
         <div class="boss hidden" data-r="boss"><span data-r="bossName"></span><div class="bar"><i data-r="bossFill"></i></div></div>
       </div>
       <div class="tr">
-        <button class="btn sq hud-b" data-a="speed" aria-label="加速"><b data-r="speed">×1</b></button>
-        <button class="btn sq hud-b" data-a="full" data-r="fullBtn" aria-label="全屏">${ICON.full}</button>
-        <button class="btn sq hud-b" data-a="pause" aria-label="暂停">${ICON.pause}</button>
+        <button class="btn sq hud-b" data-a="speed" aria-label="${t('hud.speed')}"><b data-r="speed">×1</b></button>
+        <button class="btn sq hud-b" data-a="mute" data-r="muteBtn" aria-label="${this.app.muted ? t('unmute') : t('mute')}">${this.app.muted ? ICON.muted : ICON.sound}</button>
+        <button class="btn sq hud-b" data-a="full" data-r="fullBtn" aria-label="${t('fs.enter')}">${ICON.full}</button>
+        <button class="btn sq hud-b" data-a="pause" aria-label="${t('hud.pause')}">${ICON.pause}</button>
         <canvas class="minimap" data-r="mini"></canvas>
       </div>
       <div class="card hidden" data-r="card">
@@ -457,19 +474,26 @@ export class UI {
       <div class="hint hidden" data-r="hint"><i>${ICON.hand}</i><span data-r="hintTxt"></span></div>
       <div class="marker hidden" data-r="marker">${ICON.arrowDown}</div>
       <div class="tags" data-r="tags"></div>
-      <div class="keys">WASD / 方向键 移动 · 空格 开战 · F 加速 · P 暂停</div>`;
+      <div class="keys">${t('hud.keys')}</div>`;
     this.r = {};
     H.querySelectorAll('[data-r]').forEach((e) => { this.r[e.dataset.r] = e; });
-    H.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'call') this.app.callWave();
-      else if (a === 'speed') this.app.toggleSpeed();
-      else if (a === 'pause') this.app.pause();
-      else if (a === 'full') this.app.fullscreen();
-    });
-    H.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .minimap')) e.stopPropagation(); });
     this.cache = {};
     this.tags = new Map();
+  }
+  // language changed: rebuild the HUD, and the open screen is redrawn by the caller
+  relabel() {
+    this.buildHud();
+    if (this.sim) {
+      this.setupLevel(this.sim);
+      if (!this.hudEl.classList.contains('hidden')) this.hudShow(true);
+    }
+  }
+  muteState(on) {
+    for (const b of this.root.querySelectorAll('.btn.sq[data-a=mute]')) {
+      b.innerHTML = on ? ICON.muted : ICON.sound;
+      b.setAttribute('aria-label', on ? t('unmute') : t('mute'));
+      b.classList.toggle('off', on);
+    }
   }
   set(key, val, prop = 'textContent') {
     if (this.cache[key] === val) return;
@@ -491,7 +515,7 @@ export class UI {
   fullscreenState(on) {
     for (const b of this.root.querySelectorAll('.btn.sq[data-a=full]')) {
       b.innerHTML = on ? ICON.unfull : ICON.full;
-      b.setAttribute('aria-label', on ? '退出全屏' : '全屏');
+      b.setAttribute('aria-label', on ? t('fs.exit') : t('fs.enter'));
     }
   }
 
@@ -554,7 +578,7 @@ export class UI {
     // wave pill
     const prep = sim.phase === 'prep';
     const nextN = prep ? sim.wave + 1 : sim.wave;
-    this.set('waveTxt', prep ? (sim.wave === 0 ? '准备阶段' : `下一波 ${nextN}/${sim.waves}`) : `第 ${sim.wave}/${sim.waves} 波`);
+    this.set('waveTxt', prep ? (sim.wave === 0 ? t('hud.prepPhase') : t('hud.nextWave', { n: nextN, t: sim.waves })) : t('hud.wave', { n: sim.wave, t: sim.waves }));
     this.set('cd', prep && Number.isFinite(sim.prepT) ? Math.ceil(sim.prepT) + 's' : '');
     const pk = `${nextN}`;
     if (this.cache._prev !== pk) {
@@ -568,7 +592,7 @@ export class UI {
     this.buffBar(sim);
     const callable = prep && sim.wave < sim.waves;
     if (this.cache._callVis !== callable) { this.cache._callVis = callable; this.hudEl.querySelector('.call').classList.toggle('hidden', !callable); }
-    if (callable) this.set('callTxt', sim.wave === 0 ? '开始进攻 ▶' : `立即开战 +${Math.max(0, Math.floor(sim.prepT) * 2)}`);
+    if (callable) this.set('callTxt', sim.wave === 0 ? t('hud.callFirst') : t('hud.callEarly', { g: Math.max(0, Math.floor(sim.prepT) * 2) }));
     // boss bar
     const boss = sim.enemies.find((e) => e.alive && e.def.boss);
     if (!!boss !== this.cache._boss) { this.cache._boss = !!boss; this.r.boss.classList.toggle('hidden', !boss); }
@@ -582,31 +606,31 @@ export class UI {
     const card = this.r.card;
     if (!pad) { if (this.cache._card !== 0) { this.cache._card = 0; card.classList.add('hidden'); } return; }
     if (this.cache._card !== 1) { this.cache._card = 1; card.classList.remove('hidden'); }
-    const def = pad.def, t = pad.tower;
+    const def = pad.def, tw = pad.tower;
     const act = sim.padAction(pad);
-    const broken = !!(t && t.broken);
-    const key = `${pad.id}:${t ? t.lv : -1}:${pad.open}:${broken}`;
+    const broken = !!(tw && tw.broken);
+    const key = `${pad.id}:${tw ? tw.lv : -1}:${pad.open}:${broken}`;
     if (this.cache._ckey !== key) {
       this.cache._ckey = key;
       this.r.cimg.innerHTML = this.img('tower', pad.t);
       this.r.cname.textContent = def.name;
-      this.r.clv.textContent = !pad.open ? '未解锁' : broken ? `Lv${t.lv + 1} · 已损坏` : t ? `Lv${t.lv + 1}${act ? ' → ' + (act.lv + 1) : ' · 满级'}` : '建造';
-      this.r.ccost.innerHTML = broken ? '<b class="free">免费修理</b>' : act && pad.open ? `${ICON.coin}<b>${act.cost}</b>` : '';
-      this.r.cstats.innerHTML = statLine(pad.t, t ? t.lv : -1, act && !broken ? act.lv : null);
+      this.r.clv.textContent = !pad.open ? t('pad.locked') : broken ? `Lv${tw.lv + 1} · ${t('pad.broken')}` : tw ? `Lv${tw.lv + 1}${act ? ' → ' + (act.lv + 1) : ' · ' + t('pad.max')}` : t('pad.build');
+      this.r.ccost.innerHTML = broken ? `<b class="free">${t('pad.freeRepair')}</b>` : act && pad.open ? `${ICON.coin}<b>${act.cost}</b>` : '';
+      this.r.cstats.innerHTML = statLine(pad.t, tw ? tw.lv : -1, act && !broken ? act.lv : null);
     }
     let msg, fill = 0, cls = '';
     if (broken) {
-      if (b.onPad !== pad) { msg = '被炸坏了！站到塔旁边修理'; cls = 'deny'; }
-      else if (b.dwell > 0) { fill = b.dwell; msg = '修理中…'; cls = 'fix'; }
-      else { msg = '站稳不动即可修理'; cls = 'deny'; }
-    } else if (!pad.open) { msg = pad.u != null ? (typeof pad.u === 'number' ? `第 ${pad.u} 波开始时解锁` : `建成「${sim.pads.find((q) => q.id === pad.u)?.def.name}」后解锁`) : '未解锁'; cls = 'lock'; }
-    else if (!act) { msg = def.kind === 'mine' ? `已满级 · 矿口存放 ${t.store}/${def.levels[t.lv].store}` : '已满级'; cls = 'max'; }
-    else if (b.onPad !== pad) { msg = t ? '站到塔旁边升级' : '站到建筑位上建造'; }
-    else if (b.lock === pad) { msg = '离开后再站上来，可以继续升级'; cls = 'lock'; }
-    else if (b.blocked) { msg = `金币不足，还差 ${act.cost - Math.floor(sim.gold)}`; cls = 'deny'; }
-    else if (b.dwell > 0) { fill = b.dwell; msg = t ? '升级中…' : '建造中…'; cls = 'go'; }
-    else { msg = Math.hypot(b.vx, b.vz) > 0.9 ? '站稳不动即可开工' : '准备开工…'; }
-    if (def.kind === 'mine' && t && act && !broken) msg += ` · 存放 ${t.store}/${def.levels[t.lv].store}`;
+      if (b.onPad !== pad) { msg = t('pad.brokenGo'); cls = 'deny'; }
+      else if (b.dwell > 0) { fill = b.dwell; msg = t('pad.repairing'); cls = 'fix'; }
+      else { msg = t('pad.standRepair'); cls = 'deny'; }
+    } else if (!pad.open) { msg = pad.u != null ? (typeof pad.u === 'number' ? t('pad.unlockWave', { n: pad.u }) : t('pad.unlockAfter', { t: sim.pads.find((q) => q.id === pad.u)?.def.name })) : t('pad.locked'); cls = 'lock'; }
+    else if (!act) { msg = def.kind === 'mine' ? t('pad.maxMine', { a: tw.store, b: def.levels[tw.lv].store }) : t('pad.maxed'); cls = 'max'; }
+    else if (b.onPad !== pad) { msg = tw ? t('pad.goUpgrade') : t('pad.goBuild'); }
+    else if (b.lock === pad) { msg = t('pad.leave'); cls = 'lock'; }
+    else if (b.blocked) { msg = t('pad.poor', { n: act.cost - Math.floor(sim.gold) }); cls = 'deny'; }
+    else if (b.dwell > 0) { fill = b.dwell; msg = tw ? t('pad.upgrading') : t('pad.building'); cls = 'go'; }
+    else { msg = Math.hypot(b.vx, b.vz) > 0.9 ? t('pad.still') : t('pad.ready'); }
+    if (def.kind === 'mine' && tw && act && !broken) msg += t('pad.stored', { a: tw.store, b: def.levels[tw.lv].store });
     this.set('cmsg', msg);
     this.r.cfill.style.transform = `scaleX(${fill.toFixed(3)})`;
     if (this.cache._ccls !== cls) { this.cache._ccls = cls; card.dataset.s = cls; }
@@ -618,15 +642,15 @@ export class UI {
     for (const it of items) {
       const T = this.tags.get(it.pad.id);
       if (!T) continue;
-      const p = it.pad, t = p.tower;
+      const p = it.pad, tw = p.tower;
       const act = sim.padAction(p);
       const near = Math.hypot(p.x - b.x, p.z - b.z) < 7;
       let key, html, cls = 'tag';
-      if (t && t.broken) { key = 'R'; html = `${ICON.wrench}<b>修理</b>`; cls += ' broken'; }
-      else if (!p.open) { key = 'L' + p.u; html = `${ICON.lock}<span>${typeof p.u === 'number' ? '第' + p.u + '波' : '待解锁'}</span>`; cls += ' locked'; }
-      else if (!t) { const ok = sim.gold >= act.cost; key = 'B' + act.cost + ok; html = `${ICON.coin}<b>${act.cost}</b>`; cls += ok ? ' ok' : ' no'; }
-      else if (act && near) { const ok = sim.gold >= act.cost; key = 'U' + act.cost + ok + t.lv; html = `${ICON.up}<b>${act.cost}</b>`; cls += ' up' + (ok ? ' ok' : ' no'); }
-      else if (p.def.kind === 'mine' && t.store > 0) { key = 'M' + t.store; html = `${ICON.coin}<b>${t.store}</b>`; cls += ' mine'; }
+      if (tw && tw.broken) { key = 'R'; html = `${ICON.wrench}<b>${t('tag.repair')}</b>`; cls += ' broken'; }
+      else if (!p.open) { key = 'L' + p.u; html = `${ICON.lock}<span>${typeof p.u === 'number' ? t('tag.wave', { n: p.u }) : t('tag.locked')}</span>`; cls += ' locked'; }
+      else if (!tw) { const ok = sim.gold >= act.cost; key = 'B' + act.cost + ok; html = `${ICON.coin}<b>${act.cost}</b>`; cls += ok ? ' ok' : ' no'; }
+      else if (act && near) { const ok = sim.gold >= act.cost; key = 'U' + act.cost + ok + tw.lv; html = `${ICON.up}<b>${act.cost}</b>`; cls += ' up' + (ok ? ' ok' : ' no'); }
+      else if (p.def.kind === 'mine' && tw.store > 0) { key = 'M' + tw.store; html = `${ICON.coin}<b>${tw.store}</b>`; cls += ' mine'; }
       else key = 'none';
       const vis = it.on && key !== 'none' && b.onPad !== p;
       if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
@@ -702,13 +726,13 @@ function statLine(type, cur, next) {
     if (va != null && vb != null && va !== vb) return `<span>${name} ${va}${unit}<em>→${vb}${unit}</em></span>`;
     return `<span>${name} ${vb ?? va}${unit}</span>`;
   };
-  if (d.kind === 'mine') return row('产量', (l) => l.income, '金') + row('间隔', (l) => l.period, '秒') + row('存放', (l) => l.store);
-  if (d.kind === 'flame') return row('秒伤', (l) => l.dps) + row('灼烧', (l) => l.burn, '/秒') + row('射程', (l) => l.range);
-  let s = row('伤害', (l) => l.dmg) + row('射速', (l) => l.rate, '/秒') + row('射程', (l) => l.range);
-  if (type === 'cannon') s += row('爆炸', (l) => l.splash);
-  if (type === 'frost') s += row('减速', (l) => Math.round(l.slow * 100), '%');
-  if (type === 'tesla') s += row('连锁', (l) => l.chain);
-  if (type === 'ballista') s += row('穿甲', (l) => Math.round(l.pierce * 100), '%');
+  if (d.kind === 'mine') return row(t('st.income'), (l) => l.income, t('st.gold')) + row(t('st.period'), (l) => l.period, t('st.sec')) + row(t('st.store'), (l) => l.store);
+  if (d.kind === 'flame') return row(t('st.dps'), (l) => l.dps) + row(t('st.burn'), (l) => l.burn, t('st.perSec')) + row(t('st.range'), (l) => l.range);
+  let s = row(t('st.dmg'), (l) => l.dmg) + row(t('st.rate'), (l) => l.rate, t('st.perSec')) + row(t('st.range'), (l) => l.range);
+  if (type === 'cannon') s += row(t('st.splash'), (l) => l.splash);
+  if (type === 'frost') s += row(t('st.slow'), (l) => Math.round(l.slow * 100), '%');
+  if (type === 'tesla') s += row(t('st.chain'), (l) => l.chain);
+  if (type === 'ballista') s += row(t('st.pierce'), (l) => Math.round(l.pierce * 100), '%');
   return s;
 }
 export { TOWER_ORDER };

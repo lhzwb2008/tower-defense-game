@@ -27,6 +27,7 @@ export const ICON = {
   hand: svg('<path d="M9 11V5.5a1.5 1.5 0 013 0V10h.5V4a1.5 1.5 0 013 0v6h.5V5.5a1.5 1.5 0 013 0V14c0 4-2.5 7-6.5 7-3 0-4.6-1.4-6-3.5L4.3 13.6a1.5 1.5 0 012.4-1.8z" fill="currentColor"/>'),
   music: svg('<path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2.2" fill="none"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="17.5" cy="16" r="2.8" fill="currentColor"/>'),
   sound: svg('<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>'),
+  muted: svg('<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>'),
   info: svg('<circle cx="12" cy="12" r="10" fill="currentColor"/><rect x="10.8" y="10" width="2.4" height="8" rx="1" fill="#1a2040"/><circle cx="12" cy="7" r="1.5" fill="#1a2040"/>'),
   wing: svg('<path d="M2 14c4-1 6-4 7-8 1 3 3 5 6 5 2 0 4-1 7-3-1 6-6 10-12 10-3 0-6-1.5-8-4z" fill="currentColor"/>'),
   arrowDown: svg('<path d="M12 21l-8-9h5V3h6v9h5z" fill="currentColor" stroke="rgba(0,0,0,.4)" stroke-width="1.2" stroke-linejoin="round"/>'),
