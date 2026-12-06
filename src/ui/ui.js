@@ -54,6 +54,8 @@ export class UI {
       else if (a === 'pause') this.app.pause();
       else if (a === 'full') this.app.fullscreen();
       else if (a === 'mute') this.app.toggleMute();
+      else if (a === 'buy') this.app.shopNow();
+      else if (a === 'demolish') this.app.demolishNow();
       else if (a === 'item') this.app.useItem(+e.target.closest('[data-a]').dataset.i);
     });
     H.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .minimap')) e.stopPropagation(); });
@@ -497,6 +499,8 @@ export class UI {
           <div class="cstats" data-r="cstats"></div>
           <div class="cbar"><i data-r="cfill"></i><span data-r="cmsg"></span></div>
         </div>
+        <button class="btn gold cbuy hidden" data-a="buy" data-r="cbuy"><span data-r="cbuyTxt"></span><kbd>E</kbd></button>
+        <button class="btn cdemo hidden" data-a="demolish" data-r="cdemo"><span data-r="cdemoTxt"></span><kbd>X</kbd></button>
       </div>
       <div class="hint hidden" data-r="hint"><i>${ICON.hand}</i><span data-r="hintTxt"></span></div>
       <div class="marker hidden" data-r="marker">${ICON.arrowDown}</div>
@@ -560,7 +564,6 @@ export class UI {
     // one price tag under each tower-choice circle
     this.cellTags = new Map();
     for (const p of sim.pads) if (p.cells.length > 1) this.cellTags.set(p.id, p.cells.map(() => { const el = h('div', 'tag cell-tag'); el.style.display = 'none'; tg.append(el); return { el, key: '', vis: false, x: -1, y: -1 }; }));
-    this.demoEls = sim.pads.map(() => { const el = h('div', 'tag demo-tag'); el.style.display = 'none'; tg.append(el); return { el, key: '', vis: false, x: -1, y: -1 }; });
     this.shopEls = null;
     if (sim.shop) {
       const cells = sim.shop.cells.map(() => { const el = h('div', 'tag shop-tag'); tg.append(el); return { el, key: '', vis: null, x: -1, y: -1 }; });
@@ -658,42 +661,33 @@ export class UI {
       this.r.ccost.innerHTML = act.cost != null ? `${ICON.coin}<b>${act.cost}</b>` : '';
       this.r.cstats.innerHTML = c.kind === 'refresh' ? t('shop.refreshDesc') : id ? ITEMS[id].desc : t('shop.soldDesc');
     }
+    // standing never buys: the button (E) does
     let msg, fill = 0, cls = '';
     if (act.kind === 'sold') { msg = t('shop.soldMsg'); cls = 'lock'; }
     else if (act.kind === 'full') { msg = t('shop.full'); cls = 'deny'; }
-    else if (b.shopLock === c) { msg = t('shop.again'); cls = 'lock'; }
-    else if (b.blocked) { msg = t('pad.poor', { n: act.cost - Math.floor(sim.gold) }); cls = 'deny'; }
-    else if (b.dwell > 0) { fill = b.dwell; msg = c.kind === 'refresh' ? t('shop.refreshing') : t('shop.buying'); cls = 'go'; }
-    else msg = t('pad.still');
+    else if (sim.gold < act.cost) { msg = t('pad.poor', { n: act.cost - Math.floor(sim.gold) }); cls = 'deny'; }
+    else msg = t(c.kind === 'refresh' ? 'shop.pressRefresh' : 'shop.press');
     this.set('cmsg', msg);
-    this.r.cfill.style.transform = `scaleX(${fill.toFixed(3)})`;
-    if (this.cache._ccls !== cls) { this.cache._ccls = cls; card.dataset.s = cls; }
-  }
-  // standing in a demolish circle
-  demoCard() {
-    const sim = this.sim, b = sim.builder, p = b.demoPad, card = this.r.card;
-    if (this.cache._card !== 3) { this.cache._card = 3; card.classList.remove('hidden'); }
-    const n = Math.round(p.tower.spent * DEMOLISH.refund), key = 'demo:' + p.id + ':' + p.t + ':' + n;
-    if (this.cache._ckey !== key) {
-      this.cache._ckey = key;
-      this.r.cimg.innerHTML = this.img('tower', p.t);
-      this.r.cname.textContent = t('demo.title', { t: p.def.name });
-      this.r.clv.textContent = `Lv${p.tower.lv + 1}`;
-      this.r.ccost.innerHTML = `${ICON.coin}<b>+${n}</b>`;
-      this.r.cstats.innerHTML = t('demo.desc', { p: Math.round(DEMOLISH.refund * 100) });
-    }
-    let msg, fill = 0, cls = 'deny';
-    if (b.demoLock === p) msg = t('shop.again');
-    else if (b.dwell > 0) { fill = b.dwell; msg = t('demo.going'); }
-    else msg = t('demo.still', { s: DEMOLISH.dwell });
-    this.set('cmsg', msg);
+    const can = (act.kind === 'buy' || act.kind === 'refresh') && sim.gold >= act.cost;
+    if (this.cache._cbuy !== can) { this.cache._cbuy = can; this.r.cbuy.classList.toggle('hidden', !can); }
+    if (can) this.set('cbuyTxt', t(c.kind === 'refresh' ? 'shop.refreshBtn' : 'shop.buyBtn'));
     this.r.cfill.style.transform = `scaleX(${fill.toFixed(3)})`;
     if (this.cache._ccls !== cls) { this.cache._ccls = cls; card.dataset.s = cls; }
   }
   padCard(s) {
     const sim = this.sim, b = sim.builder;
+    if (!b.shopCell && this.cache._cbuy) { this.cache._cbuy = false; this.r.cbuy.classList.add('hidden'); }
+    // demolish button: standing by a tower (not in the tutorial); armed after the first press
+    const dp = !b.shopCell && b.onPad && b.onPad.tower && !sim.L.tutorial ? b.onPad : null;
+    const armed = !!(dp && s.demoArm && s.demoArm.pad === dp);
+    const dkey = dp ? (armed ? 'A' : 'D') + Math.round(dp.tower.spent * DEMOLISH.refund) : '';
+    if (this.cache._cdemo !== dkey) {
+      this.cache._cdemo = dkey;
+      this.r.cdemo.classList.toggle('hidden', !dp);
+      this.r.cdemo.classList.toggle('armed', armed);
+      if (dp) this.r.cdemoTxt.textContent = armed ? t('demo.confirm', { n: Math.round(dp.tower.spent * DEMOLISH.refund) }) : t('demo.btn');
+    }
     if (b.shopCell) return this.shopCard();
-    if (b.demoPad && b.demoPad.tower) return this.demoCard();
     if (this.cache._card >= 2) { this.cache._card = null; this.cache._ckey = null; }
     const pad = b.onPad || s.nearPad;
 
@@ -796,19 +790,6 @@ export class UI {
     const T = E.title;
     if (top.on !== T.vis) { T.vis = top.on; T.el.style.display = top.on ? '' : 'none'; }
     if (top.on) this.place(T, top);
-  }
-  // under each demolish circle: what tearing the tower down pays back (only near Tinker, to keep the map calm)
-  demoTags(spots) {
-    const sim = this.sim, b = sim.builder;
-    sim.pads.forEach((p, i) => {
-      const T = this.demoEls[i], sp = spots[i];
-      const vis = !!(sp && sp.on && p.tower && Math.hypot(p.demo.x - b.x, p.demo.z - b.z) < 4.5);
-      if (vis !== T.vis) { T.vis = vis; T.el.style.display = vis ? '' : 'none'; }
-      if (!vis) return;
-      const n = Math.round(p.tower.spent * DEMOLISH.refund), here = b.demoPad === p, key = n + ':' + here;
-      if (key !== T.key) { T.key = key; T.el.className = 'tag demo-tag' + (here ? ' here' : ''); T.el.innerHTML = `<span>${t('demo.tag')}</span>${ICON.coin}<b>+${n}</b>`; }
-      this.place(T, sp);
-    });
   }
   // item slots at the bottom left
   itemBar(sim) {

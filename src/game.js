@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Sim, DT } from './core/sim.js';
 import { buildLayout } from './core/layout.js';
-import { TOWERS, ENEMIES, AFFIXES, BUFFS, ITEMS, REPAIR_DWELL } from './core/defs.js';
+import { TOWERS, ENEMIES, AFFIXES, BUFFS, ITEMS, REPAIR_DWELL, DEMOLISH } from './core/defs.js';
 import { LEVELS } from './core/levels.js';
 import { DIFFS, nextChallenge } from './core/difficulty.js';
 import { World } from './gfx/world.js';
@@ -25,6 +25,7 @@ const ENEMY_COLOR = { slime: '#7cf06a', goblin: '#9ad05a', beetle: '#e8574a', wo
   bigToad: '#6aa84a', hydra: '#3faa82', lavaGiant: '#ff6a1a', lavaLord: '#ff8a2a', deathKnight: '#b06aff',
   gingerbread: '#d8843a', elf: '#3ac85a', snowfoe: '#ffffff', snowball: '#ffffff', reindeer: '#a87a4a', gift: '#ff3a4a', nutcracker: '#ff4a4a', krampus: '#ffd03a' };
 const _v = new THREE.Vector3();
+const CIRCLES_NEAR = 7; // tower-choice circles show around spots this close to Tinker
 
 export class Game {
   constructor(app, L, opts = {}) {
@@ -36,7 +37,7 @@ export class Game {
     this.lay = buildLayout(L);
     this.sim = new Sim(L, { perks: app.save.d.perks, layout: this.lay, seed: (Date.now() % 100000) + L.id });
     const q = app.gfx.q;
-    this.world = new World(app.gfx, this.lay, q);
+    this.world = new World(app.gfx, this.lay, q, { portraits: app.ui?.portraits?.tower });
     this.world.buildShop(this.sim.shop);
     this.syncShop();
     this.trapViews = new Map();
@@ -116,7 +117,7 @@ export class Game {
   // the nearest empty spot with a tower choice within reach (for the one-time tip)
   choicePad() {
     const sim = this.sim, b = sim.builder;
-    let best = null, bd = 3.2;
+    let best = null, bd = 4.5;
     for (const p of sim.pads) {
       if (!p.open || p.tower || p.opts.length < 2) continue;
       const d = p === b.onPad ? -1 : Math.hypot(p.x - b.x, p.z - b.z);
@@ -124,18 +125,63 @@ export class Game {
     }
     return best;
   }
-  tellShop() {
-    this.shopTold = true;
-    if (!this.app.save.seen('tip:shop')) this.ui.toast(t('shop.tip'), 'gold');
-  }
-  tellChoose() {
-    this.chooseTold = true;
-    if (!this.app.save.seen('tip:choose')) this.ui.toast(t('g.chooseTip'), 'gold');
+  // First-time guides (once per player, finished = saved as seen): the tower-choice circles the first time
+  // Tinker is near a spot that has them, then the shop the first time he walks up to it. A hint bubble that
+  // stays up, an arrow over the spot / shop, and the badges pulse, until the player has done it.
+  updateGuide(dt) {
+    const sim = this.sim, b = sim.builder, seen = this.app.save.d.seen, ui = this.ui;
+    let G = this.guide;
+    if (!G && !this.L.tutorial) {
+      const p = !seen['guide:choose'] && this.choicePad();
+      if (this.guideOff && (!p || p === this.guideOff)) { if (!p || Math.hypot(p.x - b.x, p.z - b.z) > 6) this.guideOff = null; return; }
+      if (p) G = this.guide = { kind: 'choose', pad: p, t: 0 };
+      else if (sim.shop && !seen['guide:shop'] && Math.hypot(sim.shop.x - b.x, sim.shop.z - b.z) < 5) G = this.guide = { kind: 'shop', t: 0 };
+    }
+    if (!G) return;
+    G.t += dt;
+    let done = false, text, tx, tz, ty = 2.4;
+    if (G.kind === 'choose') {
+      const p = G.pad;
+      done = !!p.tower;
+      if (b.onPad === p) text = t('guide.chooseIn', { n: p.def.name, s: Math.round(sim.dwellTime) });
+      else text = t('guide.choose', { d: TOWERS[p.opts[0]].name });
+      const top = p.cells.reduce((a, c) => (c.z < a.z ? c : a), p.cells[0]);
+      tx = (p.cells[0].x + p.cells.at(-1).x) / 2; tz = top.z; ty = 2.2;
+      // walked off (or ignored it): end for now, it comes back at the next spot with a choice
+      if ((G.t > 40 && !b.onPad) || Math.hypot(p.x - b.x, p.z - b.z) > 8) done = true;
+    } else {
+      const S = sim.shop;
+      done = sim.stats.bought > 0 || (G.t > 25 && !b.shopCell);
+      text = b.shopCell ? t('guide.shopIn') : t('guide.shop');
+      tx = S.x; tz = S.z; ty = 2.9;
+    }
+    if (done) {
+      // learned = built from a circle (not the default) or bought something; else it shows again at the
+      // next spot, up to three spots in all
+      const n = G.kind === 'choose' ? (seen['guide:choose:n'] || 0) + 1 : 0;
+      if (G.kind === 'choose') { seen['guide:choose:n'] = n; this.app.save.write(); }
+      const learned = G.kind === 'choose' ? (G.pad.tower && G.pad.t !== G.pad.opts[0]) || n >= 3 : sim.stats.bought > 0;
+      if (learned) this.app.save.seen('guide:' + G.kind);
+      this.guideOff = G.kind === 'choose' ? G.pad : null; // not straight back onto the spot just left
+      this.guide = null; ui.hint(null); ui.marker(0, 0, false);
+      return;
+    }
+    ui.hint(text);
+    const s = this.screen(tx, ty, tz);
+    ui.marker(s.x, s.y, true);
   }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
   // the Christmas challenge has its own music
   track(name) { return this.L.special === 'xmas' ? 'xmas' + name[0].toUpperCase() + name.slice(1) : name; }
   useItem(i) { if (this.state === 'play' && !this.sim.result) { this.sim.useItem(i); this.handleEvents(); } }
+  // demolish from the card: the first press arms it, a second press within DEMOLISH.confirm s tears it down
+  demolishNow() {
+    const sim = this.sim, p = sim.builder.onPad;
+    if (this.state !== 'play' || sim.result || this.L.tutorial || !p || !p.tower) return;
+    if (this.demoArm && this.demoArm.pad === p) { this.demoArm = null; sim.demolish(p); this.handleEvents(); }
+    else { this.demoArm = { pad: p, t: DEMOLISH.confirm }; this.audio.play('deny', { vol: 0.5 }); }
+  }
+  shopNow() { if (this.state === 'play' && !this.sim.result) { this.sim.shopNow(); this.handleEvents(); } }
   // shop circles show what is for sale
   syncShop() {
     const v = this.world.shopView, S = this.sim.shop;
@@ -508,14 +554,12 @@ export class Game {
     if (this.state === 'play' && !this.demo) {
       let near = null, nd = 3.2;
       for (const p of sim.pads) { const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < nd) { nd = d; near = p; } }
-      ui.hudFrame({ nearPad: near });
-      // the first spot with a tower choice: say how to pick (once per player)
-      if (!this.chooseTold && this.frame % 20 === 0 && this.choicePad()) this.tellChoose();
-      // the shop, the first time Tinker walks past it (once per player)
-      if (sim.shop && !this.shopTold && this.frame % 20 === 0 && Math.hypot(sim.shop.x - b.x, sim.shop.z - b.z) < 4.5) this.tellShop();
-      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on, cells: p.cells.length > 1 && !p.tower ? p.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)) : null }; });
+      if (this.demoArm && ((this.demoArm.t -= dt) <= 0 || b.onPad !== this.demoArm.pad)) this.demoArm = null;
+      b.hold = !!this.demoArm;
+      ui.hudFrame({ nearPad: near, demoArm: this.demoArm });
+      this.updateGuide(dt);
+      const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on, cells: p.cells.length > 1 && !p.tower && Math.hypot(p.x - b.x, p.z - b.z) < CIRCLES_NEAR ? p.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)) : null }; });
       ui.padTags(items);
-      ui.demoTags(sim.pads.map((p) => (p.tower && p.demo ? this.screen(p.demo.x, 0, p.demo.z + p.demo.r + 0.1) : null)));
       if (sim.shop) ui.shopTags(sim.shop.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)), this.screen(sim.shop.x, 2.6, sim.shop.z));
       ui.itemBar(sim);
       ui.chestMarks(sim.chests.map((c) => { const s = this.screen(c.x, 1.9, c.z); return { x: s.x, y: s.y, on: s.on, left: c.life - c.t }; }));
@@ -549,9 +593,9 @@ export class Game {
       u.uProg.value = here ? b.dwell : 0;
       u.uBlocked.value = here && (b.blocked || act.kind === 'full') ? 1 : 0;
       u.uLocked.value = act.kind === 'sold' ? 1 : 0;
-      cv.m.rotation.y += dt * 1.2;
-      cv.m.position.y = 0.9 + Math.sin(U.time.value * 2 + cv.c.i) * 0.08;
-      cv.m.scale.setScalar(here ? 1.15 + b.dwell * 0.3 : 1);
+      cv.m.position.y = 1.05 + Math.sin(U.time.value * 2 + cv.c.i) * 0.06;
+      cv.m.scale.setScalar(cv.m.userData.size * (here ? 1.3 : this.guide?.kind === 'shop' ? 1 + 0.12 * Math.sin(U.time.value * 6) : 1));
+      cv.m.material.opacity = act.kind === 'sold' || (act.cost != null && this.sim.gold < act.cost) ? 0.5 : 1;
     }
   }
   updatePads(dt) {
@@ -570,9 +614,10 @@ export class Game {
       u.uBlocked.value = (on && b.blocked) || (p.tower && p.tower.broken && !(on && b.dwell > 0)) ? 1 : 0;
       const act = sim.padAction(p);
       // empty spot with a tower choice: the circles around it pick the tower; the spot shows the one picked
-      const split = pv.cells.length > 1 && !p.tower;
-      const picking = split && on;
-      pv.holo.visible = p.open && !p.tower && (!split || picking);
+      // the spot always previews the tower it builds (its default unless Tinker stands in a circle); the
+      // choice circles only show near Tinker, so the map stays calm
+      const split = pv.cells.length > 1 && !p.tower && p.open && Math.hypot(p.x - b.x, p.z - b.z) < CIRCLES_NEAR;
+      pv.holo.visible = p.open && !p.tower;
       for (const c of pv.cells) {
         c.g.visible = split;
         if (!split) continue;
@@ -581,9 +626,9 @@ export class Game {
         cu.uOn.value = here ? 1 : 0;
         cu.uProg.value = here ? b.dwell : 0;
         cu.uBlocked.value = here && b.blocked ? 1 : 0;
-        c.holo.rotation.y += dt * 0.6;
-        c.holoMat.uniforms.uAlpha.value = p.open && sim.gold >= TOWERS[c.t].levels[0].cost ? 1 : 0.4;
-        c.holo.scale.setScalar(c.s * (here ? 1.15 : 1));
+        c.holo.material.opacity = p.open && sim.gold >= TOWERS[c.t].levels[0].cost ? 1 : 0.45;
+        c.holo.scale.setScalar(c.s * (here ? 1.2 : 1) * (this.guide?.pad === p ? 1 + 0.12 * Math.sin(U.time.value * 6) : 1));
+        c.holo.position.y = 1.05 + Math.sin(U.time.value * 2 + c.g.position.x) * 0.06;
         c.tileMat.opacity = !p.open ? 0.12 : here ? 0.5 : 0.3;
       }
       if (pv.holo.visible) {
@@ -592,13 +637,6 @@ export class Game {
         pv.holoMat.uniforms.uAlpha.value = afford ? 1 : 0.45;
         const s = on ? 0.68 + b.dwell * 0.32 : 0.62;
         pv.holo.scale.setScalar(s);
-      }
-      if (pv.demo) {
-        pv.demo.g.visible = !!p.tower;
-        const du = pv.demo.ringMat.uniforms, here = b.demoPad === p;
-        du.uOn.value = here ? 1 : 0;
-        du.uProg.value = here ? b.dwell : 0;
-        pv.demo.tileMat.opacity = here ? 0.5 : 0.22;
       }
       if (pv.pop != null) {
         pv.pop += dt;

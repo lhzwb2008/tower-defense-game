@@ -10,8 +10,6 @@ export const PAD_R = 1.35;
 // on the spot itself. The arc turns away from roads, water and other spots when "up" has no room.
 export const CELL_R = 0.62;      // standing circle radius
 export const CELL_D = 2.3;       // circle centre to spot centre
-// demolish circle next to every spot (sim.js demolish): small, down and to the right, outside the upgrade reach
-export const DEMO_R = 0.46, DEMO_D = 2.5;
 const CELL_SPREAD = { 2: 0.62, 3: 0.92 }; // radians between neighbouring circles
 // item shop next to the castle (sim.js shop): a stall with the item circles in an arc in front of it (+z,
 // toward the camera) and the refresh circle at its side
@@ -105,6 +103,19 @@ export function buildLayout(L) {
     banner: 0.3, xtree: 1.3, gift: 0.5, cane: 0.25, lamp: 0.25, pyramid: 2.6, column: 0.55, obelisk: 0.6, lighthouse: 1.3, mesa: 2.2, hut: 1.3, totem: 0.5, spire: 0.9, brazier: 0.5, crystal: 1.0 };
   for (const p of props) { const r = PROP_R[p.t] ?? 1; if (r > 0) colliders.push({ x: p.x, z: p.z, r }); }
   colliders.push({ x: base.x, z: base.z, r: 1.75 });
+  // Tinker starts next to the first open build spot (below it on screen, so the spot and its choice circles
+  // above it are in view), not by the castle; L.start is the fallback when no side of the spot has room
+  const start = (() => {
+    const p = L.pads.find((q) => q.u == null);
+    if (!p) return { x: L.start[0], z: L.start[1] };
+    const ok = (x, z) => x > 1.2 && z > 1.2 && x < W - 1.2 && z < H - 1.2 && pathDist(x, z) > halfW + 0.6 && lakeDepth(x, z) < 0.01 && !isWater(x, z)
+      && L.pads.every((q) => Math.hypot(x - q.x, z - q.z) > PAD_R + 0.6) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) > c.r + 0.6);
+    for (const d of [2.7, 3.2, 3.8]) for (const a of [Math.PI, Math.PI - 0.5, Math.PI + 0.5, Math.PI - 1, Math.PI + 1, Math.PI / 2, -Math.PI / 2, 0]) {
+      const x = p.x + Math.sin(a) * d, z = p.z - Math.cos(a) * d;
+      if (ok(x, z)) return { x, z };
+    }
+    return { x: L.start[0], z: L.start[1] };
+  })();
 
   // ---------- standing circles (tower choice, shop) ----------
   const rings = []; // every circle placed so far, for spacing and for keeping decor off them
@@ -118,7 +129,7 @@ export function buildLayout(L) {
     for (const c of rings) if (Math.hypot(x - c.x, z - c.z) < c.r + r + 0.25) return false;
     for (const c of colliders) if (Math.hypot(x - c.x, z - c.z) < c.r + r + 0.3) return false;
     if (strict) for (const hl of hills) if (Math.hypot(x - hl.x, z - hl.z) < hl.r + 1.4 + r) return false;
-    if (Math.hypot(x - L.start[0], z - L.start[1]) < r + 0.5) return false;
+    if (Math.hypot(x - start.x, z - start.z) < r + 0.5) return false;
     return true;
   }
   const TURNS = [0]; for (let k = 1; k <= 12; k++) TURNS.push(k * 0.26, -k * 0.26); // preferred direction first
@@ -152,17 +163,6 @@ export function buildLayout(L) {
     rings.push(...cs);
     padCells.set(p.id, cs);
   }
-  const padDemo = new Map();
-  if (L.demolish !== false) for (const p of L.pads) {
-    const at = (a, D) => { const [dx, dz] = dirUp(a); return [p.x + dx * D, p.z + dz * D]; };
-    let as = null, D = 0;
-    for (const strict of [true, false]) for (const d of [DEMO_D, DEMO_D + 0.4]) if (!as) { as = ring(1, 0, d, 2.36, at, strict, p, DEMO_R); D = d; }
-    if (!as) continue;
-    const [x, z] = at(as[0], D);
-    const c = { x, z, r: DEMO_R };
-    rings.push(c);
-    padDemo.set(p.id, c);
-  }
   let shop = null;
   if (L.shop !== false) {
     // the castle (4 units tall) hides what stands just behind it (up the screen, -z)
@@ -195,7 +195,7 @@ export function buildLayout(L) {
     if (pathDist(x, z) < halfW + 0.9 + pad) return false;
     for (const p of L.pads) if (Math.hypot(x - p.x, z - p.z) < PAD_R + 1.0 + pad) return false;
     if (Math.hypot(x - base.x, z - base.z) < 3.6 + pad) return false;
-    if (Math.hypot(x - L.start[0], z - L.start[1]) < 1.6 + pad) return false;
+    if (Math.hypot(x - start.x, z - start.z) < 1.6 + pad) return false;
     for (const p of props) if (Math.hypot(x - p.x, z - p.z) < (PROP_R[p.t] ?? 1) + 0.8 + pad) return false;
     if (lakeDepth(x, z) > 0.05) return false;
     for (const c of rings) if (Math.hypot(x - c.x, z - c.z) < c.r + 0.5 + pad) return false;
@@ -267,6 +267,6 @@ export function buildLayout(L) {
     return walk[j * ww + i] === 1;
   }
 
-  return { W, H, L, padCells, padDemo, shop, rings, paths, air, airExplicit, lakes, hills, base, props, decor, colliders, seed,
+  return { W, H, L, start, padCells, shop, rings, paths, air, airExplicit, lakes, hills, base, props, decor, colliders, seed,
     heightAt, isWater, lakeDepth, pathDist, flatMask, walkable, walk, WG, ww, wh, halfW };
 }

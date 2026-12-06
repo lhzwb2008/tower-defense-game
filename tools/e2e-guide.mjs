@@ -63,6 +63,9 @@ try {
   await sleep(2000); // back to Tinker
   const back = await A.evaluate(() => { const g = __app.game, b = g.sim.builder; return { spot: !!g.spot, d: Math.hypot(g.rig.target.x - b.x, g.rig.target.z - b.z) }; });
   check('then the camera returns to Tinker', !back.spot && back.d < 4, JSON.stringify(back));
+  // Tinker now starts next to the spot; walk him off to the castle so the spot leaves the screen
+  await A.evaluate(() => { const g = __app.game, b = g.sim.builder, B = g.L.base; b.x = B[0] - 2.5; b.z = B[1] + 2.5; g.rig.snap(b.x, b.z); });
+  await sleep(600);
   const m2 = await marker(A);
   check('off screen, the arrow rides the screen edge pointing at the spot', m2 && m2.edge && m2.x >= 0 && m2.x <= m2.w && m2.y >= 0 && m2.y <= m2.h, JSON.stringify(m2));
   await A.screenshot({ path: 'shots/guide_edge_portrait.png' });

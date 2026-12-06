@@ -7,14 +7,18 @@ import { towerGeometry } from './models/towers.js';
 import { TOWERS } from '../core/defs.js';
 import { WATER_Y, PAD_R } from '../core/layout.js';
 import { ITEMS, ITEM_ORDER } from '../core/defs.js';
+import { badge, setBadge, svgUrl } from './badges.js';
+import { ITEM_ICON, ICON } from '../ui/icons.js';
 import { fbm, RNG, smoothstep, clamp } from '../core/rng.js';
 
 const PI = Math.PI;
 const C = (h) => new THREE.Color(h);
 
 export class World {
-  constructor(gfx, lay, q) {
+  // opts.portraits: tower portraits (ui.portraits.tower) for the choice badges
+  constructor(gfx, lay, q, opts = {}) {
     this.gfx = gfx;
+    this.portraits = opts.portraits || {};
     this.lay = lay;
     this.q = q;
     this.L = lay.L;
@@ -646,30 +650,20 @@ export class World {
       // pointing at the spot where the tower goes up
       const cells = (lay.padCells.get(pd.id) || []).map((c) => {
         const v = this.standCircle(c.x, c.z, c.r, TOWERS[c.t].color);
-        const ch = new THREE.Group(), chm = this.track(holoMat(TOWERS[c.t].color));
-        for (const geo of towerGeometry(c.t, 0)) { this.disposables.push(geo); const mm = new THREE.Mesh(geo, chm); mm.renderOrder = 4; ch.add(mm); }
-        ch.scale.setScalar(0.4); ch.position.y = 0.25;
+        // the tower's portrait floats over its circle (clearer than a small hologram)
+        const ch = badge('tower:' + c.t, this.portraits[c.t], TOWERS[c.t].color, 1.15);
+        ch.position.y = 1.05;
         v.g.add(ch);
+        const chm = { uniforms: { uAlpha: { value: 1 } } }; // opacity goes through the sprite material (game.updatePads)
         const ang = Math.atan2(pd.x - c.x, pd.z - c.z);
         const arrow = new THREE.Mesh(this.arrowGeo(), v.tileMat);
         arrow.position.set(Math.sin(ang) * (c.r + 0.22), 0.04, Math.cos(ang) * (c.r + 0.22));
         arrow.rotation.y = ang;
         arrow.renderOrder = 2;
         v.g.add(arrow);
-        return { t: c.t, ...v, holo: ch, holoMat: chm, s: ch.scale.x };
+        return { t: c.t, ...v, holo: ch, holoMat: chm, s: ch.userData.size };
       });
-      // demolish circle: red, with a small X; shown while a tower stands here
-      const dc = lay.padDemo.get(pd.id);
-      let demo = null;
-      if (dc && !this.L.tutorial) {
-        demo = this.standCircle(dc.x, dc.z, dc.r, '#ff4a3a');
-        const x = new THREE.Mesh(this.crossGeo(), demo.tileMat.clone());
-        x.material.opacity = 0.9; this.track(x.material);
-        x.position.y = 0.07; x.rotation.y = Math.PI / 4; x.renderOrder = 3;
-        demo.g.add(x);
-        demo.g.visible = false;
-      }
-      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m, cells, demo });
+      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m, cells });
     }
   }
   // a glowing round standing circle on the ground (tower choice, shop): ring + tinted disc. -> { g, ringMat, tileMat }
@@ -689,14 +683,6 @@ export class World {
     g.add(disc, ring);
     this.scene.add(g);
     return { g, ringMat, tileMat };
-  }
-  crossGeo() {
-    if (!this._crossGeo) {
-      const a = new THREE.PlaneGeometry(0.56, 0.12).rotateX(-Math.PI / 2), b = a.clone().rotateY(Math.PI / 2);
-      const pos = [...a.toNonIndexed().attributes.position.array, ...b.toNonIndexed().attributes.position.array];
-      this._crossGeo = this.track(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
-    }
-    return this._crossGeo;
   }
   // flat chevron on the ground, pointing along +Z
   arrowGeo() {
@@ -719,24 +705,22 @@ export class World {
     stall.rotation.y = shop.face || 0;
     stall.castShadow = true; stall.receiveShadow = true;
     this.scene.add(stall);
-    const geos = {};
-    for (const id of ITEM_ORDER) geos[id] = this.track(itemGeo(id));
-    const refresh = this.track(refreshGeo());
+    // each circle shows a big icon badge of what it sells (the refresh circle: the refresh arrows)
     const cells = shop.cells.map((c) => {
       const v = this.standCircle(c.x, c.z, c.r, c.kind === 'refresh' ? '#ffd23a' : '#ffffff');
-      const m = new THREE.Mesh(c.kind === 'refresh' ? refresh : geos.freeze, mat);
-      m.position.y = 0.9; m.castShadow = true;
+      const m = c.kind === 'refresh' ? badge('refresh', svgUrl(ICON.retry, '#ffd23a'), '#ffd23a', 0.95) : badge('item:freeze', svgUrl(ITEM_ICON.freeze, ITEMS.freeze.color), ITEMS.freeze.color, 1.15);
+      m.position.y = 1.05;
       v.g.add(m);
       return { ...v, c, m, id: null };
     });
-    this.shopView = { stall, cells, geos };
+    this.shopView = { stall, cells };
   }
   // the stock changed: show what each circle sells (sold: no model, grey ring)
   setShopItem(cv, id) {
     cv.id = id;
     cv.m.visible = !!id;
     if (!id) return;
-    cv.m.geometry = this.shopView.geos[id];
+    setBadge(cv.m, 'item:' + id, svgUrl(ITEM_ICON[id], ITEMS[id].color), ITEMS[id].color);
     cv.ringMat.uniforms.uColor.value.set(ITEMS[id].color);
     cv.tileMat.color.set(ITEMS[id].color);
   }

@@ -41,7 +41,7 @@ export class Sim {
     // a spot with a tower choice has one standing circle per tower around it (layout.js); no room = no choice
     this.pads = L.pads.map((p, i) => {
       const cells = this.lay.padCells.get(p.id) || [];
-      return { i, id: p.id, t: p.t, def: TOWERS[p.t], opts: cells.length > 1 ? p.opts : [p.t], cells, demo: L.tutorial ? null : this.lay.padDemo.get(p.id) || null, x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null };
+      return { i, id: p.id, t: p.t, def: TOWERS[p.t], opts: cells.length > 1 ? p.opts : [p.t], cells, x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null };
     });
     // item shop (not in the tutorial level): stock = item id per circle (null = sold), refreshed free at each wave
     this.items = Array(SHOP.slots).fill(null);
@@ -49,10 +49,10 @@ export class Sim {
     this.shop = !L.tutorial && this.lay.shop && SHOP.base[L.id] ? { ...this.lay.shop, base: SHOP.base[L.id], stock: [], refreshes: 0, rng: new RNG((opts.seed ?? L.id) * 31 + 5) } : null;
     if (this.shop) this.restock();
     this.builder = {
-      x: L.start[0], z: L.start[1], vx: 0, vz: 0, dir: Math.PI, r: BUILDER.radius,
+      x: this.lay.start.x, z: this.lay.start.z, vx: 0, vz: 0, dir: Math.PI, r: BUILDER.radius,
       speed: BUILDER.speed * (1 + (pk.speed || 0) * 0.08), magnet: BUILDER.magnet * (1 + (pk.magnet || 0) * 0.25),
       atkDmg: BUILDER.atkDmg * (1 + (pk.wrench || 0) * 0.4), atkCd: 0,
-      onPad: null, act: null, dwell: 0, blocked: false, lock: null, state: 'idle', cell: null, shopCell: null, shopAct: null, shopLock: null, demoPad: null, demoLock: null,
+      onPad: null, act: null, dwell: 0, blocked: false, lock: null, state: 'idle', cell: null, shopCell: null, shopAct: null, shopLock: null,
     };
     this.input = { x: 0, z: 0 };
     this.stats = { kills: 0, gold: 0, spent: 0, leaks: 0, built: 0, early: 0, maxGold: this.gold, broken: 0, repairs: 0, chests: 0, bought: 0, used: 0, shopSpent: 0, demolished: 0 };
@@ -117,6 +117,14 @@ export class Sim {
     if (!id) return { kind: 'sold' };
     if (!this.items.includes(null)) return { kind: 'full', item: id, cost: this.itemPrice(id) };
     return { kind: 'buy', item: id, cost: this.itemPrice(id) };
+  }
+  // the buy button on the shop card: buy (or refresh) the circle Tinker stands in right away
+  shopNow() {
+    const b = this.builder, c = b.shopCell, A = c && this.shopAction(c);
+    if (!A || A.cost == null || A.kind === 'full' || this.gold < A.cost) return false;
+    this.shopDo(c, A);
+    b.shopAct = this.shopAction(c);
+    return true;
   }
   shopDo(c, act) {
     this.gold -= act.cost;
@@ -194,12 +202,13 @@ export class Sim {
   // tear a tower down: part of what it cost comes back, and the spot is empty again (its choice included)
   demolish(pad) {
     const tw = pad.tower;
-    if (!tw) return 0;
+    if (!tw || this.L.tutorial) return 0;
     const refund = Math.round(tw.spent * DEMOLISH.refund);
     this.gold += refund;
     pad.tower = null;
     if (pad.t !== pad.opts[0]) { pad.t = pad.opts[0]; pad.def = TOWERS[pad.t]; }
     this.stats.demolished++;
+    if (this.builder.onPad === pad) { this.builder.lock = pad; this.builder.dwell = 0; } // no rebuild until he steps off
     this.emit('demolish', { pad, refund });
     return refund;
   }
@@ -304,13 +313,13 @@ export class Sim {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       b.dir += d * Math.min(1, dt * 16);
     }
-    // an empty spot with a tower choice is worked from its circles (one per tower), not from the spot itself
+    // Standing on a spot builds its default tower (every level, as taught in level 1). An empty spot with a
+    // tower choice also has a circle per tower around it: standing in one builds that tower instead.
     let pad = null, cell = null, best = Infinity;
     for (const p of this.pads) {
       if (!p.open) continue;
       if (!p.tower && p.cells.length > 1) {
         for (const c of p.cells) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (d < c.r && d < best) { best = d; pad = p; cell = c; } }
-        continue;
       }
       const r = p.tower ? TOWER_TRIGGER : PAD_R;
       const d = Math.hypot(p.x - b.x, p.z - b.z);
@@ -322,47 +331,29 @@ export class Sim {
     // the circle Tinker stands in decides the tower; the other spots go back to their default
     for (const p of this.pads) {
       if (p.tower || p.cells.length < 2) continue;
-      if (p === pad) this.choose(p, cell.t);
-      else if (p.t !== p.opts[0]) this.choose(p, p.opts[0]);
+      const want = p === pad && cell ? cell.t : p.opts[0];
+      if (p.t !== want) this.choose(p, want);
     }
     // shop circles
     let sc = null;
     if (!pad && this.shop) for (const c of this.shop.cells) if (Math.hypot(c.x - b.x, c.z - b.z) < c.r) sc = c;
-    if (sc !== b.shopCell) { b.shopCell = sc; if (!pad) b.dwell = 0; }
+    // the shop only shows what a circle sells: buying takes the card's button (shopNow), never just standing
+    if (sc !== b.shopCell) b.shopCell = sc;
     if (b.shopLock && b.shopLock !== sc) b.shopLock = null;
-    b.shopAct = sc && sc !== b.shopLock ? this.shopAction(sc) : null;
-    // demolish circles (bots never use them: noDemolish)
-    let dp = null;
-    if (!pad && !sc && !this.noDemolish) for (const p of this.pads) if (p.tower && p.demo && Math.hypot(p.demo.x - b.x, p.demo.z - b.z) < p.demo.r) dp = p;
-    if (dp !== b.demoPad) { b.demoPad = dp; if (!pad && !sc) b.dwell = 0; }
-    if (b.demoLock && b.demoLock !== dp) b.demoLock = null;
+    b.shopAct = sc ? this.shopAction(sc) : null;
     // repairs are free, so the step-off lock (which guards against accidental spending) does not apply
     b.act = pad && (pad !== b.lock || (pad.tower && pad.tower.broken)) ? this.padAction(pad) : null;
     if (b.act && b.lastKind && b.lastKind !== b.act.kind) b.dwell = 0;
     b.lastKind = b.act ? b.act.kind : null;
     b.blocked = false;
-    if (b.act) {
+    if (b.act && b.hold) { b.dwell = 0; } // the demolish button is armed: no upgrade meanwhile
+    else if (b.act) {
       if (this.gold >= b.act.cost) {
         if (sp < 0.9) {
           if (b.dwell === 0) this.emit('dwellStart', { pad, kind: b.act.kind });
           const T = b.act.kind === 'repair' ? REPAIR_DWELL : this.dwellTime;
           b.dwell += (dt / T) * (haste ? HASTE.dwell : 1);
           if (b.dwell >= 1) { this.doAction(pad, b.act); b.dwell = 0; b.lock = pad; b.act = null; }
-        }
-      } else { b.blocked = true; b.dwell = 0; }
-    } else if (dp && dp !== b.demoLock) {
-      if (sp < 0.9) {
-        if (b.dwell === 0) this.emit('dwellStart', { demo: dp });
-        b.dwell += dt / DEMOLISH.dwell;
-        if (b.dwell >= 1) { this.demolish(dp); b.dwell = 0; b.demoLock = dp; b.demoPad = null; }
-      }
-    } else if (b.shopAct && b.shopAct.cost != null && b.shopAct.kind !== 'full') {
-      const A = b.shopAct;
-      if (this.gold >= A.cost) {
-        if (sp < 0.9) {
-          if (b.dwell === 0) this.emit('dwellStart', { shop: sc, kind: A.kind });
-          b.dwell += dt / SHOP.dwell;
-          if (b.dwell >= 1) { this.shopDo(sc, A); b.dwell = 0; b.shopLock = sc; b.shopAct = null; }
         }
       } else { b.blocked = true; b.dwell = 0; }
     } else b.dwell = 0;

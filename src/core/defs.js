@@ -188,9 +188,9 @@ export const ITEMS = {
   repair: { name: '城堡修补', desc: '城堡生命 +3', color: '#ff5a6a', price: 1.1, n: 3 },
   dynamite: { name: '炸药包', desc: '放在小匠脚下，敌人踩到就炸，周围敌人损失 70% 最大生命，头目和首领 15%', color: '#ffb03a', price: 0.8, r: 2.4, pct: 0.7, bigPct: 0.15, near: 1.1 },
 };
-// demolish circle next to every tower: stand in it to tear the tower down and get part of its cost back
-export const DEMOLISH = { dwell: 1.5, refund: 0.5 };
+// demolish: the card's button while standing by a tower, pressed twice within `confirm` s; part of the cost back
+export const DEMOLISH = { refund: 0.5, confirm: 3 };
 export const ITEM_ORDER = ['freeze', 'meteor', 'rage', 'repair', 'dynamite'];
 // base price per level (about 4% of what a level pays in total), refresh = base x refresh x (1 + grow x refreshes so far)
-export const SHOP = { slots: 3, dwell: 1, base: { 2: 60, 3: 75, 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320, 11: 200 }, refresh: 0.3, grow: 0.5, traps: 4 };
+export const SHOP = { slots: 3, base: { 2: 60, 3: 75, 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320, 11: 200 }, refresh: 0.3, grow: 0.5, traps: 4 };
 

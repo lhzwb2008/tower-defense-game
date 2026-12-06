@@ -7,7 +7,6 @@ import { PAD_R } from './layout.js';
 export class Bot {
   constructor(sim, skill = 'good') {
     this.sim = sim;
-    sim.noDemolish = true; // bots keep what they build (they could idle inside a demolish circle)
     this.skill = skill;
     this.t = 0;
     this.think = 0;
@@ -287,6 +286,8 @@ export class Bot {
         goal = { x: p.x + Math.sin(a) * 1.25, z: p.z + Math.cos(a) * 1.25, stand: true, pad: p };
       } else { const c = p.cells?.[0] || p; goal = { x: c.x, z: c.z, stand: true, pad: p }; } // the default cell
     } else if ((goal = this.shopGoal())) {
+      // walk into the circle, then press buy (the shop never sells by standing alone)
+      if (b.shopCell === goal) { s.shopNow(); this.setGoal(null); return; }
       goal = { x: goal.x, z: goal.z, stand: true };
     } else {
       const chase = this.skill === 'good' || s.phase === 'prep';

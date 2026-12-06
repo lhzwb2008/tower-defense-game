@@ -278,9 +278,6 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
 .cell-tag.no b, .shop-tag.no b { color: #ff9a8a; }
 .cell-tag.here, .shop-tag.here { background: linear-gradient(#ffe27a, #ffb21a); border-color: #fff3b0; } .cell-tag.here b, .shop-tag.here b { color: #3a1a00; }
 .shop-tag.sold { color: #b8bfd8; padding: 2px 8px; } .shop-tag .ri { display: inline-flex; color: #ffd23a; margin-right: 2px; } .shop-tag .ri svg { font-size: 13px; }
-.tag.demo-tag { width: auto; margin: 0; translate: -50% 0; padding: 1px 7px 1px 6px; border-radius: 99px; background: rgba(60,10,10,.72); border: 1px solid rgba(255,120,100,.4); font-size: 11px; gap: 3px; }
-.demo-tag span { color: #ffb0a0; } .demo-tag svg { font-size: 13px; } .demo-tag b { padding: 0; color: #ffe066; }
-.demo-tag.here { background: linear-gradient(#ff7a5a, #d8302a); } .demo-tag.here span { color: #fff; }
 .tag.shop-title { width: auto; margin: 0; translate: -50% -100%; padding: 3px 10px; border-radius: 99px; background: linear-gradient(#ff7a5a, #d8452f); border: 1px solid #ffd0b8; font-size: 12px; white-space: nowrap; }
 /* item slots, bottom left (ui.itemBar) */
 .items { position: absolute; left: var(--pad); bottom: max(12px, var(--sab)); display: flex; gap: 8px; z-index: 1; }
@@ -477,4 +474,18 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
 @media (max-height: 480px) {
   .menu-btns .pair { display: flex; gap: 8px; width: 100%; } .menu-btns .pair .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; }
   .menu-btns .pair .btn em { display: none; }
+}
+/* shop card: buy right away (ui.shopCard) */
+.card .cbuy { pointer-events: auto; flex: none; align-self: center; padding: 10px 14px; font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
+.card .cbuy kbd { font: 800 10px/1 var(--f); padding: 2px 4px; border-radius: 4px; background: rgba(0,0,0,.25); }
+.is-touch .card .cbuy kbd { display: none; }
+/* demolish from the card: small and quiet, red and pulsing once armed (second press confirms) */
+.card .cdemo { pointer-events: auto; flex: none; align-self: center; padding: 6px 10px; font-size: 12px; display: inline-flex; gap: 5px; align-items: center; background: rgba(255,255,255,.08); color: #ffb0a0; border: 1px solid rgba(255,140,120,.4); box-shadow: none; }
+.card .cdemo kbd { font: 800 10px/1 var(--f); padding: 2px 4px; border-radius: 4px; background: rgba(0,0,0,.25); }
+.card .cdemo.armed { background: linear-gradient(#ff6a4a, #d8302a); color: #fff; border-color: #ffd0c0; animation: armPulse .6s ease-in-out infinite alternate; }
+@keyframes armPulse { to { transform: scale(1.06); } }
+.is-touch .card .cdemo kbd { display: none; }
+/* portrait phones: the item slots sit above the wide card, so hints go above the slots */
+@media (max-width: 560px) {
+  .hud .hint { bottom: calc(max(12px, var(--sab)) + 92px + 66px); }
 }
