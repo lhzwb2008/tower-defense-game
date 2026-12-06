@@ -5,7 +5,7 @@ import { LEVELS } from '../core/levels.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
 import { nameProblem, hasProgress, NAME_MAX } from '../core/progress.js';
 import { PERKS, PERK_COST } from '../save.js';
-import { t, joinList, lang, LANGS, LANG_NAMES } from '../i18n.js';
+import { t, joinList, foeName, lang, LANGS, LANG_NAMES } from '../i18n.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -48,6 +48,8 @@ export class UI {
     this.buildHud();
     const H = this.hudEl;
     H.addEventListener('click', (e) => {
+      const o = e.target.closest('[data-opt]');
+      if (o) { this.app.game && this.app.game.choose(+o.dataset.opt); return; }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'call') this.app.callWave();
       else if (a === 'speed') this.app.toggleSpeed();
@@ -477,7 +479,7 @@ export class UI {
       </div>
       <div class="tc">
         <div class="wave"><i class="dchip hidden" data-r="dchip"></i><span data-r="waveTxt">${t('hud.prep')}</span><div class="preview" data-r="preview"></div><span class="cd" data-r="cd"></span></div>
-        <button class="btn call gold" data-a="call"><span data-r="callTxt">${t('hud.call')}</span></button>
+        <button class="btn call gold" data-a="call"><span data-r="callTxt">${t('hud.call')}</span><kbd>Enter</kbd></button>
         <div class="boss hidden" data-r="boss"><span data-r="bossName"></span><div class="bar"><i data-r="bossFill"></i></div></div>
       </div>
       <div class="tr">
@@ -492,6 +494,7 @@ export class UI {
         <div class="cbody">
           <div class="ctop"><b data-r="cname"></b><span class="lvl" data-r="clv"></span><span class="ccost" data-r="ccost"></span></div>
           <div class="cstats" data-r="cstats"></div>
+          <div class="copts hidden" data-r="copts"></div>
           <div class="cbar"><i data-r="cfill"></i><span data-r="cmsg"></span></div>
         </div>
       </div>
@@ -610,7 +613,7 @@ export class UI {
       const info = sim.waveInfo(nextN) || [];
       this.r.preview.innerHTML = info.map((g) => {
         const ax = g.affix && g.affix.length ? `<span class="axs">${g.affix.map((a) => `<i style="color:${AFFIXES[a].color}">${AFFIX_ICON[a]}</i>`).join('')}</span>` : '';
-        return `<span class="pv ${g.elite ? 'elite' : ''} ${ENEMIES[g.e].boss ? 'bossy' : ''}" title="${ENEMIES[g.e].name}">${this.img('enemy', g.e, 'xs')}${ax}<b>${g.n}</b></span>`;
+        return `<span class="pv ${g.elite ? 'elite' : ''} ${ENEMIES[g.e].boss || g.chief ? 'bossy' : ''}" title="${ENEMIES[g.e].name}">${this.img('enemy', g.e, 'xs')}${ax}<b>${g.n}</b></span>`;
       }).join('');
     }
     this.buffBar(sim);
@@ -618,9 +621,10 @@ export class UI {
     if (this.cache._callVis !== callable) { this.cache._callVis = callable; this.hudEl.querySelector('.call').classList.toggle('hidden', !callable); }
     if (callable) this.set('callTxt', sim.wave === 0 ? t('hud.callFirst') : t('hud.callEarly', { g: Math.max(0, Math.floor(sim.prepT) * 2) }));
     // boss bar
-    const boss = sim.enemies.find((e) => e.alive && e.def.boss);
+    // boss bar: the real boss first, else the strongest chief alive
+    const boss = sim.enemies.find((e) => e.alive && e.def.boss) || sim.enemies.filter((e) => e.alive && e.chief).sort((a, b) => b.maxHp - a.maxHp)[0];
     if (!!boss !== this.cache._boss) { this.cache._boss = !!boss; this.r.boss.classList.toggle('hidden', !boss); }
-    if (boss) { this.set('bossName', `${ENEMIES[boss.type].name}`); this.r.bossFill.style.width = (100 * boss.hp / boss.maxHp).toFixed(1) + '%'; }
+    if (boss) { this.set('bossName', foeName(boss)); this.r.bossFill.style.width = (100 * boss.hp / boss.maxHp).toFixed(1) + '%'; }
     this.padCard(s);
   }
 
@@ -633,7 +637,8 @@ export class UI {
     const def = pad.def, tw = pad.tower;
     const act = sim.padAction(pad);
     const broken = !!(tw && tw.broken);
-    const key = `${pad.id}:${tw ? tw.lv : -1}:${pad.open}:${broken}`;
+    const pick = this.app.game.choicePad() === pad; // its tower can still be picked
+    const key = `${pad.id}:${pad.t}:${pick}:${tw ? tw.lv : -1}:${pad.open}:${broken}`;
     if (this.cache._ckey !== key) {
       this.cache._ckey = key;
       this.r.cimg.innerHTML = this.img('tower', pad.t);
@@ -641,6 +646,8 @@ export class UI {
       this.r.clv.textContent = !pad.open ? t('pad.locked') : broken ? `Lv${tw.lv + 1} · ${t('pad.broken')}` : tw ? `Lv${tw.lv + 1}${act ? ' → ' + (act.lv + 1) : ' · ' + t('pad.max')}` : t('pad.build');
       this.r.ccost.innerHTML = broken ? `<b class="free">${t('pad.freeRepair')}</b>` : act && pad.open ? `${ICON.coin}<b>${act.cost}</b>` : '';
       this.r.cstats.innerHTML = statLine(pad.t, tw ? tw.lv : -1, act && !broken ? act.lv : null);
+      this.r.copts.classList.toggle('hidden', !pick);
+      this.r.copts.innerHTML = pick ? pad.opts.map((o, i) => `<button class="copt${o === pad.t ? ' on' : ''}" data-opt="${i}">${this.img('tower', o, 'xs')}<span>${TOWERS[o].name}</span><em>${TOWERS[o].levels[0].cost}</em><kbd>${i + 1}</kbd></button>`).join('') : '';
     }
     let msg, fill = 0, cls = '';
     if (broken) {
@@ -742,8 +749,8 @@ export class UI {
     for (const ch of sim.chests) { c.fillStyle = blink ? '#ffe066' : '#ff9a1a'; c.fillRect(ch.x * k - 3, ch.z * k - 3, 6, 6); c.strokeRect(ch.x * k - 3, ch.z * k - 3, 6, 6); }
     for (const e of sim.enemies) {
       if (!e.alive) continue;
-      c.fillStyle = e.def.boss ? '#ff3af0' : e.flying ? '#d0a0ff' : '#ff4a3a';
-      const r = e.def.boss ? 3.2 : 1.6;
+      c.fillStyle = e.big ? '#ff3af0' : e.flying ? '#d0a0ff' : '#ff4a3a';
+      const r = e.big ? 3.2 : 1.6;
       c.fillRect(e.x * k - r, e.z * k - r, r * 2, r * 2);
     }
     const b = sim.builder;

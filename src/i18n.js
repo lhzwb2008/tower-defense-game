@@ -93,14 +93,14 @@ const S = {
   'help.title': ['玩法说明', 'How to play'],
   'help.1': ['<strong>移动小匠</strong>：手机拖动屏幕任意位置（虚拟摇杆），电脑用 WASD / 方向键。滚轮或双指缩放视角。',
     '<strong>Move Tinker</strong>: on phones, drag anywhere on the screen (virtual joystick); on computers, use WASD / arrow keys. Scroll or pinch to zoom.'],
-  'help.2': ['<strong>建造与升级</strong>：走到发光的建筑位上<em>站稳 {b} 秒</em>，金币足够就会建造对应的防御塔。建好后离开再回来站在塔旁，可以继续升级（最多 3 级）。',
-    '<strong>Build and upgrade</strong>: walk onto a glowing build spot and <em>stand still for {b} s</em>. If you have enough gold, its tower goes up. Step off, then stand next to the tower again to upgrade it (up to level 3).'],
+  'help.2': ['<strong>建造与升级</strong>：走到发光的建筑位上<em>站稳 {b} 秒</em>，金币足够就会建造防御塔。从第 2 关起，空建筑位可以<em>选塔</em>：点卡片上的塔（电脑按 1 / 2 / 3），第 5 关起三选一。建好后离开再回来站在塔旁，可以继续升级（最多 3 级）。',
+    '<strong>Build and upgrade</strong>: walk onto a glowing build spot and <em>stand still for {b} s</em>. If you have enough gold, a tower goes up. From level 2, empty spots let you <em>pick the tower</em>: tap one on the card (or press 1 / 2 / 3); from level 5 there are three to choose from. Step off, then stand next to the tower again to upgrade it (up to level 3).'],
   'help.3': ['<strong>赚金币</strong>：塔和小匠击败敌人会掉落金币，靠近自动吸取；每波结束时地上的金币会自动飞回。金矿会持续产出金币，存满就停工，记得常去收。',
     '<strong>Earn gold</strong>: defeated enemies drop gold; walk close to collect it. Gold left on the ground flies back to you when a wave ends. Gold Mines keep digging until they are full, so collect often.'],
   'help.4': ['<strong>克制关系</strong>：铁甲兵怕魔法（雷电塔）和巨弩，魔盾卫士怕物理（箭塔、炮塔、巨弩）；飞行单位只有箭塔、霜冻塔、雷电塔、巨弩打得到。',
     '<strong>Counters</strong>: Iron Knights are weak to magic (Lightning Tower) and Ballistas; Spell Wardens are weak to physical damage (Arrow Tower, Cannon, Ballista). Only Arrow, Frost and Lightning Towers and Ballistas can hit flying enemies.'],
-  'help.5': ['<strong>解锁</strong>：灰色建筑位会在指定波次或建好某座塔后解锁。提前开战可以拿到额外金币。',
-    '<strong>Unlocks</strong>: grey build spots open at a set wave or after you build a certain tower. Calling a wave early earns bonus gold.'],
+  'help.5': ['<strong>解锁</strong>：灰色建筑位会在指定波次或建好某座塔后解锁。提前开战可以拿到额外金币（电脑按 Enter 或空格，越早奖励越多）。每关中途有<em>头目</em>，最后一波有<em>首领</em>，漏掉会扣好几点城堡生命。',
+    '<strong>Unlocks</strong>: grey build spots open at a set wave or after you build a certain tower. Calling a wave early earns bonus gold (press Enter or Space: the sooner, the more). Every level has a <em>mini boss</em> midway and a <em>boss</em> in the last wave, and letting one through costs several castle lives.'],
   'help.6': ['<strong>难度</strong>：在「选择关卡」顶部切换<em>简单 / 中等 / 困难</em>，每个难度的星星分开计算，都能用来点天赋。中等和困难里：精英怪带<em>词缀</em>（疾风、坚盾、再生、霸体）；<em>爆破鬼</em>会把塔炸坏，坏掉的塔要站到旁边 {r} 秒免费修理；精英和首领会掉<em>宝箱</em>，捡到能触发战鼓、寒潮、金币雨、疾行或流星火雨。困难里首领还会摧毁防御塔。',
     '<strong>Difficulty</strong>: switch between <em>Easy / Normal / Hard</em> at the top of Levels. Stars count separately per difficulty, and all of them go toward perks. On Normal and Hard, elites have <em>traits</em> (Swift, Shielded, Regenerating, Unstoppable); <em>Bomb Imps</em> blow up towers, and standing next to a broken tower for {r} s repairs it for free; elites and bosses drop <em>chests</em> with War Drums, Cold Snap, Gold Rain, Haste or Meteor Shower. On Hard, bosses destroy towers too.'],
 
@@ -172,7 +172,7 @@ const S = {
   'hud.callEarly': ['立即开战 +{g}', 'Call early +{g}'],
   'hud.speed': ['加速', 'Speed'],
   'hud.pause': ['暂停', 'Pause'],
-  'hud.keys': ['WASD / 方向键 移动 · 空格 开战 · F 加速 · P 暂停', 'WASD / arrows move · Space start wave · F speed · P pause'],
+  'hud.keys': ['WASD / 方向键 移动 · Enter / 空格 开战 · F 加速 · P 暂停', 'WASD / arrows move · Enter / Space start wave · F speed · P pause'],
   'pad.locked': ['未解锁', 'Locked'],
   'pad.broken': ['已损坏', 'broken'],
   'pad.max': ['满级', 'max'],
@@ -215,6 +215,12 @@ const S = {
 
   // in-level messages (game.js)
   'g.firstToast': ['站在建筑位上 3 秒即可建造，准备好后点击「开始进攻」', 'Stand on a build spot for 3 s to build. Tap "Start wave" when you\'re ready'],
+  'chief.mini': ['{name}头目', '{name} Captain'],
+  'chief.king': ['{name}之王', '{name} King'],
+  'g.chiefIn': ['头目来袭', 'Mini boss incoming'],
+  'g.chiefDown': ['击败头目！', 'Mini boss defeated!'],
+  'g.chooseTip': ['这个建筑位可以选塔：点卡片上的塔' + '，再站满 3 秒建造', 'You can pick the tower for this spot: tap one on the card, then stand still for 3 s'],
+  'g.chooseTipKeys': ['这个建筑位可以选塔：按 1 / 2 / 3 或点卡片上的塔，再站满 3 秒建造', 'You can pick the tower for this spot: press 1 / 2 / 3 or click one on the card, then stand still for 3 s'],
   'g.bossIn': ['首领来袭', 'Boss incoming'],
   'g.newEnemy': ['新敌人：{n} — {d}', 'New enemy: {n} — {d}'],
   'g.affixes': ['精英词缀 {list}', 'Elite traits: {list}'],
@@ -255,7 +261,7 @@ const S = {
   'tut.poor': ['金币不够了', 'Not enough gold'],
   'tut.building': ['站着别动…建造中！', 'Stay still… building!'],
   'tut.build': ['走到箭头指着的<b>六边形石台</b>上，<b>站稳 3 秒</b>建造箭塔', 'Walk onto the <b>hexagon pad</b> under the arrow and <b>stand still for 3 s</b> to build an Arrow Tower'],
-  'tut.call': ['点击上方的「开始进攻」迎战第一波敌人（电脑也可以按空格）', 'Tap "Start wave" at the top to face the first wave (or press Space)'],
+  'tut.call': ['点击上方的「开始进攻」迎战第一波敌人（电脑按 Enter）。每波打完越早开战，奖励的金币越多', 'Tap "Start wave" at the top to face the first wave (or press Enter). The sooner you start the next wave, the more bonus gold'],
   'tut.coins': ['敌人掉落了金币！靠近就能捡起来，用来建造更多防御塔', 'Enemies dropped gold! Walk close to pick it up, then build more towers'],
   'tut.auto': ['箭塔会自动攻击，小匠也会扔扳手帮忙', 'Towers attack on their own, and Tinker throws wrenches to help'],
   'tut.second': ['金币够了，去另一个建筑位再建一座箭塔', 'You have enough gold. Build a second Arrow Tower on the other spot'],
@@ -270,6 +276,8 @@ export function t(key, vars) {
   return s;
 }
 export const joinList = (items) => items.join(t('list'));
+// an enemy on screen: chiefs (grown ordinary enemies acting as bosses) get a title
+export const foeName = (e) => (e.chief ? t('chief.' + e.chief, { name: ENEMIES[e.type].name }) : ENEMIES[e.type].name);
 
 // English versions of the game data, keyed like the objects in core/*.js
 const EN = {

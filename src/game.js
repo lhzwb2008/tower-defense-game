@@ -11,7 +11,7 @@ import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLay
 import { U } from './gfx/materials.js';
 import { levelNews } from './ui/ui.js';
 import { Bot } from './core/bot.js';
-import { t, joinList } from './i18n.js';
+import { t, joinList, foeName } from './i18n.js';
 
 const NOOP = () => {};
 const NULL_UI = new Proxy({}, { get: () => NOOP });
@@ -104,6 +104,26 @@ export class Game {
   callWave() {
     if (this.sim.phase === 'prep') { this.sim.startWave(); this.handleEvents(); }
   }
+  // the empty spot whose tower can be picked right now: the one under Tinker, else the nearest within reach
+  choicePad() {
+    const sim = this.sim, b = sim.builder;
+    let best = null, bd = 3.2;
+    for (const p of sim.pads) {
+      if (!p.open || p.tower || p.opts.length < 2) continue;
+      const d = p === b.onPad ? -1 : Math.hypot(p.x - b.x, p.z - b.z);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  tellChoose() {
+    this.chooseTold = true;
+    if (!this.app.save.seen('tip:choose')) this.ui.toast(t(document.documentElement.classList.contains('is-touch') ? 'g.chooseTip' : 'g.chooseTipKeys'), 'gold');
+  }
+  choose(i) {
+    const p = this.choicePad();
+    if (p && p.opts[i] && this.sim.choose(p, p.opts[i])) { this.audio.play('click'); return true; }
+    return false;
+  }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
 
   // ---------------------------------------------------------------- helpers
@@ -138,8 +158,8 @@ export class Game {
       switch (ev.type) {
         case 'spawn': {
           const e = ev.e;
-          if (e.def.boss) {
-            ui.banner(t('g.bossIn'), ENEMIES[e.type].name, 'boss');
+          if (e.big) {
+            ui.banner(t(e.chief === 'mini' ? 'g.chiefIn' : 'g.bossIn'), foeName(e), 'boss');
             this.audio.play('bossHorn');
             this.shake(0.5);
             fx.summon(e.x, 2, e.z);
@@ -203,10 +223,10 @@ export class Game {
           const e = ev.e;
           this.enemyL.kill(e);
           const y = e.flying ? e.y : this.lay.heightAt(e.x, e.z);
-          const big = e.def.boss ? 4 : e.def.r > 0.6 ? 2 : 1;
+          const big = e.big ? 4 : e.def.r > 0.6 ? 2 : 1;
           fx.death(e.x, y, e.z, ENEMY_COLOR[e.type] || '#fff', big);
           this.sfx(big > 1 ? 'popBig' : 'pop', e.x, e.z, { rate: 1.25 - Math.min(0.5, e.def.r * 0.5) });
-          if (e.def.boss) { this.slowmo = 1.1; this.shake(0.9); fx.explosion(e.x, e.z, 3); this.sfx('cannon', e.x, e.z); ui.banner(t('g.bossDown'), '', 'clear'); }
+          if (e.big) { this.slowmo = 1.1; this.shake(0.9); fx.explosion(e.x, e.z, 3); this.sfx('cannon', e.x, e.z); ui.banner(t(e.chief === 'mini' ? 'g.chiefDown' : 'g.bossDown'), '', 'clear'); }
           break;
         }
         case 'leak': {
@@ -405,6 +425,8 @@ export class Game {
       let near = null, nd = 3.2;
       for (const p of sim.pads) { const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < nd) { nd = d; near = p; } }
       ui.hudFrame({ nearPad: near });
+      // the first spot with a tower choice: say how to pick (once per player)
+      if (!this.chooseTold && this.frame % 20 === 0 && this.choicePad()) this.tellChoose();
       const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on }; });
       ui.padTags(items);
       ui.chestMarks(sim.chests.map((c) => { const s = this.screen(c.x, 1.9, c.z); return { x: s.x, y: s.y, on: s.on, left: c.life - c.t }; }));
@@ -420,6 +442,7 @@ export class Game {
     const sim = this.sim, b = sim.builder;
     for (const pv of this.world.padViews) {
       const p = sim.pads.find((q) => q.id === pv.id);
+      if (pv.t !== p.t) this.world.setPadType(pv, p.t);
       const u = pv.ringMat.uniforms;
       u.uLocked.value = p.open ? 0 : 1;
       u.uBuilt.value = p.tower ? 1 : 0;

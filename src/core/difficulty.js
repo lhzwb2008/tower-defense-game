@@ -7,7 +7,8 @@
 //   - elites and bosses drop chests with power-ups
 //   - hard only: bosses break towers too
 import { RNG } from './rng.js';
-import { ENEMIES, AFFIXES, AFFIX_ORDER } from './defs.js';
+import { ENEMIES, AFFIXES, AFFIX_ORDER, ELITE, CHIEF, TOWER_ORDER } from './defs.js';
+import { LEVELS } from './levels.js';
 
 export const DIFFS = {
   easy: {
@@ -49,14 +50,24 @@ export function nextChallenge(p, nLevels) {
 
 // Per-level HP multipliers applied on top of DIFFS[id].hp (written by tools/tune.mjs --diff).
 export const HP_TUNE = {
-  normal: { 1: 0.92, 2: 0.89, 3: 1.2, 4: 0.91, 5: 0.95, 6: 0.98, 7: 0.92, 8: 0.84, 9: 0.8, 10: 0.92 },
-  hard: { 1: 0.8, 2: 0.79, 3: 0.86, 4: 0.75, 5: 0.78, 6: 0.9, 7: 0.75, 8: 0.65, 9: 0.59, 10: 0.7 },
+  normal: { 1: 1.04, 2: 0.99, 3: 0.93, 4: 0.97, 5: 0.89, 6: 0.78, 7: 0.71, 8: 0.76, 9: 0.78, 10: 0.86 },
+  hard: { 1: 0.8, 2: 0.82, 3: 0.72, 4: 0.78, 5: 0.78, 6: 0.73, 7: 0.51, 8: 0.67, 9: 0.57, 10: 0.55 },
+};
+
+// Wave ramp inside every level (all difficulties): the later the wave, the more enemies (same group
+// duration, so they come denser), the more HP and the shorter the break before it. k = (wave position 0..1)^1.4,
+// so the first waves stay as authored and the last ones push hardest. Enemies added by the ramp share the
+// wave's gold (bountyMul), so the economy does not snowball into a pile of unspent gold for the final waves.
+// Authored bosses keep their HP; the per-level HP (levels.js hpScale, HP_TUNE) is tuned with the ramp on.
+export const RAMP = {
+  easy: { count: 0.3, hp: 0.2, prep: 0.2 },
+  normal: { count: 0.4, hp: 0.3, prep: 0.25 },
+  hard: { count: 0.5, hp: 0.35, prep: 0.3 },
 };
 
 export function applyDifficulty(L, id = 'easy') {
-  const D = DIFFS[id] || DIFFS.easy;
-  if (D.id === 'easy') return { ...L, diff: D, orig: L };
-  const rng = new RNG(L.id * 7919 + (D.id === 'hard' ? 2 : 1) * 104729);
+  const D = DIFFS[id] || DIFFS.easy, R = RAMP[D.id];
+  const rng = new RNG(L.id * 7919 + (D.id === 'hard' ? 2 : D.id === 'normal' ? 1 : 3) * 104729);
   const pool = AFFIX_ORDER.filter((a) => AFFIXES[a].lv <= L.id);
   const pickAffix = () => {
     const n = Math.min(D.affixN, pool.length);
@@ -65,24 +76,27 @@ export function applyDifficulty(L, id = 'easy') {
     return out;
   };
   const nPaths = L.paths.length;
+  const prep = Math.round(L.prep * D.prep);
   const waves = L.waves.map((W, wi) => {
+    const k = L.waves.length > 1 ? (wi / (L.waves.length - 1)) ** 1.4 : 0;
+    const more = 1 + R.count * k;
     const groups = [];
     let end = 0;
     for (const g of W.groups) {
       const def = ENEMIES[g.e];
       let n = g.n, gap = g.gap;
-      if (!def.boss && n >= 3) {
-        const n2 = Math.max(n, Math.round(n * D.count));
+      if (!def.boss && n >= 2) {
+        const n2 = Math.max(n, Math.round(n * D.count * more));
         gap = (gap * (n - 1)) / Math.max(1, n2 - 1); // same group duration, more enemies
         n = n2;
       }
       end = Math.max(end, g.at + gap * (n - 1));
-      let k = 0;
-      if (!def.boss && !g.elite && wi >= 1 && n >= 4) k = Math.floor(n * D.elite + rng.next());
-      if (k > 0 && k < n) {
+      let e = 0;
+      if (D.elite && !def.boss && !g.elite && wi >= 1 && n >= 4) e = Math.floor(n * D.elite + rng.next());
+      if (e > 0 && e < n) {
         const span = gap * (n - 1);
-        groups.push({ ...g, n: n - k, gap });
-        groups.push({ ...g, n: k, gap: Math.max(gap * 1.5, span / k), at: g.at + gap * 0.5 + rng.range(0, Math.min(span * 0.4, 4)), elite: true, affix: pickAffix() });
+        groups.push({ ...g, n: n - e, gap });
+        groups.push({ ...g, n: e, gap: Math.max(gap * 1.5, span / e), at: g.at + gap * 0.5 + rng.range(0, Math.min(span * 0.4, 4)), elite: true, affix: pickAffix() });
       } else groups.push({ ...g, n, gap, affix: null }); // authored elite swarms stay affix-free
     }
     // bomber squads (not in the first level, which only has arrow towers)
@@ -92,8 +106,58 @@ export function applyDifficulty(L, id = 'easy') {
         groups.push({ e: 'bomber', n: 1, gap: 1, at: +rng.range(1.5, Math.max(3, end * 0.75)).toFixed(1), p: (wi + j) % nPaths, air: null, elite: false, affix: null });
       }
     }
-    return { ...W, groups };
+    // prep: the break before this wave (the first one waits for the player)
+    return { ...W, groups, hpMul: +(1 + R.hp * k).toFixed(3), bountyMul: +(1 / Math.sqrt(more)).toFixed(3), prep: Math.max(6, Math.round(prep * (1 - R.prep * k))) };
   });
+  addChiefs(waves, D);
   const tune = HP_TUNE[D.id]?.[L.id] ?? 1;
-  return { ...L, orig: L, diff: D, hpScale: L.hpScale * D.hp * tune, prep: Math.round(L.prep * D.prep), waves };
+  return { ...L, orig: L, diff: D, hpScale: L.hpScale * D.hp * tune, prep, waves, pads: padOptions(L) };
+}
+
+// Tower choice on each build spot: the authored tower (the default) plus one alternative in levels 2-4 and
+// two from level 5, drawn from the towers met so far (gold mines are fixed). New towers still arrive one
+// level at a time, because only towers of this and earlier levels are offered. The bots keep the default.
+export function padOptions(L) {
+  const met = new Set();
+  for (const P of LEVELS) if (P.id <= L.id) for (const p of P.pads) if (p.t !== 'mine') met.add(p.t);
+  const pool = TOWER_ORDER.filter((t) => met.has(t));
+  const n = L.id >= 5 ? 3 : 2;
+  const rng = new RNG(L.id * 4241 + 17);
+  return L.pads.map((p) => {
+    if (p.t === 'mine') return { ...p, opts: [p.t] };
+    const alt = pool.filter((t) => t !== p.t);
+    for (let i = alt.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [alt[i], alt[j]] = [alt[j], alt[i]]; }
+    // the newest tower of the level stays on its authored spots, so it is not hidden behind a choice
+    return { ...p, opts: [p.t, ...alt.slice(0, n - 1)].filter((t, i, a) => a.indexOf(t) === i) };
+  });
+}
+
+// Bosses in every level (all difficulties): a mini boss in the middle wave (normal and hard: another at
+// three quarters), and a king as the final boss when the last wave has no authored boss (levels 5 and 10 do).
+// A chief is the strongest ground enemy of its wave, grown (CHIEF in defs.js); its HP is a fixed share of
+// the wave's HP, so it scales with the level by itself.
+const CHIEF_SKIP = new Set(['bomber']);
+function addChiefs(waves, D) {
+  const n = waves.length, last = n - 1;
+  const mids = [Math.round(last * 0.5)];
+  if (D.id !== 'easy' && n >= 8) mids.push(Math.round(last * 0.78));
+  const place = (wi, kind) => {
+    const W = waves[wi];
+    let hp = 0, end = 0, pick = null;
+    for (const g of W.groups) {
+      const def = ENEMIES[g.e];
+      if (def.boss) return; // an authored boss already owns this wave
+      hp += def.hp * g.n * (g.elite ? ELITE.hp : 1);
+      end = Math.max(end, g.at + g.gap * (g.n - 1));
+      if (!def.flying && !CHIEF_SKIP.has(g.e) && (!pick || def.hp > ENEMIES[pick.e].hp)) pick = g;
+    }
+    if (!pick) return;
+    const C = CHIEF[kind], def = ENEMIES[pick.e];
+    const hpX = Math.max(C.min, (hp * C.share) / def.hp);
+    // mini: mid-wave; king: after most of the wave is out, so it walks in behind its army
+    const at = +(kind === 'king' ? end * 0.72 : end * 0.45).toFixed(1);
+    W.groups.push({ e: pick.e, n: 1, gap: 1, at, p: pick.p, air: null, elite: false, affix: null, chief: kind, hpX: +hpX.toFixed(2) });
+  };
+  for (const wi of mids) if (wi > 0 && wi < last) place(wi, 'mini');
+  place(last, 'king');
 }

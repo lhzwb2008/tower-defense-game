@@ -12,6 +12,8 @@
     "sim": "node tools/sim-test.mjs",
     "e2e": "node tools/e2e-diff.mjs",
     "e2e:hints": "node tools/e2e-hints.mjs",
+    "e2e:play": "node tools/e2e-play.mjs",
+    "e2e:guide": "node tools/e2e-guide.mjs",
     "e2e:cloud": "node tools/e2e-cloud.mjs",
     "e2e:poki": "node tools/e2e-poki.mjs",
     "test:cloud": "node tools/cloud-test.mjs",

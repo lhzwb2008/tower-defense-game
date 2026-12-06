@@ -4,7 +4,7 @@ import { buildCreatureGeo, CREATURE_PARAMS, ENEMY_SCALE, buildHero } from './mod
 import { buildTower } from './models/towers.js';
 import { coinGeo, projectileGeo, chestGeo } from './models/props.js';
 import { creatureMat, vcMat, U } from './materials.js';
-import { TOWERS, ENEMIES } from '../core/defs.js';
+import { TOWERS, ENEMIES, CHIEF } from '../core/defs.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _up = new THREE.Vector3(0, 1, 0);
 const _c = new THREE.Color();
@@ -46,7 +46,7 @@ export class EnemyLayer {
     this.dying.push({ type: e.type, x: e.x, y: this.yOf(e), z: e.z, yaw: e.vyaw ?? Math.atan2(e.dx, e.dz), s: this.scaleOf(e), t: 0, elite: e.elite, ph: e.dist });
   }
   yOf(e) { return e.flying ? e.y : this.lay.heightAt(e.x, e.z); }
-  scaleOf(e) { return (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1); }
+  scaleOf(e) { return (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1) * (e.chief ? CHIEF[e.chief].size : 1); }
   update(dt, enemies, time) {
     const counts = new Map();
     for (const e of enemies) if (e.alive) counts.set(e.type, (counts.get(e.type) || 0) + 1);
@@ -77,7 +77,7 @@ export class EnemyLayer {
       a[i * 4 + 1] = e.flash;
       a[i * 4 + 2] = e.frozen > 0 ? 2 : e.slowT > 0 ? 1 : 0;
       a[i * 4 + 3] = e.burnT > 0 ? 1 : 0;
-      T.mesh.setColorAt(i, e.elite ? _c.setRGB(1.25, 1.05, 0.55) : _c.setRGB(1, 1, 1));
+      T.mesh.setColorAt(i, e.chief ? (e.chief === 'king' ? _c.setRGB(1.35, 0.75, 1.3) : _c.setRGB(1.3, 0.8, 0.7)) : e.elite ? _c.setRGB(1.25, 1.05, 0.55) : _c.setRGB(1, 1, 1));
     }
     for (let k = this.dying.length - 1; k >= 0; k--) {
       const d = this.dying[k];
@@ -146,7 +146,7 @@ export class HealthBars {
     let n = 0;
     const P = this.aPos.array, D = this.aDat.array;
     for (const e of enemies) {
-      if (!e.alive || e.hp >= e.maxHp - 0.01 || e.def.boss || n >= this.max) continue;
+      if (!e.alive || e.hp >= e.maxHp - 0.01 || e.big || n >= this.max) continue;
       const y = (e.flying ? e.y : lay.heightAt(e.x, e.z)) + e.def.h * (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1) + 0.3;
       P[n * 3] = e.x; P[n * 3 + 1] = y; P[n * 3 + 2] = e.z;
       D[n * 4] = Math.max(0, e.hp / e.maxHp);

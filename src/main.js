@@ -72,7 +72,13 @@ class App {
     window.addEventListener('pointerdown', () => this.audio.unlock(), { capture: true });
     window.addEventListener('touchstart', () => document.documentElement.classList.add('is-touch'), { capture: true, passive: true, once: true });
     if (isMobile()) document.documentElement.classList.add('is-touch');
-    this.input.bind('Space', () => this.game && this.game.state === 'play' && !this.paused && this.callWave());
+    // Space or Enter starts the next wave; right after a wave is cleared that also pays the biggest early bonus
+    const call = () => this.game && this.game.state === 'play' && !this.paused && this.callWave();
+    this.input.bind('Space', call);
+    this.input.bind('Enter', call);
+    this.input.bind('NumpadEnter', call);
+    // 1 / 2 / 3: which tower the empty spot nearby makes
+    for (let i = 0; i < 3; i++) for (const k of ['Digit', 'Numpad']) this.input.bind(k + (i + 1), () => this.game && this.game.state === 'play' && !this.paused && !this.game.demo && this.game.choose(i));
     this.input.bind('KeyP', () => this.togglePause());
     this.input.bind('Escape', () => this.togglePause());
     this.input.bind('KeyF', () => this.game && !this.paused && this.toggleSpeed());

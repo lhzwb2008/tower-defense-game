@@ -20,8 +20,9 @@ const write = argv.includes('--write');
 
 // share of lives the bot should keep, per level
 const RAMP = {
-  easy: { 1: 0.88, 2: 0.84, 3: 0.8, 4: 0.76, 5: 0.72, 6: 0.69, 7: 0.66, 8: 0.63, 9: 0.6, 10: 0.57 },
-  normal: { 1: 0.66, 2: 0.63, 3: 0.6, 4: 0.57, 5: 0.54, 6: 0.51, 7: 0.48, 8: 0.45, 9: 0.42, 10: 0.4 },
+  // with the in-level wave ramp and bosses (difficulty.js): early levels keep less than before, so they bite
+  easy: { 1: 0.85, 2: 0.79, 3: 0.75, 4: 0.72, 5: 0.69, 6: 0.66, 7: 0.63, 8: 0.6, 9: 0.58, 10: 0.55 },
+  normal: { 1: 0.58, 2: 0.55, 3: 0.53, 4: 0.51, 5: 0.49, 6: 0.47, 7: 0.45, 8: 0.43, 9: 0.41, 10: 0.39 },
   hard: { 1: 0.42, 2: 0.39, 3: 0.36, 4: 0.33, 5: 0.3, 6: 0.27, 7: 0.24, 8: 0.21, 9: 0.19, 10: 0.17 },
 }[diff];
 
@@ -47,7 +48,7 @@ function run(L0, scale, skill) {
 
 const levelsFile = new URL('../src/core/levels.js', import.meta.url);
 const diffFile = new URL('../src/core/difficulty.js', import.meta.url);
-let src = fs.readFileSync(diff === 'easy' ? levelsFile : diffFile, 'utf8');
+const patches = []; // applied to a fresh read at the end, so normal and hard can be tuned at the same time
 
 for (const L of LEVELS) {
   if (only.length && !only.includes(L.id)) continue;
@@ -69,13 +70,15 @@ for (const L of LEVELS) {
   if (write) {
     if (diff === 'easy') {
       const re = new RegExp(`(id: ${L.id}, name:[^\\n]*\\n[^\\n]*hpScale: )([\\d.]+)`);
-      if (!re.test(src)) throw new Error('cannot patch level ' + L.id);
-      src = src.replace(re, `$1${s}`);
+      patches.push([re, s]);
     } else {
       const re = new RegExp(`(  ${diff}: \\{[^\\n]*?[ {]${L.id}: )([\\d.]+)`);
-      if (!re.test(src)) throw new Error('cannot patch HP_TUNE ' + diff + ' ' + L.id);
-      src = src.replace(re, `$1${s}`);
+      patches.push([re, s]);
     }
   }
 }
-if (write) { fs.writeFileSync(diff === 'easy' ? levelsFile : diffFile, src); console.log(diff === 'easy' ? 'levels.js updated' : 'difficulty.js HP_TUNE updated'); }
+if (write) {
+  const file = diff === 'easy' ? levelsFile : diffFile;
+  let src = fs.readFileSync(file, 'utf8');
+  for (const [re, v] of patches) { if (!re.test(src)) throw new Error('cannot patch ' + re); src = src.replace(re, `$1${v}`); }
+  fs.writeFileSync(file, src); console.log(diff === 'easy' ? 'levels.js updated' : 'difficulty.js HP_TUNE updated'); }

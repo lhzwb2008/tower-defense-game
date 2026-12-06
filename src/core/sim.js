@@ -1,5 +1,5 @@
 // Headless game simulation. No DOM or three.js: the presenter reads state and drains `events`.
-import { TOWERS, ENEMIES, ELITE, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS } from './defs.js';
+import { TOWERS, ENEMIES, ELITE, CHIEF, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS } from './defs.js';
 import { buildLayout, PAD_R } from './layout.js';
 import { RNG } from './rng.js';
 
@@ -38,7 +38,7 @@ export class Sim {
     this.spawnQ = [];
     this.spawnI = 0;
     this.dwellTime = BUILD_DWELL - (pk.dwell || 0) * 0.35;
-    this.pads = L.pads.map((p, i) => ({ i, id: p.id, t: p.t, def: TOWERS[p.t], x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null }));
+    this.pads = L.pads.map((p, i) => ({ i, id: p.id, t: p.t, def: TOWERS[p.t], opts: p.opts || [p.t], x: p.x, z: p.z, u: p.u ?? null, open: p.u == null, tower: null }));
     this.builder = {
       x: L.start[0], z: L.start[1], vx: 0, vz: 0, dir: Math.PI, r: BUILDER.radius,
       speed: BUILDER.speed * (1 + (pk.speed || 0) * 0.08), magnet: BUILDER.magnet * (1 + (pk.magnet || 0) * 0.25),
@@ -54,6 +54,14 @@ export class Sim {
   emit(type, data = {}) { data.type = type; this.events.push(data); }
 
   // ---------------------------------------------------------------- actions
+  // pick which tower an empty build spot makes (pad.opts, difficulty.js padOptions); restarts the build timer
+  choose(pad, t) {
+    if (!pad || pad.tower || pad.t === t || !pad.opts.includes(t)) return false;
+    pad.t = t; pad.def = TOWERS[t];
+    if (this.builder.onPad === pad) this.builder.dwell = 0;
+    this.emit('choose', { pad });
+    return true;
+  }
   padAction(pad) {
     if (!pad || !pad.open) return null;
     if (pad.tower && pad.tower.broken) return { kind: 'repair', lv: pad.tower.lv, cost: 0 };
@@ -98,13 +106,13 @@ export class Sim {
     this.prepT = 0;
     this.spawnQ = [];
     for (const g of W.groups) for (let k = 0; k < g.n; k++) {
-      this.spawnQ.push({ t: this.time + 1.2 + g.at + k * g.gap, e: g.e, p: g.p, air: g.air, elite: g.elite, affix: g.affix });
+      this.spawnQ.push({ t: this.time + 1.2 + g.at + k * g.gap, e: g.e, p: g.p, air: g.air, elite: g.elite, affix: g.affix, chief: g.chief, hpX: g.hpX });
     }
     this.spawnQ.sort((a, b) => a.t - b.t);
     this.spawnI = 0;
     this.chestWave = false;
     for (const q of this.pads) if (!q.open && q.u === this.wave) { q.open = true; this.emit('unlock', { pad: q }); }
-    this.emit('wave', { n: this.wave, boss: W.groups.some((g) => ENEMIES[g.e].boss) });
+    this.emit('wave', { n: this.wave, boss: W.groups.some((g) => ENEMIES[g.e].boss || g.chief) });
   }
 
   // composition of the upcoming (or current) wave for the HUD
@@ -113,9 +121,9 @@ export class Sim {
     if (!W) return null;
     const m = new Map();
     for (const g of W.groups) {
-      const k = g.e + (g.elite ? '!' + (g.affix || []).join(',') : '');
+      const k = g.e + (g.elite ? '!' + (g.affix || []).join(',') : '') + (g.chief ? '*' + g.chief : '');
       const cur = m.get(k);
-      if (cur) cur.n += g.n; else m.set(k, { e: g.e, elite: !!g.elite, affix: g.elite ? g.affix || [] : [], n: g.n });
+      if (cur) cur.n += g.n; else m.set(k, { e: g.e, elite: !!g.elite, affix: g.elite ? g.affix || [] : [], n: g.n, chief: g.chief || null });
     }
     return [...m.values()];
   }
@@ -158,7 +166,7 @@ export class Sim {
       return;
     }
     this.phase = 'prep';
-    this.prepT = this.L.prep;
+    this.prepT = this.L.waves[this.wave]?.prep ?? this.L.prep; // the break before the next wave (difficulty.js ramp)
     if (W.bonus) { this.gold += W.bonus; this.stats.gold += W.bonus; }
     this.emit('waveClear', { n: this.wave, bonus: W.bonus });
   }
@@ -256,15 +264,18 @@ export class Sim {
     const def = ENEMIES[type];
     const elite = !!q.elite;
     const affixed = elite && q.affix && q.affix.length > 0;
-    const mul = this.L.hpScale * (1 + this.L.growth * Math.max(0, this.wave - 1)) * (elite ? (affixed ? ELITE.affixHp : ELITE.hp) : 1);
+    const W = this.L.waves[this.wave - 1]; // wave ramp from difficulty.js (authored bosses keep their HP)
+    const C = q.chief ? CHIEF[q.chief] : null; // a grown ordinary enemy acting as a boss (difficulty.js addChiefs)
+    const mul = this.L.hpScale * (1 + this.L.growth * Math.max(0, this.wave - 1)) * (elite ? (affixed ? ELITE.affixHp : ELITE.hp) : 1) * (C ? q.hpX : 1) * (def.boss ? 1 : W?.hpMul || 1);
     const path = def.flying ? (q.path || this.airPath(q)) : q.path || this.lay.paths[q.p || 0];
     const e = {
       id: this.nextId++, type, def, elite, hp: def.hp * mul, maxHp: def.hp * mul, mul, path, s: q.s || 0,
-      lane: def.boss ? 0 : q.lane ?? this.rng.range(-1, 1), x: 0, z: 0, y: 0, dx: 1, dz: 0,
-      speed: def.speed * (elite ? ELITE.speed : 1), armor: def.armor, mres: def.mres, flying: !!def.flying,
+      lane: def.boss || C ? 0 : q.lane ?? this.rng.range(-1, 1), x: 0, z: 0, y: 0, dx: 1, dz: 0,
+      speed: def.speed * (elite ? ELITE.speed : 1) * (C ? C.speed : 1), armor: def.armor, mres: def.mres, flying: !!def.flying,
       slow: 0, slowT: 0, burn: 0, burnT: 0, stunT: 0, frozen: 0, flash: 0, alive: true, dist: 0,
       abilityT: def.stomp ? def.stomp.every * 0.6 : def.summon ? def.summon.every * 0.5 : 0, healT: 0.5,
-      bounty: Math.round(def.bounty * (elite ? ELITE.bounty : 1)), phase: this.rng.range(0, 6.28),
+      chief: q.chief || null, big: !!(def.boss || C), lives: C ? C.lives : def.lives,
+      bounty: Math.max(1, Math.round(def.bounty * (elite ? ELITE.bounty : 1) * (C ? C.bounty : 1) * (def.boss ? 1 : W?.bountyMul || 1))), phase: this.rng.range(0, 6.28),
       affix: elite && q.affix && q.affix.length ? q.affix : null, shield: 0, maxShield: 0, regen: 0, unstop: false,
       bombCd: def.bomb ? 0.4 : 0, bombs: def.bomb ? def.bomb.n : 0, windup: 0, bombPad: null, breathT: BREATH.every * 0.6,
     };
@@ -414,9 +425,9 @@ export class Sim {
 
   leak(e) {
     e.alive = false; e.leaked = true;
-    this.lives = Math.max(0, this.lives - e.def.lives);
-    this.stats.leaks += e.def.lives;
-    this.emit('leak', { e, lives: e.def.lives });
+    this.lives = Math.max(0, this.lives - e.lives);
+    this.stats.leaks += e.lives;
+    this.emit('leak', { e, lives: e.lives });
     if (this.lives <= 0 && this.phase !== 'lost') {
       this.phase = 'lost';
       this.result = { win: false, stars: 0 };
@@ -448,8 +459,8 @@ export class Sim {
     this.stats.kills++;
     if (src && src.tower) src.tower.kills++;
     this.dropCoins(e.x, e.z, e.bounty, 'enemy');
-    if (this.D.chests && (e.def.boss || (e.elite && !this.chestWave && this.rng.chance(0.5)))) {
-      if (!e.def.boss) this.chestWave = true;
+    if (this.D.chests && (e.big || (e.elite && !this.chestWave && this.rng.chance(0.5)))) {
+      if (!e.big) this.chestWave = true;
       this.dropChest(e.x, e.z);
     }
     const sp = e.def.split;
@@ -653,7 +664,7 @@ export class Sim {
       if (!e.alive) continue;
       if ((e.x - pr.x) ** 2 + (e.z - pr.z) ** 2 > r2) continue;
       if (e.unstop) { this.hurt(e, st.dmg, 'magic', pr.src); continue; }
-      const boss = e.def.boss;
+      const boss = e.big;
       const sl = boss ? st.slow * 0.5 : st.slow;
       if (sl >= e.slow) { e.slow = sl; e.slowT = st.slowT; } else e.slowT = Math.max(e.slowT, st.slowT * 0.5);
       if (pr.freeze) { const ft = boss ? st.freezeT * 0.25 : st.freezeT; e.stunT = Math.max(e.stunT, ft); e.frozen = ft; }
@@ -670,7 +681,7 @@ export class Sim {
       if (d2 > r2) continue;
       const f = Math.sqrt(d2) < r * 0.5 ? 1 : 0.6;
       this.hurt(e, pr.dmg * f, 'phys', pr.src);
-      if (pr.stun && e.alive && !e.def.boss && !e.unstop) e.stunT = Math.max(e.stunT, pr.stun);
+      if (pr.stun && e.alive && !e.big && !e.unstop) e.stunT = Math.max(e.stunT, pr.stun);
     }
     this.emit('explode', { x: pr.tx, z: pr.tz, r });
   }
@@ -726,7 +737,7 @@ export class Sim {
     else if (buff === 'freeze') {
       for (const e of alive) {
         if (e.unstop) continue;
-        const ft = e.def.boss ? 1 : BUFFS.freeze.dur;
+        const ft = e.big ? 1 : BUFFS.freeze.dur;
         e.stunT = Math.max(e.stunT, ft); e.frozen = Math.max(e.frozen, ft);
         out.hits.push({ x: e.x, y: e.y, z: e.z, flying: e.flying, h: e.def.h });
       }
@@ -734,7 +745,7 @@ export class Sim {
     else if (buff === 'meteor') {
       for (const e of alive) {
         out.hits.push({ x: e.x, y: e.y, z: e.z, flying: e.flying, h: e.def.h });
-        this.hurt(e, e.maxHp * (e.def.boss ? 0.08 : 0.25), 'true', null);
+        this.hurt(e, e.maxHp * (e.big ? 0.08 : 0.25), 'true', null);
       }
     }
     this.emit('chestOpen', out);

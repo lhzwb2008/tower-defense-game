@@ -636,8 +636,17 @@ export class World {
       holo.position.y = 0.25;
       g.add(holo);
       this.scene.add(g);
-      this.padViews.push({ id: pd.id, g, ring, ringMat, holo, holoMat: hm, base: m });
+      this.padViews.push({ id: pd.id, t: pd.t, g, ring, ringMat, holo, holoMat: hm, base: m });
     }
+  }
+  // the player picked another tower for an empty spot: swap the hologram and the ring colour
+  setPadType(pv, t) {
+    const def = TOWERS[t];
+    for (const c of [...pv.holo.children]) pv.holo.remove(c);
+    for (const geo of towerGeometry(t, 0)) { this.disposables.push(geo); const m = new THREE.Mesh(geo, pv.holoMat); m.renderOrder = 4; pv.holo.add(m); }
+    pv.holoMat.uniforms.uColor.value.set(def.color);
+    pv.ringMat.uniforms.uColor.value.set(def.color);
+    pv.t = t;
   }
 
   // ---------------------------------------------------------------- flyer routes (subtle ground markers)

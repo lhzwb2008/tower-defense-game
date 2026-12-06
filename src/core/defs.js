@@ -97,6 +97,13 @@ export const ENEMIES = {
 };
 
 export const ELITE = { hp: 2.4, speed: 1.08, bounty: 2.5, affixHp: 1.9 };
+// Chiefs: a giant version of an ordinary enemy, placed by difficulty.js so every level has bosses.
+// mini = mid-level boss, king = the final boss of levels without an authored one.
+// share = its HP as a share of the HP of the rest of its wave; size = model scale; lives = castle lives on a leak.
+export const CHIEF = {
+  mini: { share: 0.15, min: 4, size: 1.7, speed: 0.85, lives: 2, bounty: 6 },
+  king: { share: 0.22, min: 6, size: 2.2, speed: 0.8, lives: 4, bounty: 12 },
+};
 
 // elite modifiers (normal / hard). `lv` = first level where the affix can appear.
 export const AFFIXES = {

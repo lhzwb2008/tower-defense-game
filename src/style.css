@@ -272,6 +272,16 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
 .ccost { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 900; font-size: 17px; color: #ffe066; }
 .cstats { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--dim); }
 .cstats em { color: var(--green); font-style: normal; font-weight: 800; }
+/* tower choice on an empty spot (ui.padCard) */
+.copts { display: flex; gap: 6px; }
+.copt { pointer-events: auto; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; border-radius: 10px; cursor: pointer;
+  font: 800 12px/1.1 var(--f); color: var(--txt); background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); }
+.copt span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.copt em { font-style: normal; color: var(--gold); font-size: 11px; }
+.copt kbd { padding: 2px 4px 1px; font-size: 10px; }
+.copt .pt.xs { width: 24px; height: 24px; flex: none; }
+.copt.on { background: linear-gradient(#ffe27a, #ffb21a); color: #3a1a00; border-color: #fff3c0; }
+.copt.on em { color: #6a3a00; }
 .cbar { position: relative; height: 22px; border-radius: 8px; background: rgba(0,0,0,.4); overflow: hidden; }
 .cbar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #ffcc33, #ff9a1a); }
 .cbar span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
