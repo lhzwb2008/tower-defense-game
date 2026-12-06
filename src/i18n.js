@@ -15,9 +15,9 @@ export const lang = () => cur;
 
 // [Chinese, English]
 const S = {
-  title: ['云海孤城 · Cloudhold', 'Cloudhold'],
-  'logo.1': ['云海', 'Cloud'],
-  'logo.2': ['孤城', 'hold'],
+  title: ['云屿守望 · Cloudhold', 'Cloudhold'],
+  'logo.1': ['云屿', 'Cloud'],
+  'logo.2': ['守望', 'hold'],
   tagline: ['CLOUDHOLD · 站定三秒，高塔拔地而起', 'STAND STILL · RAISE A TOWER'],
   list: ['、', ', '],
   on: ['开', 'On'],
@@ -153,6 +153,20 @@ const S = {
   'res.next': ['下一关', 'Next level'],
   'res.retry': ['再来一次', 'Try again'],
   'res.replay': ['重玩本关', 'Replay'],
+  // story endings (gfx/ending.js, ui.cinema)
+  'end.main.1': ['很久以前，云海上的每一座浮岛，都由城堡里的一颗晶石守护。', 'Long ago, every island floating on the sea of clouds was kept safe by a crystal in its castle.'],
+  'end.main.2': ['暗影巨龙想夺走所有晶石，带着怪物从云海深处杀了出来。', 'The Shadow Dragon wanted every crystal, and came up from the depths of the clouds with its monsters.'],
+  'end.main.3': ['小匠拿起扳手，从晨曦村口一路守到暗影王座，一座岛也没有丢。', 'Tinker picked up his wrench and held the line from Dawn Village to the Shadow Throne. Not one island fell.'],
+  'end.main.4': ['巨龙坠入云海，黑雾散去。十座浮岛的晶石，又一次亮了起来。', 'The dragon fell into the clouds and the dark mist lifted. The crystals of all ten islands shine again.'],
+  'end.main.fin': ['— 完 —', '— The End —'],
+  'end.xmas.1': ['平安夜，坎卜斯闯进雪夜工坊，抢走了所有的圣诞礼物。', 'On Christmas Eve, Krampus broke into the Snowy Workshop and stole every last present.'],
+  'end.xmas.2': ['小匠守住了工坊，把礼物一件一件夺了回来。', 'Tinker held the workshop and won the presents back, one by one.'],
+  'end.xmas.3': ['午夜钟声响起，驯鹿拉着装满礼物的雪橇出发了。', 'At the stroke of midnight, the reindeer set off with a sleigh full of presents.'],
+  'end.xmas.4': ['云海上的每一座浮岛，都亮起了圣诞的灯火。', 'Christmas lights came on across every island on the sea of clouds.'],
+  'end.xmas.title': ['圣诞快乐', 'Merry Christmas'],
+  'end.xmas.fin': ['云屿守望 · 圣诞特别篇', 'Cloudhold · Christmas Special'],
+  'end.thanks': ['感谢游玩', 'Thanks for playing'],
+  'end.skip': ['跳过', 'Skip'],
   'res.menu': ['主菜单', 'Menu'],
   'intro.diff': ['{d}难度', '{d} mode'],
   'intro.newTower': ['新防御塔', 'New tower'],

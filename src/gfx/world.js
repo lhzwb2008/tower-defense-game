@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { THEMES } from './themes.js';
 import { vcMat, swayMat, holoMat, U } from './materials.js';
+import { GeoBuilder } from './geo.js';
 import { castleGeo, castleFlagGeo, stallGeo, itemGeo, refreshGeo, coreGeo, portalGeo, padGeo, padRingGeo, treeGeo, rockGeo, bushGeo, flowerGeo, grassGeo, pebbleGeo, propGeo } from './models/props.js';
 import { towerGeometry } from './models/towers.js';
 import { TOWERS } from '../core/defs.js';
@@ -55,7 +56,7 @@ export class World {
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
-    const hemi = new THREE.HemisphereLight(C(T.hemi[0]), C(T.hemi[1]), T.hemi[2]);
+    const hemi = (this.hemi = new THREE.HemisphereLight(C(T.hemi[0]), C(T.hemi[1]), T.hemi[2]));
     this.scene.add(hemi);
     // small procedural environment for reflections on metal/coins
     const env = new THREE.Scene();
@@ -92,6 +93,7 @@ export class World {
     const tex = this.track(new THREE.CanvasTexture(cv));
     tex.colorSpace = THREE.SRGBColorSpace;
     this.scene.background = tex;
+    this.skyCanvas = cv; this.skyTex = tex;
     this.scene.fog = new THREE.Fog(C(T.fog), 40, 95);
   }
 
@@ -176,45 +178,97 @@ export class World {
     for (let i = nx - 2; i >= 0; i--) loop.push((nz - 1) * nx + i);
     for (let j = nz - 2; j > 0; j--) loop.push(j * nx);
     const cx = this.W / 2, cz = this.H / 2;
-    const rings = [0, -0.45, -1.3, -2.4, -3.7, -5.4];
-    const ins = [0, -0.18, -0.05, 0.45, 1.5, 3.4];
-    const cols = [C(T.grass[2]).multiplyScalar(0.85), C(T.cliff[0]), C(T.cliff[1]), C(T.cliff[0]).multiplyScalar(0.85), C(T.cliff[2]), C(T.cliff[2]).multiplyScalar(0.7)];
+    // The underside is a floating island's root: a rocky body that narrows with depth into a long point
+    // well above the cloud sea (buildClouds), in layered rock bands, rather than a shallow tray.
+    const depth = 10 + Math.min(this.W, this.H) * 0.4;
+    this.rootDepth = depth + 5;
+    const N = 20;
+    const prof = Array.from({ length: N + 1 }, (_, r) => {
+      const t = Math.pow(r / N, 1.3); // rings closer together under the rim, where the camera sees them
+      // a grass-and-soil lip, a steep rock wall under the rim, then a taper that speeds up into the root
+      const k = r === 0 ? 0 : r === 1 ? -0.015 : 0.03 + 0.94 * Math.pow(t, 1.1);
+      return { t, k, y: r === 0 ? 0 : r === 1 ? -0.35 : -0.9 - depth * Math.pow(t, 0.95) };
+    });
+    const grass = C(T.grass[2]).multiplyScalar(0.85), soil = C(T.dirt[1]).multiplyScalar(0.8);
+    const band = [C(T.cliff[0]), C(T.cliff[1]), C(T.cliff[0]).multiplyScalar(0.9), C(T.cliff[2]), C(T.cliff[1]).multiplyScalar(0.85)];
+    const colAt = (r, i, y) => {
+      if (r === 0) return grass;
+      if (r === 1) return soil;
+      // strata: bands follow height, wobbling around the island; darker toward the root
+      const n = fbm(i * 0.08, y * 0.3, lay.seed + 35, 2);
+      const c = band[Math.abs(Math.floor(-y * 0.55 + n * 2.2)) % band.length].clone();
+      return c.multiplyScalar(1 - 0.3 * Math.min(1, -y / depth));
+    };
     const pos = [], col = [];
     const pts = loop.map((k) => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]]);
     // dedupe consecutive identical points (rounded corners collapse several)
     const pl = [];
     for (const p of pts) { const q = pl[pl.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[2] - q[2]) > 0.05) pl.push(p); }
-    const ringPts = rings.map((y, r) => pl.map((p, i) => {
-      const dx = cx - p[0], dz = cz - p[2], d = Math.hypot(dx, dz) || 1;
-      const n = fbm(i * 0.21, r * 1.7, lay.seed + 31, 2);
-      const inset = ins[r] * (0.7 + n * 0.9);
-      const yy = r === 0 ? p[1] : y - n * 0.5 * r;
-      return [p[0] + (dx / d) * inset, yy, p[2] + (dz / d) * inset];
+    const ringPts = prof.map(({ t, k, y }, r) => pl.map((p, i) => {
+      const n = fbm(i * 0.17, r * 0.9, lay.seed + 31, 2), n2 = fbm(i * 0.6, r * 2.1, lay.seed + 37, 1);
+      const kk = r < 2 ? k : Math.min(0.97, k + (n - 0.5) * 0.22 * Math.sin(Math.PI * t) + (n2 - 0.5) * 0.05);
+      const yy = r === 0 ? p[1] : y - (r < 2 ? 0 : (n * 1.6 + n2 * 0.6) * Math.min(1, t * 3));
+      return [p[0] + (cx - p[0]) * kk, yy, p[2] + (cz - p[2]) * kk];
     }));
-    for (let r = 0; r < rings.length - 1; r++) {
+    for (let r = 0; r < N; r++) {
       const A = ringPts[r], B = ringPts[r + 1];
       for (let i = 0; i < pl.length; i++) {
         const i2 = (i + 1) % pl.length;
         const a = A[i], b = A[i2], c = B[i], d = B[i2];
         pos.push(...a, ...c, ...b, ...b, ...c, ...d);
-        const ca = cols[r], cb = cols[r + 1];
+        const ca = colAt(r, i, a[1]), cb = colAt(r + 1, i, c[1]);
         const f = 0.9 + fbm(i * 0.5, r, lay.seed + 33, 1) * 0.2;
         for (const cc of [ca, cb, ca, ca, cb, cb]) col.push(cc.r * f, cc.g * f, cc.b * f);
       }
     }
-    // bottom cap (fan to a hanging tip)
-    const last = ringPts[ringPts.length - 1];
-    const tip = [cx, -8.5, cz];
+    // the root's point
+    const last = ringPts[N];
+    const tip = [cx + (fbm(1, 2, lay.seed, 1) - 0.5) * 3, -depth - 5, cz + (fbm(3, 4, lay.seed, 1) - 0.5) * 2];
     for (let i = 0; i < last.length; i++) {
       const i2 = (i + 1) % last.length;
       pos.push(...last[i], ...tip, ...last[i2]);
-      const cc = cols[5];
-      for (let k = 0; k < 3; k++) col.push(cc.r * 0.8, cc.g * 0.8, cc.b * 0.8);
+      const cc = band[3].clone().multiplyScalar(0.45);
+      for (let k = 0; k < 3; k++) col.push(cc.r, cc.g, cc.b);
     }
+    // hanging rock spikes under the body, and roots dangling from the rim
+    const hang = new GeoBuilder(), hr = new RNG(lay.seed + 91);
+    const nSpike = 6 + Math.round(pl.length / 60);
+    for (let k = 0; k < nSpike; k++) {
+      const r = Math.round(hr.range(N * 0.35, N * 0.8)), i = hr.int(0, pl.length - 1), p = ringPts[r][i];
+      const len = hr.range(2.5, 6.5) * (1 - r / N + 0.4), rad = hr.range(0.7, 1.8) * (1 - r / N + 0.3);
+      // pulled a little under the body so the spike grows out of the rock
+      const x = p[0] + (cx - p[0]) * 0.08, z = p[2] + (cz - p[2]) * 0.08;
+      hang.cone(rad, len, 6, { at: [x, p[1] - len / 2 + 0.4, z], rot: [PI, hr.range(0, 3), 0], color: band[hr.int(0, band.length - 1)].clone().multiplyScalar(0.55).getHex(), grad: 0.3 });
+    }
+    // tree roots coming out of the lower body and trailing below the point, the island's "root"
+    const root = C(T.trunk).multiplyScalar(0.8);
+    for (let k = 0; k < 7; k++) {
+      const r = Math.round(hr.range(N * 0.6, N * 0.92)), i = hr.int(0, pl.length - 1), p = ringPts[r][i];
+      const len = hr.range(3, 6.5), th = hr.range(0.12, 0.22), lean = hr.range(0.15, 0.4), a = hr.range(0, 6.28);
+      hang.cone(th, len, 5, { at: [p[0] + Math.cos(a) * lean * len * 0.4, p[1] - len / 2 + 0.3, p[2] + Math.sin(a) * lean * len * 0.4],
+        rot: [PI + Math.sin(a) * lean, 0, -Math.cos(a) * lean], color: root.getHex() });
+    }
+    // ivy hanging over the rim (icicles on snow, nothing on lava)
+    const ivy = C(T.leaf[2]).multiplyScalar(0.85), ivy2 = C(T.leaf[0]);
+    const ice = T.snowCap ? C('#dfeaf6') : null;
+    for (let i = 0; i < pl.length; i += 3) {
+      if (T.lava || hr.next() > (ice ? 0.45 : 0.2)) continue;
+      const p = ringPts[2][i], q = [p[0] + (p[0] - cx) * 0.006, p[1], p[2] + (p[2] - cz) * 0.006];
+      if (ice) { const len = hr.range(0.4, 1.3); hang.cone(0.09, len, 4, { at: [q[0], q[1] - len / 2 + 0.25, q[2]], rot: [PI, 0, 0], color: ice.getHex() }); continue; }
+      const len = hr.range(0.9, 2.6);
+      hang.cyl(0.06, 0.09, len, 4, { at: [q[0], q[1] - len / 2 + 0.3, q[2]], rot: [hr.range(-0.08, 0.08), 0, hr.range(-0.08, 0.08)], color: ivy.getHex() });
+      for (let l = 0; l < 2; l++) hang.sphere(hr.range(0.16, 0.24), 5, 4, { at: [q[0], q[1] + 0.2 - len * (0.35 + l * 0.6), q[2]], color: (l % 2 ? ivy : ivy2).getHex() });
+    }
+    const hangGeo = this.track(hang.build());
+    const hm = new THREE.Mesh(hangGeo, this.track(vcMat({ rough: 1, flat: true })));
+    this.scene.add(hm);
     const geo = this.track(new THREE.BufferGeometry());
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute('aEmit', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1));
+    // a faint self-light that grows toward the root: its faces look down, away from the sun, and went black
+    const em = new Float32Array(pos.length / 3);
+    for (let v = 0; v < em.length; v++) em[v] = 0.045 * Math.min(1, Math.max(0, -pos[v * 3 + 1] - 0.6) / 4);
+    geo.setAttribute('aEmit', new THREE.Float32BufferAttribute(em, 1));
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, this.track(vcMat({ rough: 1, flat: true, side: THREE.DoubleSide })));
     m.receiveShadow = false;
@@ -397,7 +451,7 @@ export class World {
     const T = this.theme;
     const geo = this.track(new THREE.PlaneGeometry(420, 420, 1, 1));
     geo.rotateX(-PI / 2);
-    const mat = this.track(new THREE.ShaderMaterial({
+    const mat = (this.cloudMat = this.track(new THREE.ShaderMaterial({
       uniforms: { uTime: U.time, uA: { value: C(T.cloud[0]) }, uB: { value: C(T.cloud[1]) }, uFog: { value: C(T.fog) }, uCenter: { value: new THREE.Vector2(this.W / 2, this.H / 2) } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `
@@ -420,9 +474,9 @@ export class World {
           gl_FragColor = vec4(col, 1.0);
         }`,
       depthWrite: true, fog: false,
-    }));
+    })));
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(this.W / 2, -11, this.H / 2);
+    m.position.set(this.W / 2, -(this.rootDepth || 10) - 9, this.H / 2); // below the island's root point
     m.renderOrder = -1;
     this.scene.add(m);
   }
@@ -714,6 +768,11 @@ export class World {
       return { ...v, c, m, id: null };
     });
     this.shopView = { stall, cells };
+  }
+  // story ending: no choice circles, shop circles or badges in the shot
+  hideMarkers() {
+    for (const v of this.padViews || []) for (const c of v.cells || []) c.g.visible = false;
+    if (this.shopView) for (const c of this.shopView.cells) c.g.visible = false;
   }
   // the stock changed: show what each circle sells (sold: no model, grey ring)
   setShopItem(cv, id) {

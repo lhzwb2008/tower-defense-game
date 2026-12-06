@@ -1,8 +1,8 @@
-# 云海孤城 cloud saves (server/api.mjs from the tower-defense-game repo, installed by scripts/deploy.sh).
+# 云屿守望 cloud saves (server/api.mjs from the tower-defense-game repo, installed by scripts/deploy.sh).
 # One JSON file per player in /var/lib/cloudhold/users (systemd keeps it at /var/lib/private/cloudhold).
 # Caddy proxies /api/* of the game sites to 127.0.0.1:8791.
 [Unit]
-Description=Cloudhold (云海孤城) cloud saves
+Description=Cloudhold (云屿守望) cloud saves
 After=network.target
 
 [Service]

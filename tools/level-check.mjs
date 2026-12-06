@@ -1,5 +1,6 @@
 // Validates level geometry and dumps JSON for the PNG preview (tools/level-preview.py).
-import { LEVELS } from '../src/core/levels.js';
+import { LEVELS, SPECIALS } from '../src/core/levels.js';
+import { padOptions, routeReach, REACH_MIN } from '../src/core/difficulty.js';
 import { Path } from '../src/core/path.js';
 import { TOWERS, ENEMIES } from '../src/core/defs.js';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ const out = [];
 let problems = 0;
 const warn = (lv, msg) => { problems++; console.log(`  [L${lv.id}] ${msg}`); };
 
-for (const L of LEVELS) {
+for (const L of [...LEVELS, ...SPECIALS]) {
   console.log(`L${L.id} ${L.name}  ${L.size.join('x')}  waves=${L.waves.length}`);
   const [W, H] = L.size;
   const paths = L.paths.map((p) => new Path(p.pts, { width: p.w ?? 1.9 }));
@@ -36,6 +37,12 @@ for (const L of LEVELS) {
       console.log(`    pad ${p.id} ${p.t.padEnd(8)} u=${String(p.u ?? '-').padEnd(2)} dist=${dmin.toFixed(1)} cover=${cov.toFixed(1)}${acov ? ' air=' + acov.toFixed(1) : ''}`);
       if (cov + acov < 4) warn(L, `pad ${p.id} covers little route (${cov.toFixed(1)})`);
     }
+  }
+  // every tower a spot offers must reach the route from it
+  const reach = routeReach(L);
+  for (const p of padOptions(L)) for (const t of p.opts) {
+    if (TOWERS[t].kind === 'mine' || t === p.t) continue;
+    if (reach(p.x, p.z, t) < REACH_MIN) warn(L, `pad ${p.id} offers ${t} out of reach`);
   }
   for (const lk of L.lakes || []) {
     for (const path of paths) { const d = path.closest(lk[0], lk[1]).d; if (d < lk[2] + 1.3) warn(L, `lake at ${lk} too close to path (${d.toFixed(2)})`); }

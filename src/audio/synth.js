@@ -164,6 +164,21 @@ export const SFX = {
     lp(x, 4000);
     return normalize(reverb(x, 0.35, 1.3), 0.85);
   },
+  // a firework: a soft thump, a bright crack and a tail of crackles
+  firework() {
+    const x = buf(1.6);
+    tone(x, 0, 0.5, 90, { d: 0.18, slide: -1.4, vol: 0.7 });
+    const cr = buf(0.12); noise(cr, 0, 0.1, { a: 0.001, d: 0.025, vol: 1 }); hp(cr, 1800); mix(x, cr, 0.0);
+    for (let k = 0; k < 22; k++) { const c = buf(0.03); noise(c, 0, 0.025, { a: 0.0005, d: 0.006, vol: 0.25 + Math.abs(rnd()) * 0.35 }); hp(c, 5000); mix(x, c, 0.18 + Math.abs(rnd()) * 1.1); }
+    return normalize(reverb(x, 0.4, 1.4), 0.6);
+  },
+  // the crystal's light pillar going up: a rising shimmer
+  pillar() {
+    const x = buf(3.2);
+    for (const [m, v] of [[72, 0.25], [79, 0.2], [84, 0.16], [91, 0.1]]) tone(x, 0, 2.8, N(m), { type: 'sine', a: 0.4, d: 1.4, vol: v, slide: 0.15, vib: 0.01, vibF: 7 });
+    const sh = buf(3); noise(sh, 0, 2.8, { a: 0.8, d: 0.9, vol: 0.3 }); hp(sh, 6000); mix(x, sh, 0);
+    return normalize(reverb(x, 0.5, 1.6), 0.6);
+  },
   defeat() {
     const x = buf(3.5);
     [[67, 0], [63, 0.5], [60, 1.0], [55, 1.6]].forEach(([m, t]) => tone(x, t, 1.4, N(m), { type: 'saw', a: 0.05, d: 0.6, vol: 0.35, vib: 0.006 }));
@@ -317,3 +332,80 @@ function jingle(bpm, battle) {
 }
 export function musicXmasCalm() { return jingle(104, false); }
 export function musicXmasBattle() { return jingle(150, true); }
+
+// ---------------------------------------------------------------- endings (campaign finale, Christmas)
+// Finale: an original theme in C over strings, harp and bells, rising into a full last chord.
+export function musicEnding() {
+  const bpm = 84, beat = 60 / bpm, bars = 8, sec = bars * 4 * beat + 4;
+  const [L, R] = stereo(sec + 3);
+  const prog = [[48, 55, 64], [43, 55, 62], [45, 57, 64], [41, 57, 65], [48, 55, 64], [41, 57, 65], [43, 55, 62], [48, 55, 64]]; // C G Am F C F G C
+  const mel = [[[64, 1], [67, 1], [72, 2]], [[71, 1.5], [69, 0.5], [67, 2]], [[69, 1], [72, 1], [76, 2]], [[74, 1], [72, 1], [69, 2]],
+    [[67, 1], [72, 1], [76, 1.5], [74, 0.5]], [[77, 2], [76, 1], [74, 1]], [[74, 1], [76, 0.5], [74, 0.5], [71, 1], [67, 1]], [[72, 4]]];
+  for (let bar = 0; bar < bars; bar++) {
+    const ch = prog[bar], t0 = bar * 4 * beat, last = bar === bars - 1;
+    const pad = buf(4 * beat + (last ? 5 : 0.6));
+    for (const m of ch) for (const o of [0, 12]) tone(pad, 0, 4 * beat + (last ? 4.5 : 0.5), N(m + o), { type: 'saw', a: 0.35, d: last ? 3.5 : 2.6, vol: o ? 0.035 : 0.06, vib: 0.004 });
+    lp(pad, last ? 2400 : 1500);
+    pan(L, R, pad, t0, 0, 1);
+    const harp = buf(4 * beat + 1.5);
+    if (!last) for (let k = 0; k < 8; k++) pluck(harp, k * beat * 0.5, N(ch[k % 3] + 12 + (k >= 3 && k < 6 ? 12 : 0)), 1.2, 0.22, 0.6);
+    else for (let k = 0; k < 6; k++) pluck(harp, k * 0.07, N([48, 55, 60, 64, 67, 72][k] + 12), 3, 0.25, 0.6);
+    pan(L, R, harp, t0, bar % 2 ? 0.35 : -0.35, 1);
+    const ld = buf(4 * beat + 3);
+    let at = 0;
+    for (const [m, d] of mel[bar]) {
+      const dd = last ? 4.2 : d * beat;
+      tone(ld, at, dd + 0.3, N(m), { type: 'tri', a: 0.05, d: last ? 2.5 : Math.max(0.5, dd * 0.9), vol: 0.2, vib: 0.006 });
+      bell(ld, at, N(m + 12), 0.08, 0.6);
+      at += d * beat;
+    }
+    pan(L, R, ld, t0, 0.1, 1);
+    const bass = buf(4 * beat + 1);
+    tone(bass, 0, 4 * beat + (last ? 0.8 : 0), N(ch[0] - 12), { type: 'tri', a: 0.03, d: 1.6, vol: 0.32 });
+    pan(L, R, bass, t0, 0, 1);
+    // soft timpani on each bar, a roll into the last one
+    const dr = buf(4 * beat + 2);
+    tone(dr, 0, 1.2, N(ch[0] - 24), { d: 0.5, vol: bar ? 0.35 : 0.5, slide: -0.1 });
+    if (bar === bars - 2) for (let k = 0; k < 8; k++) tone(dr, 3 * beat + k * beat * 0.125, 0.3, N(36), { d: 0.12, vol: 0.12 + k * 0.03 });
+    if (last) { const cy = buf(3); noise(cy, 0, 2.8, { a: 0.01, d: 0.9, vol: 0.35 }); hp(cy, 5000); mix(dr, cy, 0); }
+    pan(L, R, dr, t0, 0, 1);
+  }
+  const outL = reverb(L, 0.34, 1.4), outR = reverb(R, 0.34, 1.45);
+  normLoop(outL, outR, 0.6);
+  return [outL.slice(0, Math.floor(sec * SR)), outR.slice(0, Math.floor(sec * SR))];
+}
+// Christmas ending: "Silent Night" (Franz Xaver Gruber, 1818, public domain) on a music box with strings and
+// sleigh bells: its first eight bars and the closing four, in C, 3/4.
+const SILENT = [
+  [[67, 1.5], [69, 0.5], [67, 1]], [[64, 3]], [[67, 1.5], [69, 0.5], [67, 1]], [[64, 3]],
+  [[74, 2], [74, 1]], [[71, 3]], [[72, 2], [72, 1]], [[67, 3]],
+  [[72, 1.5], [67, 0.5], [64, 1]], [[67, 1.5], [65, 0.5], [62, 1]], [[60, 3]], [[60, 3]],
+];
+const SCH = ['C', 'C', 'C', 'C', 'G', 'G', 'C', 'C', 'C', 'G', 'C', 'C'];
+export function musicXmasEnding() {
+  const bpm = 96, beat = 60 / bpm, bars = SILENT.length, sec = bars * 3 * beat + 3;
+  const [L, R] = stereo(sec + 3);
+  for (let bar = 0; bar < bars; bar++) {
+    const t0 = bar * 3 * beat, ch = JCH[SCH[bar]], last = bar >= bars - 2;
+    const mel = buf(3 * beat + 3);
+    let at = 0;
+    for (const [m, d] of SILENT[bar]) { bell(mel, at, N(m + 12), 0.28, 0.9); tone(mel, at, d * beat + 0.2, N(m), { type: 'sine', a: 0.04, d: d * beat, vol: 0.12, vib: 0.005 }); at += d * beat; }
+    pan(L, R, mel, t0, 0.1, 1);
+    const acc = buf(3 * beat + 1.5);
+    if (bar < bars - 1) {
+      tone(acc, 0, 3 * beat, N(ch[0] - 24), { type: 'tri', a: 0.02, d: 1.2, vol: 0.3 });
+      for (let k = 1; k < 3; k++) for (const m of ch) pluck(acc, k * beat, N(m), 0.8, 0.1, 0.5);
+    }
+    pan(L, R, acc, t0, bar % 2 ? 0.25 : -0.25, 1);
+    const pad = buf(3 * beat + (last ? 3.5 : 0.6));
+    for (const m of ch) tone(pad, 0, 3 * beat + (last ? 3 : 0.5), N(m - 12), { type: 'tri', a: 0.5, d: 2.5, vol: 0.08, vib: 0.003 });
+    lp(pad, 1000);
+    pan(L, R, pad, t0, 0, 1);
+    const dr = buf(3 * beat + 0.4);
+    for (let k = 0; k < 3; k++) if (bar < bars - 1) sleigh(dr, k * beat, k ? 0.07 : 0.11);
+    pan(L, R, dr, t0, 0.3, 1);
+  }
+  const outL = reverb(L, 0.38, 1.5), outR = reverb(R, 0.38, 1.55);
+  normLoop(outL, outR, 0.55);
+  return [outL.slice(0, Math.floor(sec * SR)), outR.slice(0, Math.floor(sec * SR))];
+}

@@ -73,7 +73,7 @@ export class UI {
     const code = e.code === 'NumpadEnter' ? 'Enter' : e.code;
     // a button focused with Tab presses itself
     if ((code === 'Enter' || code === 'Space') && t && t.closest('button') && this.screen && this.screen.contains(t)) return;
-    const skip = code === 'Enter' && this.introSkip, f = skip || this.screen?.keys?.[code];
+    const skip = (code === 'Enter' && this.introSkip) || ((code === 'Enter' || code === 'Escape') && this.cineSkip), f = skip || this.screen?.keys?.[code];
     if (!f) return;
     e.preventDefault();
     e.stopPropagation();
@@ -441,6 +441,43 @@ export class UI {
     el.addEventListener('pointerdown', close);
     setTimeout(close, cards ? 6500 : 3000);
     return close;
+  }
+
+  // story ending overlay (gfx/ending.js): letterbox bars, one caption at a time, then the closing card.
+  // Skip with its button, Enter or Esc. Returns { line(i), fin(), close() }.
+  cinema(kind, onSkip) {
+    const el = h('div', `cinema ${kind}`);
+    const title = kind === 'xmas'
+      ? `<div class="cn-title xm">${t('end.xmas.title')}</div><b>${t('end.xmas.fin')}</b>`
+      : `<div class="logo"><span class="l1">${t('logo.1')}</span><span class="l2">${t('logo.2')}</span></div><b>${t('end.main.fin')}</b>`;
+    el.innerHTML = `<i class="cn-bar top"></i><i class="cn-bar bot"></i><div class="cn-cap"></div>
+      <div class="cn-fin">${title}<small>${t('end.thanks')}</small><em>design by wenbo</em></div>
+      <button class="btn sm ghost cn-skip">${t('end.skip')}<kbd>Enter</kbd></button><div class="cn-curtain"></div>`;
+    this.root.append(el);
+    requestAnimationFrame(() => el.classList.add('in'));
+    const cap = el.querySelector('.cn-cap');
+    let closed = false;
+    const skip = () => { if (!closed) onSkip(); };
+    el.querySelector('.cn-skip').addEventListener('click', skip);
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.cineSkip = skip;
+    return {
+      line: (i) => {
+        const old = cap.querySelector('p');
+        if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 600); }
+        const p = h('p', '', t(`end.${kind}.${i + 1}`));
+        cap.append(p);
+        requestAnimationFrame(() => requestAnimationFrame(() => p.classList.add('in')));
+      },
+      fin: () => { cap.querySelector('p')?.classList.add('out'); el.classList.add('fin'); },
+      close: () => {
+        if (closed) return;
+        closed = true;
+        if (this.cineSkip === skip) this.cineSkip = null;
+        el.classList.add('out');
+        setTimeout(() => el.remove(), 700);
+      },
+    };
   }
 
   // ---------------------------------------------------------------- feedback

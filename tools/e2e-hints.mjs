@@ -102,6 +102,9 @@ try {
   // ------------------------------------------------ last level: Enter goes to the menu
   const Z = await open(DESKTOP, '?level=10&skipIntro=1');
   await end(Z, true);
+  // it ends the story first: Enter twice skips the ending
+  await Z.waitForFunction(() => __app.game.ending, { timeout: 8000 }).catch(() => {});
+  await Z.keyboard.press('Enter'); await sleep(300); await Z.keyboard.press('Enter');
   await resultShown(Z);
   check('last level: Enter on menu', JSON.stringify(await buttons(Z)) === '[["restart","R"],["quit","Enter"]]', JSON.stringify(await buttons(Z)));
   await Z.keyboard.press('Enter');

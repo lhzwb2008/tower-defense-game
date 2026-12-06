@@ -7,6 +7,7 @@ import { LEVELS } from './core/levels.js';
 import { DIFFS, nextChallenge } from './core/difficulty.js';
 import { World } from './gfx/world.js';
 import { FX } from './gfx/fx.js';
+import { EndingScene, ENDING } from './gfx/ending.js';
 import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLayer, HeroView, TowerViews, RangeRing } from './gfx/layers.js';
 import { U } from './gfx/materials.js';
 import { levelNews } from './ui/ui.js';
@@ -506,6 +507,7 @@ export class Game {
     });
     if (vdt > 0) this.towers.update(sdt, t, this.fx);
     this.updatePads(vdt);
+    if (this.ending) this.world.hideMarkers();
     // status particles on enemies
     if (vdt > 0) for (const e of sim.enemies) {
       if (!e.alive) continue;
@@ -527,6 +529,7 @@ export class Game {
     // camera
     if (this.demo) this.orbitCam(dt);
     else if (this.state === 'intro') this.introCam(dt);
+    else if (this.ending) this.updateEnding(dt);
     else {
       if (this.camLock) rig.target.set(this.camLock[0], 0, this.camLock[1]);
       else if (this.spot) {
@@ -694,20 +697,56 @@ export class Game {
       newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id, !!this.L.special);
       // nudge toward the next difficulty after a clean clear, once the same invitation shows on the menu
       if (r.stars === 3 && app.save.diff === this.D.id && !this.L.special) nextDiff = nextChallenge(app.save.d, LEVELS.length)?.id || null;
-      this.hero.cheer = 3; this.audio.music(null); setTimeout(() => this.audio.play('victory'), 300);
+      this.hero.cheer = 3; this.audio.music(null);
+      if (!this.endingKind()) setTimeout(() => this.audio.play('victory'), 300);
     }
     else { this.audio.music(null); this.audio.play('defeat'); }
     const worst = Object.entries(this.leaksBy).sort((a, b) => b[1] - a[1])[0]?.[0];
     const TIPS = ['knight', 'warden', 'wolf', 'bat', 'beetle', 'ogre', 'golem', 'dragon', 'shaman', 'splitter', 'bomber'];
     let tip = t(TIPS.includes(worst) ? 'tip.' + worst : 'tip.default');
     if (!r.win && sim.stats.broken >= 4 && sim.stats.repairs < sim.stats.broken * 0.7) tip = t('tip.repair');
-    setTimeout(() => {
+    const show = () => {
+      if (this.disposed) return;
       app.ui.hudShow(false);
       app.ui.result({ win: r.win, stars: r.stars, level: this.L, stats: sim.stats, lives: sim.lives, maxLives: sim.maxLives, time: `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, newBest, tip, nextDiff });
-    }, r.win ? 1800 : 1400);
+    };
+    const kind = r.win && this.endingKind();
+    if (kind) setTimeout(() => this.startEnding(kind, show), 1300);
+    else setTimeout(show, r.win ? 1800 : 1400);
+  }
+
+  // ---------------------------------------------------------------- story endings (gfx/ending.js)
+  // the campaign's last level and the Christmas level close the story, then show the result panel
+  endingKind() {
+    if (this.demo || this.L.tutorial) return null;
+    if (this.L.special === 'xmas') return 'xmas';
+    return !this.L.special && this.L.id === LEVELS.length ? 'main' : null;
+  }
+  startEnding(kind, show) {
+    if (this.disposed) return;
+    const ui = this.ui;
+    ui.hudShow(false); ui.hint(null); ui.marker(0, 0, false);
+    this.audio.music(kind === 'xmas' ? 'xmasEnding' : 'ending');
+    this.ending = new EndingScene({ world: this.world, fx: this.fx, rig: this.rig, grade: this.app.gfx.grade, hero: this.hero, builder: this.sim.builder, kind,
+      sound: (name, vol) => this.audio.play(name, { vol }) });
+    this.endShow = show;
+    this.endLine = -1;
+    this.cine = ui.cinema(kind, () => this.skipEnding());
+  }
+  skipEnding() { if (this.ending && !this.ending.done) this.ending.skip(); }
+  updateEnding(dt) {
+    const E = this.ending;
+    E.update(dt);
+    if (!this.cine) return;
+    while (this.endLine + 1 < ENDING.lines.length && E.t >= ENDING.lines[this.endLine + 1] && E.t < ENDING.fin) this.cine.line(++this.endLine);
+    if (E.t >= ENDING.fin && !this.endFin) { this.endFin = true; this.cine.fin(); }
+    if (E.done) { this.cine.close(); this.cine = null; this.endShow(); }
   }
 
   dispose() {
+    this.disposed = true;
+    if (this.cine) { this.cine.close(); this.cine = null; }
+    if (this.ending) { this.ending.dispose(); this.ending = null; }
     // torn down mid-intro: drop the overlay now, and keep its late onDone from showing the HUD
     if (this.closeIntro) { const close = this.closeIntro; this.closeIntro = null; this.state = 'disposed'; close(); }
     this.world.dispose();

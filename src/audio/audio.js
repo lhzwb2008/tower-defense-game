@@ -1,6 +1,7 @@
 // WebAudio playback: generated buffers, per-sound throttling, simple stereo/distance placement, music crossfade.
-import { SR, SFX, musicCalm, musicBattle, musicXmasCalm, musicXmasBattle } from './synth.js';
+import { SR, SFX, musicCalm, musicBattle, musicXmasCalm, musicXmasBattle, musicEnding, musicXmasEnding } from './synth.js';
 
+const ONCE = new Set(['ending', 'xmasEnding']);
 const LIMITS = { bow: [0.045, 4], hit: [0.035, 4], hitMetal: [0.05, 3], pop: [0.03, 5], coin: [0.03, 6], zap: [0.06, 3], cannon: [0.08, 3], frost: [0.07, 3], ballista: [0.08, 2], flame: [0.12, 2], tink: [0.05, 2], tick: [0.05, 2], spawn: [0.15, 2], mine: [0.1, 2], whoosh: [0.06, 2], fuse: [0.25, 2], crash: [0.12, 2] };
 
 export class AudioSys {
@@ -57,7 +58,7 @@ export class AudioSys {
 
   // Synthesize everything in a worker; fall back to the main thread (yielding between sounds) if workers fail.
   generate(onProgress) {
-    const total = Object.keys(SFX).length + 4;
+    const total = Object.keys(SFX).length + 6;
     let done = 0;
     // a track starts as soon as it is ready (the Christmas tracks come last and need not hold up the others)
     const got = (name, chans) => { this.raw[name] = chans.length === 1 ? chans[0] : chans; this.toBuffer(name); onProgress && onProgress(++done / total, name); if (this.wantTrack === name && this.buffers[name]) this.music(name); };
@@ -83,7 +84,9 @@ export class AudioSys {
     if (!this.raw.calm) got('calm', musicCalm()); await tick();
     if (!this.raw.battle) got('battle', musicBattle()); await tick();
     if (!this.raw.xmasCalm) got('xmasCalm', musicXmasCalm()); await tick();
-    if (!this.raw.xmasBattle) got('xmasBattle', musicXmasBattle());
+    if (!this.raw.xmasBattle) got('xmasBattle', musicXmasBattle()); await tick();
+    if (!this.raw.ending) got('ending', musicEnding()); await tick();
+    if (!this.raw.xmasEnding) got('xmasEnding', musicXmasEnding());
   }
 
   play(name, o = {}) {
@@ -128,7 +131,7 @@ export class AudioSys {
     if (!name || !this.buffers[name]) return;
     const src = c.createBufferSource();
     src.buffer = this.buffers[name];
-    src.loop = true;
+    src.loop = !ONCE.has(name); // the endings play once
     const g = c.createGain();
     g.gain.setValueAtTime(0, now);
     g.gain.linearRampToValueAtTime(1, now + 1.5);

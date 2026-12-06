@@ -1,4 +1,4 @@
-// Cloud saves for 云海孤城: stores each player's progress under their username (no passwords) and hands it
+// Cloud saves for 云屿守望: stores each player's progress under their username (no passwords) and hands it
 // back. The game itself runs in the browser; this only keeps one small JSON file per player.
 // Uploads are merged into the stored copy (src/core/progress.js), so a save can only grow: a second
 // device, or someone typing the same name, can add progress but never wipe it.

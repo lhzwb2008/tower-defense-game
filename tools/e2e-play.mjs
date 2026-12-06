@@ -134,6 +134,23 @@ try {
     await X.screenshot({ path: 'shots/play_xmas.png' });
     await close('xmas', X);
   }
+  // ------------------------------------------------ story endings: the last level and the Christmas level
+  for (const [lv, kind, title] of [[10, 'main', '完'], [11, 'xmas', '圣诞快乐']]) {
+    const E = await open(DESKTOP, `?level=${lv}&skipIntro=1&lang=zh`);
+    await E.evaluate(() => { const s = __app.game.sim; for (const e of s.enemies) e.alive = false; s.result = { win: true, stars: 3 }; });
+    await E.waitForFunction(() => __app.game.ending && __app.game.ending.t > 1.5, { timeout: 15000 }).catch(() => {});
+    const e1 = await E.evaluate(() => ({ kind: __app.game.ending?.kind, cap: document.querySelector('.cinema .cn-cap p')?.textContent, hud: document.querySelector('.hud').classList.contains('hidden'), result: !!document.querySelector('.result'), track: __app.audio.wantTrack || __app.audio.track?.name }));
+    check(`level ${lv}: a win plays the story ending with captions and its music, before the result panel`, e1.kind === kind && e1.cap?.length > 8 && e1.hud && !e1.result && /nding/.test(e1.track || ''), JSON.stringify(e1));
+    await E.keyboard.press('Enter');
+    await sleep(1200);
+    const e2 = await E.evaluate(() => ({ fin: document.querySelector('.cinema.fin .cn-fin')?.textContent || '', result: !!document.querySelector('.result') }));
+    check(`level ${lv}: Enter skips to the closing card`, e2.fin.includes(title) && !e2.result, JSON.stringify(e2));
+    await E.keyboard.press('Enter');
+    await E.waitForFunction(() => !!document.querySelector('.result.win'), { timeout: 5000 }).catch(() => {});
+    await sleep(900);
+    check(`level ${lv}: Enter again shows the result panel`, await E.evaluate(() => !!document.querySelector('.result.win') && !document.querySelector('.cinema')));
+    await close(`ending ${kind}`, E);
+  }
   // ------------------------------------------------ tower choice: stand in the circle of the tower you want
   const prices = (p, id) => p.evaluate((id) => { const T = __app.ui.cellTags.get(id) || []; return T.map((x) => ({ vis: x.el.style.display !== 'none', text: x.el.innerText.trim(), here: x.el.classList.contains('here') })); }, id);
   const put = (p, c) => p.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, c);
