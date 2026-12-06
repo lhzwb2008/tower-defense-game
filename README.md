@@ -146,7 +146,6 @@ platforms/    各网页游戏平台的定制版本，每个平台一个文件夹
 tools/        测试、调参、截图脚本
 scripts/      部署脚本
 docs/         设计笔记 DESIGN.md 和截图
-reference/    最初参考的单文件 Three.js 游戏（几猫3A大作），不参与构建
 build.mjs     用 esbuild 打包成单个 HTML，以及服务端的单个 JS 文件
 ```
 

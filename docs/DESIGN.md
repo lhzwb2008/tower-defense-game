@@ -2,7 +2,7 @@
 
 （开发时的名字是「小匠守城 · Builder's Stand」，存档键 `builders-stand.v1` 沿用旧名，老存档可以继续读。）
 
-## 参考案例的做法（reference/参考FPS游戏代码.html，「几猫3A大作」）
+## 参考案例的做法（最初参考的一个单文件 Three.js 游戏，文件不在仓库里）
 - Three.js r180 打包进单个 HTML（esbuild 内联），无外部资源、file:// 可直接打开。
 - 资源全部程序化：贴图用 canvas/shader 生成，音效/音乐用 JS 合成成 AudioBuffer。
 - 画质分档（low/medium/high）+ 自动检测（移动端/GPU 名称），像素预算限制。

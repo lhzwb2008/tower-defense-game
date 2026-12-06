@@ -8,3 +8,5 @@ shots/
 # local cloud save data (npm run serve)
 data/
 .DS_Store
+# third-party reference game, kept out of the repo
+reference/
