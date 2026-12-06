@@ -1,11 +1,15 @@
 {
   "name": "tower-defense-game",
   "version": "1.0.0",
+  "description": "云海孤城 · Cloudhold：浮在云海上的单文件 Three.js 3D 塔防",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "sim": "node tools/sim-test.mjs"
+    "dev": "node build.mjs --dev",
+    "sim": "node tools/sim-test.mjs",
+    "e2e": "node tools/e2e-diff.mjs",
+    "deploy": "./scripts/deploy.sh"
   },
   "dependencies": {
     "three": "0.180.0"

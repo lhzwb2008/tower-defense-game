@@ -14,7 +14,7 @@ const res = await esbuild.build({
   minify: !dev,
   target: ['es2020', 'safari15'],
   write: false,
-  legalComments: 'none',
+  legalComments: 'eof', // keeps the three.js MIT notice in the shipped file
   define: { 'process.env.NODE_ENV': '"production"', __AUDIO_WORKER__: JSON.stringify(worker.outputFiles[0].text) },
   logLevel: 'warning',
 });
