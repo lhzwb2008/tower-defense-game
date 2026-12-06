@@ -113,6 +113,12 @@ export class Game {
     return { x: (_v.x * 0.5 + 0.5) * g.cssW, y: (-_v.y * 0.5 + 0.5) * g.cssH, on: _v.z < 1 && Math.abs(_v.x) < 1.15 && Math.abs(_v.y) < 1.15 };
   }
   float(text, x, y, z, cls) { const s = this.screen(x, y, z); if (s.on) this.ui.float(text, s.x, s.y, cls); }
+  // briefly point the camera at a spot (tutorial); skipped when the spot is already well inside the view
+  showSpot(x, z) {
+    const s = this.screen(x, 0, z), g = this.app.gfx;
+    if (s.on && s.x > g.cssW * 0.15 && s.x < g.cssW * 0.85 && s.y > g.cssH * 0.2 && s.y < g.cssH * 0.8) return;
+    this.spot = { x, z, t: 0, dur: 2.4 };
+  }
   sfx(name, x, z, o = {}) {
     if (this.demo) return;
     if (x != null) {
@@ -373,7 +379,14 @@ export class Game {
     else if (this.state === 'intro') this.introCam(dt);
     else {
       if (this.camLock) rig.target.set(this.camLock[0], 0, this.camLock[1]);
-      else rig.follow(dt, b.x, b.z, b.vx, b.vz);
+      else if (this.spot) {
+        // showSpot: glide to the spot, hold it, then follow Tinker again (moving cuts the hold short)
+        const sp = this.spot;
+        sp.t += dt;
+        if (sp.t > 0.9 && Math.hypot(b.vx, b.vz) > 0.5) sp.t = Math.max(sp.t, sp.dur);
+        rig.follow(dt * 0.8, sp.x, sp.z, 0, 0);
+        if (sp.t >= sp.dur) this.spot = null;
+      } else rig.follow(dt, b.x, b.z, b.vx, b.vz);
       rig.update(dt);
     }
     this.world.update(vdt, t, rig.target, rig.viewHalf());
@@ -507,7 +520,7 @@ export class Game {
 
 // ---------------------------------------------------------------- level-1 tutorial
 class Tutorial {
-  constructor(g) { this.g = g; this.step = -1; this.t = 0; this.moved = 0; }
+  constructor(g) { this.g = g; this.step = -1; this.t = 0; this.moved = 0; this.shown = new Set(); }
   start() { this.go(0); }
   go(n) { this.step = n; this.t = 0; }
   on(ev, pad) {
@@ -522,15 +535,18 @@ class Tutorial {
     let text = null, target = null;
     const touch = document.documentElement.classList.contains('is-touch');
     switch (this.step) {
+      // the first build spot is pointed at from the start: on a phone in portrait it is usually off screen,
+      // and new players took the glowing castle for it
       case 0:
-        text = touch ? t('tut.moveTouch') : t('tut.moveKeys');
-        this.moved += Math.hypot(b.vx, b.vz) * dt;
-        if (this.moved > 2.5) this.go(1);
-        break;
       case 1: {
         const p = sim.pads.find((q) => q.id === 'a');
         target = p;
-        text = b.onPad === p ? (b.blocked ? t('tut.poor') : t('tut.building')) : t('tut.build');
+        this.moved += Math.hypot(b.vx, b.vz) * dt;
+        if (this.step === 0 && this.moved > 2.5) this.go(1);
+        const base = g.L.base;
+        if (b.onPad === p) text = b.blocked ? t('tut.poor') : t('tut.building');
+        else if (Math.hypot(b.x - base[0], b.z - base[1]) < 3.2) text = t('tut.castle');
+        else text = this.step === 0 ? (touch ? t('tut.moveTouch') : t('tut.moveKeys')) : t('tut.build');
         break;
       }
       case 2: text = t('tut.call'); if (this.t > 12) text = null; break;
@@ -559,6 +575,11 @@ class Tutorial {
       default: break;
     }
     ui.hint(text);
-    if (target) { const s = g.screen(target.x, 2.6, target.z); ui.marker(s.x, s.y, s.on); } else ui.marker(0, 0, false);
+    if (target) {
+      // the first time a spot is pointed at, the camera flies over to show it, then back to Tinker
+      if (!this.shown.has(target.id)) { this.shown.add(target.id); g.showSpot(target.x, target.z); }
+      const s = g.screen(target.x, 2.6, target.z);
+      ui.marker(s.x, s.y, true);
+    } else ui.marker(0, 0, false);
   }
 }

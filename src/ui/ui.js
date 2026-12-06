@@ -108,6 +108,11 @@ export class UI {
     const chip = D.id !== 'easy' ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
     const tip = `<span class="tip">${t('menu.tip', { s: BUILD_DWELL })}</span>`;
     const inv = nextChallenge(save.d, LEVELS.length);
+    // guests: a login card where the controls tip goes, ahead of the difficulty invitation
+    // ("Not now" hides it until the next visit)
+    const guest = this.app.cloud.available && !save.user && !this.loginLater;
+    const login = guest ? `<span class="invite login"><button class="iv-go" data-a="account"><i class="lg-i">${ICON.user}</i>
+      <span><b>${t(hasProgress(save.d) ? 'acct.guestTip' : 'acct.firstTip')}</b></span><em class="lg-go">${t('acct.tipGo')}</em></button><button class="iv-x" data-a="login-x" aria-label="${t('acct.later')}">${ICON.close}</button></span>` : '';
     el.innerHTML = `
       <div class="title">
         <div class="logo"><span class="l1">${t('logo.1')}</span><span class="l2">${t('logo.2')}</span></div>
@@ -124,8 +129,8 @@ export class UI {
           <button class="btn sq" data-a="help" aria-label="${t('menu.help')}">${ICON.info}</button>
         </div>
       </div>
-      <div class="foot">${inv ? this.invite(inv, D) : tip}<span class="sign">design by wenbo</span></div>
-      ${this.app.cloud.available ? `<button class="acct" data-a="account"><i>${ICON.user}</i><span>${save.user ? esc(save.user.name) : t('acct.login')}</span><b class="sync s-${this.app.cloud.state}" data-sync></b></button>` : ''}`;
+      <div class="foot">${login || (inv ? this.invite(inv, D) : tip)}<span class="sign">design by wenbo</span></div>
+      ${this.app.cloud.available ? `<button class="acct${save.user ? '' : ' guest'}" data-a="account"><i>${ICON.user}</i><span>${save.user ? esc(save.user.name) : t('acct.login')}</span><b class="sync s-${this.app.cloud.state}" data-sync></b></button>` : ''}`;
     el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'play') this.app.play(next);
@@ -136,6 +141,7 @@ export class UI {
       else if (a === 'mute') this.app.toggleMute();
       else if (a === 'help') this.help(() => this.menu(save));
       else if (a === 'account') this.account(save);
+      else if (a === 'login-x') { this.loginLater = true; this.menu(save); }
       else if (a === 'invite') { this.pickDiff(save, inv.id); this.levels(save); }
       else if (a === 'invite-x') {
         save.seen('invite:' + inv.id);
@@ -379,6 +385,9 @@ export class UI {
       ${extra}
       ${r.win && r.newBest ? `<div class="newbest">${t('res.newBest')}</div>` : ''}
       ${r.win && r.nextDiff ? `<div class="newbest">${t('res.nudge', { d: DIFFS[r.nextDiff].name })}</div>` : ''}
+      ${this.app.cloud.available && !this.app.save.user ? `<div class="rsave"><b>${ICON.user}${t('res.saveTitle')}</b><small>${t('res.saveSub')}</small>
+        <form class="uform"><input type="text" maxlength="${NAME_MAX * 2}" placeholder="${t('acct.placeholder')}" value="${esc(this.app.save.lastName)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${t('acct.placeholder')}">
+        <button class="btn sm gold" type="submit">${t('res.saveBtn')}</button></form><div class="uerr"></div></div>` : ''}
       <div class="col">
         ${hasNext ? `<button class="btn big gold" data-a="next">${ICON.next}<span>${t('res.next')}</span>${kb('next')}</button>` : ''}
         ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>${t('res.retry')}</span>${kb('restart')}</button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>${t('res.replay')}</span>${kb('restart')}</button>`}
@@ -386,6 +395,21 @@ export class UI {
       </div></div>`;
     if (r.win) setTimeout(() => el.querySelectorAll('.bs').forEach((s, i) => { if (i < r.stars) { s.classList.add('on'); setTimeout(() => this.app.sound('coin', { rate: 1 + i * 0.2 }), 350 + i * 280); } }), 10);
     el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (go[a]) go[a](); });
+    // guest: save right here (progress made so far, including this level, goes into the account)
+    el.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const box = el.querySelector('.rsave'), input = box.querySelector('input'), btn = box.querySelector('.btn'), err = box.querySelector('.uerr');
+      const bad = nameErr(input.value);
+      if (bad) { err.textContent = bad; input.focus(); return; }
+      input.blur();
+      btn.disabled = true; err.textContent = '';
+      try {
+        const res = await this.app.cloud.enter(input.value);
+        box.classList.add('done');
+        box.innerHTML = `<b>${ICON.user}${t('res.saved', { name: esc(res.name) })}</b>`;
+        this.app.sound('upgrade');
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    });
     this.show(el);
   }
 
@@ -664,9 +688,22 @@ export class UI {
     const on = !!text;
     if (this.cache._hint !== text) { this.cache._hint = text; this.r.hint.classList.toggle('hidden', !on); if (on) this.r.hintTxt.innerHTML = text; }
   }
+  // tutorial arrow above a spot; when the spot is off screen it sits on the screen edge, pointing at it
   marker(x, y, on) {
-    if (this.cache._mk !== on) { this.cache._mk = on; this.r.marker.classList.toggle('hidden', !on); }
-    if (on) this.r.marker.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    const m = this.r.marker;
+    if (this.cache._mk !== on) { this.cache._mk = on; m.classList.toggle('hidden', !on); }
+    if (!on) return;
+    const W = innerWidth, H = innerHeight;
+    // the arrow is drawn ~60px above the point; keep it clear of the top HUD and the hint bubble
+    const x0 = 34, x1 = W - 34, y0 = 120, y1 = H - 150;
+    const inside = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    if (this.cache._mkEdge !== !inside) { this.cache._mkEdge = !inside; m.classList.toggle('edge', !inside); }
+    if (inside) { m.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; return; }
+    // from the screen centre toward the spot, stopped at the safe rectangle
+    const cx = W / 2, cy = (y0 + y1) / 2, dx = x - cx, dy = y - cy;
+    const k = Math.min(Math.abs(dx) > 1e-3 ? (dx > 0 ? x1 - cx : x0 - cx) / dx : Infinity, Math.abs(dy) > 1e-3 ? (dy > 0 ? y1 - cy : y0 - cy) / dy : Infinity);
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI - 90; // the icon points down
+    m.style.transform = `translate3d(${(cx + dx * k).toFixed(1)}px, ${(cy + dy * k).toFixed(1)}px, 0) rotate(${ang.toFixed(0)}deg)`;
   }
 
   // ---------------------------------------------------------------- minimap

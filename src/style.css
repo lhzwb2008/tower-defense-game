@@ -86,6 +86,23 @@ svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; f
   max-width: min(190px, calc(50vw - 2.2 * clamp(56px, 11vw, 124px) - var(--pad) - 12px));
   border-radius: 99px; background: rgba(10,14,30,.55); border: 1px solid var(--line); color: var(--txt); font: 800 14px/1 var(--f); cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .acct i { display: inline-flex; font-size: 17px; color: #cfe4ff; }
+/* guests: the login chip glows gold so it is noticed */
+.acct.guest { border-color: rgba(255,204,51,.75); color: #ffe27a; animation: acctGlow 1.6s ease-in-out infinite alternate; }
+.acct.guest i { color: var(--gold); }
+@keyframes acctGlow { to { box-shadow: 0 0 0 4px rgba(255,204,51,.18), 0 0 16px rgba(255,190,40,.45); } }
+/* guest login card in the menu foot (same frame as the difficulty invitation) */
+.invite.login { border-color: rgba(255,204,51,.7); box-shadow: 0 6px 22px rgba(255,170,30,.28); }
+.invite.login .lg-i { display: inline-flex; flex: none; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 50%; font-size: 18px; color: #3a1a00; background: linear-gradient(#ffe27a, #ffb21a); }
+.invite.login b { white-space: normal; line-height: 1.4; font-size: 13px; }
+.invite.login .lg-go { flex: none; font-style: normal; font-size: 13px; font-weight: 900; color: #3a1a00; background: linear-gradient(#ffe27a, #ffb21a); border-radius: 99px; padding: 6px 11px; margin-right: 4px; white-space: nowrap; }
+/* result screen: guests can save right there */
+.rsave { text-align: left; margin: 2px 0 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255,204,51,.08); border: 1px solid rgba(255,204,51,.45); }
+.rsave > b { display: flex; align-items: center; gap: 7px; font-size: 14px; color: #ffe27a; }
+.rsave > small { display: block; margin: 4px 0 8px; font-size: 12px; color: var(--dim); line-height: 1.5; }
+.rsave .uform input { font-size: 16px; padding: 8px 12px; }
+.rsave .uerr { min-height: 0; margin-top: 4px; }
+.rsave.done { background: rgba(110,224,122,.1); border-color: rgba(110,224,122,.5); }
+.rsave.done > b { color: #b8ffc0; font-size: 13px; line-height: 1.5; }
 .acct span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sync { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .sync.s-ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
@@ -276,6 +293,10 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
 @keyframes wiggle { 50% { transform: translate(4px, -3px) rotate(-8deg); } }
 .marker { position: absolute; left: 0; top: 0; margin: -60px 0 0 -18px; font-size: 36px; color: var(--gold); filter: drop-shadow(0 0 6px rgba(255,200,40,.8)); animation: bob .8s ease-in-out infinite alternate; }
 @keyframes bob { to { margin-top: -72px; } }
+/* spot off screen: the arrow rides the screen edge, pointing at it (ui.marker) */
+.marker.edge { margin: -24px 0 0 -24px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: rgba(10,14,30,.7); border: 2px solid var(--gold); font-size: 30px; animation: edgePulse .9s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+@keyframes edgePulse { to { box-shadow: 0 0 0 7px rgba(255,204,51,.25); } }
 .keys { position: absolute; left: 50%; bottom: max(8px, var(--sab)); transform: translateX(-50%); font-size: 11px; color: #fff; opacity: .55; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 .is-touch .keys { display: none; }
 .card:not(.hidden) ~ .keys { display: none; }
@@ -360,6 +381,8 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
 
 /* ---------- small screens ---------- */
 @media (max-height: 480px) {
+  .rsave { margin: 0 0 6px; padding: 6px 10px; } .rsave > small { display: none; } .rsave > b { font-size: 13px; margin-bottom: 5px; } .rsave .uform input { padding: 6px 10px; }
+  .invite.login b { font-size: 12px; } .invite.login .lg-i { width: 28px; height: 28px; font-size: 15px; }
   .hud .tl { gap: 5px; } .hud .tl .pill { font-size: 16px; min-width: 80px; padding: 3px 10px 3px 4px; } .hud .tl .pill i { font-size: 21px; }
   .wave { font-size: 13px; padding: 4px 10px; } .btn.call { font-size: 13px; padding: 7px 12px; }
   .hud-b { width: 38px !important; height: 38px !important; }
@@ -398,6 +421,13 @@ kbd { font: 700 11px/1 var(--f); letter-spacing: .04em; padding: 3px 6px 2px; bo
 }
 /* the smallest landscape phones (568x320): the invitation keeps to one line, the details wait in level select */
 @media (max-height: 340px) {
+  /* login reminders on the smallest phones: one line each */
+  .invite.login { max-width: calc(100vw - 2 * 140px); } /* the centred card stays clear of the signature at the bottom right */
+  .invite.login b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .invite.login .lg-i { width: 24px; height: 24px; font-size: 13px; }
+  .rsave { display: flex; align-items: center; gap: 8px; padding: 5px 8px; flex-wrap: wrap; } .rsave > b { margin: 0; font-size: 12px; white-space: nowrap; }
+  .rsave .uform { flex: 1; min-width: 180px; } .rsave .uform input { padding: 4px 10px; font-size: 16px; } .rsave .uform .btn { padding: 5px 12px; }
+  .rsave .uerr:empty { display: none; }
+  .result .bigstars { font-size: 30px; } .result .bs:nth-child(2) { font-size: 38px; margin-top: -8px; } .result .stats div { padding: 4px; } .result .rtitle { font-size: 26px; }
   .iv-go small { display: none; } .iv-go .pt { width: 24px; height: 24px; } .iv-go b { font-size: 13px; }
   .menu-btns { gap: 6px; } .menu .foot { margin-bottom: 0; }
 }
