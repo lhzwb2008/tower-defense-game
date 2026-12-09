@@ -24,7 +24,12 @@ const query = new URLSearchParams(location.search);
 // developer switches (?level=, ?bot=, ?view=models ...) only exist in the self-hosted build; ?lang= works everywhere
 const params = { get: (k) => (platform.features.debugParams || k === 'lang' ? query.get(k) : null) };
 const bootMsg = document.getElementById('boot-msg'), bootFill = document.getElementById('boot-fill');
-const step = async (msg, p) => { if (bootMsg) bootMsg.textContent = msg; if (bootFill) bootFill.style.width = Math.round(p * 100) + '%'; await new Promise((r) => setTimeout(r, 0)); };
+const step = async (msg, p) => {
+  if (bootMsg) bootMsg.textContent = msg;
+  if (bootFill) bootFill.style.width = Math.round(p * 100) + '%';
+  try { platform.loadingProgress?.(Math.round(p * 100)); } catch { /* a portal's progress report never blocks boot */ }
+  await new Promise((r) => setTimeout(r, 0));
+};
 function fatal(msg) {
   console.error('[game] fatal', msg);
   let el = document.getElementById('fatal');
@@ -35,19 +40,23 @@ function fatal(msg) {
 class App {
   async boot() {
     this.platform = platform;
-    this.save = new Save();
-    const s = this.save.settings;
     const bootText = () => {
       const logo = document.querySelectorAll('.boot-logo span');
       if (logo.length === 2) { logo[0].textContent = t('logo.1'); logo[1].textContent = t('logo.2'); }
       if (bootMsg) bootMsg.textContent = t('boot.0');
     };
-    setLang(pickLang({ url: params.get('lang'), saved: s.lang }));
+    // URL or the browser while the SDK answers. Init runs before Save: Playgama has to install its
+    // storage first, and a portal locale is only known after init.
+    setLang(pickLang({ url: params.get('lang') }));
     bootText();
     // a platform SDK that never answers must not keep the game from starting
     const pinfo = (await Promise.race([platform.init().catch(() => null), new Promise((r) => setTimeout(r, 6000))])) || {};
-    if (pinfo.lang) { setLang(pickLang({ url: params.get('lang'), saved: s.lang, platform: pinfo.lang })); bootText(); }
+    this.save = new Save();
+    const s = this.save.settings;
+    setLang(pickLang({ url: params.get('lang'), saved: s.lang, platform: pinfo.lang }));
+    bootText();
     if (!platform.features.fullscreen) document.documentElement.classList.add('no-fs');
+    this.portalDevice = pinfo.device || '';
     this.cloud = new Cloud(this.save, platform.features.cloud);
     await step(t('boot.1'), 0.1);
     this.autoQuality = (params.get('q') || s.quality) === 'auto';
@@ -70,8 +79,13 @@ class App {
     this.input = new Input(document.getElementById('view'), ui.stick);
     this.input.onAny = () => this.audio.unlock();
     window.addEventListener('pointerdown', () => this.audio.unlock(), { capture: true });
-    window.addEventListener('touchstart', () => document.documentElement.classList.add('is-touch'), { capture: true, passive: true, once: true });
-    if (isMobile()) document.documentElement.classList.add('is-touch');
+    // a portal that knows the device (CrazyGames) keeps keyboard hints on touchscreen laptops
+    const device = this.portalDevice;
+    if (device === 'mobile' || device === 'tablet') document.documentElement.classList.add('is-touch');
+    else if (device !== 'desktop') {
+      window.addEventListener('touchstart', () => document.documentElement.classList.add('is-touch'), { capture: true, passive: true, once: true });
+      if (isMobile()) document.documentElement.classList.add('is-touch');
+    }
     // Space or Enter starts the next wave; right after a wave is cleared that also pays the biggest early bonus
     const call = () => this.game && this.game.state === 'play' && !this.paused && this.callWave();
     this.input.bind('Space', call);
@@ -89,7 +103,10 @@ class App {
     const saw = () => { this.sawInput = true; };
     window.addEventListener('pointerdown', saw, { capture: true });
     window.addEventListener('keydown', saw, { capture: true });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.game.over && !this.paused) this.pause(); });
+    document.addEventListener('visibilitychange', () => {
+      if (platform.features.pauseOnHide === false) return; // CrazyGames already stops the page when it loses focus
+      if (document.hidden && this.game && !this.game.over && !this.paused) this.pause();
+    });
     window.addEventListener('resize', () => this.gfx.resize());
     const fsChange = () => this.ui.fullscreenState(!!(document.fullscreenElement || document.webkitFullscreenElement));
     document.addEventListener('fullscreenchange', fsChange);
@@ -149,7 +166,8 @@ class App {
   // start a level the player asked for (menu, level select, next / retry). Portals may show an ad first.
   play(id, diff) {
     if (!platform.features.ads) { this.startLevel(id, diff); return; }
-    this.adBreak().then(() => this.startLevel(id, diff));
+    if (this.inBreak) return;
+    this.adBreak().then(() => { if (!this.inBreak) this.startLevel(id, diff); });
   }
   restart() { this.play(this.levelId || this.game?.L.id || 1, this.levelDiff); }
   quit() { this.menu(); }
@@ -173,7 +191,7 @@ class App {
       this.input.enabled = true;
     };
     this.ui.hide();
-    if (platform.features.ads) this.adBreak().then(go); else go();
+    if (platform.features.ads && platform.features.adOnResume !== false) this.adBreak().then(go); else go();
   }
   togglePause() { if (this.inBreak) return; if (this.paused) this.resume(); else this.pause(); }
 
@@ -183,7 +201,8 @@ class App {
   // screen since the level started. Only changes are reported, so start/stop never repeat.
   trackPlay() {
     const g = this.game;
-    const on = !!(g && !g.demo && g.state === 'play' && !this.paused && !g.over && !this.inBreak && this.sawInput && !document.hidden);
+    const on = !!(g && !g.demo && g.state === 'play' && !this.paused && !g.over && !this.inBreak && this.sawInput
+      && (platform.features.pauseOnHide === false || !document.hidden));
     if (on === !!this.playing) return;
     this.playing = on;
     if (on) platform.gameplayStart(); else platform.gameplayStop();
@@ -192,17 +211,25 @@ class App {
   async adBreak() {
     if (this.inBreak) return;
     this.inBreak = true;
+    document.documentElement.classList.add('in-ad');
+    const wasPaused = !!this.paused;
+    this.paused = true;
+    if (this.game) this.game.paused = true;
     this.trackPlay();
     const inputWas = this.input.enabled;
     this.input.enabled = false;
     this.input.release();
     try {
+      // onAd runs only once an ad actually starts; a miss (cooldown, Basic Launch) must not mute
       await platform.commercialBreak(() => { this.adMuted = true; this.applyMute(); });
     } catch { /* an ad error never blocks the game */ } finally {
       this.adMuted = false;
       this.applyMute();
+      this.paused = wasPaused;
+      if (this.game) this.game.paused = wasPaused;
       this.inBreak = false;
       this.input.enabled = inputWas;
+      document.documentElement.classList.remove('in-ad');
     }
   }
 
@@ -214,16 +241,20 @@ class App {
     this.ui.relabel();
   }
   get muted() { return !!this.save.settings.muted; }
+  // the in-game button, or the portal forcing silence (that one cannot be undone from the game)
+  soundOff() { return this.muted || !!platform.forcedMute?.(); }
   toggleMute() {
+    if (this.inBreak) return;
+    if (platform.forcedMute?.()) { this.applyMute(); this.ui.muteState(true); return; }
     this.save.settings.muted = !this.muted;
     this.save.write();
     this.applyMute();
     this.audio.unlock();
-    this.ui.muteState(this.muted);
+    this.ui.muteState(this.soundOff());
   }
   applyMute() {
     if (!this.audio) return;
-    this.audio.muted = this.muted || !!this.adMuted;
+    this.audio.muted = this.soundOff() || !!this.adMuted;
     this.audio.applyVolume();
   }
   sound(name, o) { this.audio.play(name, o); }

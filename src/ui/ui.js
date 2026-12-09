@@ -128,7 +128,7 @@ export class UI {
         <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button></div>
         <div class="row">
           <button class="btn sq" data-a="settings" aria-label="${t('menu.settings')}">${ICON.gear}</button>
-          <button class="btn sq" data-a="mute" aria-label="${this.app.muted ? t('unmute') : t('mute')}">${this.app.muted ? ICON.muted : ICON.sound}</button>
+          <button class="btn sq" data-a="mute" aria-label="${this.app.soundOff() ? t('unmute') : t('mute')}">${this.app.soundOff() ? ICON.muted : ICON.sound}</button>
           <button class="btn sq${appMode() ? ' hidden' : ''}" data-a="full" aria-label="${isFull() ? t('fs.exit') : t('fs.enter')}">${isFull() ? ICON.unfull : ICON.full}</button>
           <button class="btn sq" data-a="help" aria-label="${t('menu.help')}">${ICON.info}</button>
         </div>
@@ -524,7 +524,7 @@ export class UI {
       </div>
       <div class="tr">
         <button class="btn sq hud-b" data-a="speed" aria-label="${t('hud.speed')}"><b data-r="speed">×1</b></button>
-        <button class="btn sq hud-b" data-a="mute" data-r="muteBtn" aria-label="${this.app.muted ? t('unmute') : t('mute')}">${this.app.muted ? ICON.muted : ICON.sound}</button>
+        <button class="btn sq hud-b" data-a="mute" data-r="muteBtn" aria-label="${this.app.soundOff() ? t('unmute') : t('mute')}">${this.app.soundOff() ? ICON.muted : ICON.sound}</button>
         <button class="btn sq hud-b" data-a="full" data-r="fullBtn" aria-label="${t('fs.enter')}">${ICON.full}</button>
         <button class="btn sq hud-b" data-a="pause" aria-label="${t('hud.pause')}">${ICON.pause}</button>
         <canvas class="minimap" data-r="mini"></canvas>

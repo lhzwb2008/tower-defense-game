@@ -76,7 +76,7 @@ Poki 建议的目标是：转化率 65% 以上，平均游玩 5 分钟以上（�
 - **Poki 愿意签独占：** 一般值得签。Poki 负责推广，你仍然可以发 Steam 和手机商店，只是不能再发其他网页平台。
 - **Poki 不签，或者数据达不到：**
   1. **CrazyGames Basic Launch**：不用接 SDK，直接上传，用第二个平台的数据交叉验证。
-  2. **接入 Playgama Bridge**，同一份代码根据运行平台自动切换对应的 SDK。然后提交 CrazyGames Full Launch、GameDistribution、GamePix、Playgama，并让 Playgama 代发 YouTube Playables、MSN 等平台。
+  2. **三家的发行包已经接好 SDK。** `npm run build:gamedistribution`、`build:gamepix`、`build:playgama` 各自产出 zip。GameDistribution 和 GamePix 用它们自己的 SDK；Playgama 用 Bridge，上传时 zip 里要有 `playgama-bridge-config.json`。GameDistribution 上传前要把 `head.html` 里的 `YOUR_GD_GAME_ID` 换成控制台里的 id 再重新构建。Playgama 还可以代发 YouTube Playables、MSN 等平台。
   3. 在 itch.io 放一个免费版，用来收反馈、写开发日志、参加 Game Jam。
 
 Playgama 提供 MCP 服务，可以让 AI 编程工具直接接入 Bridge、上传构建（[README](https://github.com/playgama/bridge)），适合用 AI 来做这一步。

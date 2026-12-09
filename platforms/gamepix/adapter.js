@@ -1,0 +1,95 @@
+// GamePix adapter. build.mjs --platform gamepix swaps this in for src/platform.js.
+// head.html turns on the manual lifecycle and loads the SDK before the game reads localStorage,
+// which is how GamePix syncs saves. The game stays playable when the SDK is missing.
+// SDK reference: https://partners.gamepix.com/sdk/doc/javascript
+const sdk = () => (typeof window !== 'undefined' ? window.GamePix : undefined);
+let forceMute = false;
+let held = false;
+let adOn = null;
+
+function apply() {
+  const app = window.__app;
+  if (!app) return;
+  app.applyMute();
+  if (app.ui) app.ui.muteState(app.soundOff());
+}
+
+function onPause() {
+  forceMute = true;
+  apply();
+  try { adOn && adOn(); } catch (e) { console.warn('[gamepix] pause', e); }
+  const app = window.__app;
+  if (!app || app.inBreak || !app.game || app.game.demo || app.paused) return;
+  held = true;
+  app.pause();
+}
+
+function onResume() {
+  forceMute = false;
+  apply();
+  const app = window.__app;
+  if (held && app && !app.inBreak) app.resume();
+  held = false;
+}
+
+function keepPageStill() {
+  window.addEventListener('wheel', (e) => {
+    if (!(e.target instanceof Element && e.target.closest('.panel'))) e.preventDefault();
+  }, { passive: false });
+}
+
+export const platform = {
+  name: 'gamepix',
+  features: {
+    cloud: false, // progress stays in localStorage; the SDK syncs it with the GamePix player
+    fullscreen: false,
+    quickStart: true,
+    debugParams: false,
+    ads: true,
+    adOnResume: false,
+  },
+  forcedMute() { return forceMute; },
+  async init() {
+    keepPageStill();
+    const g = sdk();
+    if (!g) return {};
+    try {
+      if (g.events && typeof g.events.on === 'function') {
+        g.events.on('pause', onPause);
+        g.events.on('resume', onResume);
+      }
+    } catch (e) { console.warn('[gamepix] events', e); }
+    let lang;
+    try { lang = typeof g.lang === 'function' ? g.lang() : undefined; } catch (e) { console.warn('[gamepix] lang', e); }
+    try { g.lifecycle && g.lifecycle.loading(0); } catch { /* progress is optional */ }
+    return { lang };
+  },
+  loadingProgress(percent) {
+    const g = sdk();
+    if (!g?.lifecycle || typeof g.lifecycle.loading !== 'function') return;
+    try { g.lifecycle.loading(percent); } catch { /* ignore */ }
+  },
+  loadingFinished() {
+    const g = sdk();
+    if (!g?.lifecycle) return;
+    try { g.lifecycle.loading(100); } catch { /* ignore */ }
+    try {
+      const done = g.lifecycle.loaded();
+      if (done && typeof done.then === 'function') done.catch((e) => console.warn('[gamepix] loaded', e));
+    } catch (e) { console.warn('[gamepix] loaded', e); }
+  },
+  // gameStart is once per session, the first time someone is actually playing
+  gameplayStart() {
+    const g = sdk();
+    if (!g?.lifecycle || typeof g.lifecycle.gameStart !== 'function') return;
+    try { g.lifecycle.gameStart(); } catch (e) { console.warn('[gamepix] gameStart', e); }
+  },
+  gameplayStop() {},
+  // The SDK pauses (and then resumes) around the ad. onAd runs from that pause, only when an ad starts.
+  async commercialBreak(onAd) {
+    const g = sdk();
+    if (!g?.ads || typeof g.ads.interstitial !== 'function') return;
+    adOn = onAd;
+    try { await g.ads.interstitial(); } catch (e) { console.warn('[gamepix] interstitial', e); } finally { adOn = null; }
+  },
+};

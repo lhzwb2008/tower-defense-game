@@ -1,9 +1,14 @@
 // Bundles src/main.js (three.js included) and inlines JS + CSS into a single HTML file.
 // usage: node build.mjs [--dev] [--platform <name>]
 //   (no platform)    dist/index.html (the self-hosted game) + dist/server.mjs (cloud save server)
-//   --platform poki  platforms/poki/dist/index.html + platforms/poki/release/cloudhold-poki.zip
+//   --platform poki              platforms/poki/dist/index.html + platforms/poki/release/cloudhold-poki.zip
+//   --platform crazygames        platforms/crazygames/dist/index.html + release/cloudhold-crazygames.zip
+//   --platform gamedistribution  platforms/gamedistribution/dist + release/cloudhold-gamedistribution.zip
+//   --platform gamepix           platforms/gamepix/dist + release/cloudhold-gamepix.zip
+//   --platform playgama          platforms/playgama/dist + release/cloudhold-playgama.zip
 // A platform build swaps src/platform.js for platforms/<name>/adapter.js and puts platforms/<name>/head.html
-// (SDK script tags) into <head>. --dev keeps the bundle unminified.
+// (SDK script tags) into <head>. Files in platforms/<name>/files/ are copied next to index.html and into
+// the zip (Playgama's config has to sit beside index.html). --dev keeps the bundle unminified.
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,6 +62,17 @@ if (!plat) {
   fs.mkdirSync(rel, { recursive: true });
   const zip = path.join(rel, `cloudhold-${plat}.zip`);
   fs.rmSync(zip, { force: true });
-  try { execFileSync('zip', ['-q', '-j', '-X', zip, path.join(out, 'index.html')]); extra = `, ${path.relative('.', zip)}`; } catch (e) { extra = ` (zip failed: ${e.message})`; }
+  const packed = [path.join(out, 'index.html')];
+  const filesDir = path.join(pdir, 'files');
+  if (fs.existsSync(filesDir)) {
+    for (const name of fs.readdirSync(filesDir)) {
+      const src = path.join(filesDir, name);
+      if (!fs.statSync(src).isFile()) continue;
+      const dest = path.join(out, name);
+      fs.copyFileSync(src, dest);
+      packed.push(dest);
+    }
+  }
+  try { execFileSync('zip', ['-q', '-j', '-X', zip, ...packed]); extra = `, ${path.relative('.', zip)}`; } catch (e) { extra = ` (zip failed: ${e.message})`; }
 }
 console.log(`${path.relative('.', path.join(out, 'index.html'))} ${(html.length / 1024).toFixed(0)} KB${extra} in ${Date.now() - t0} ms${dev ? ' (dev)' : ''}`);

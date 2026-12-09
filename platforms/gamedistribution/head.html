@@ -1,0 +1,9 @@
+<script>
+window["GD_OPTIONS"] = {
+  "gameId": "YOUR_GD_GAME_ID",
+  "onEvent": function (event) {
+    if (typeof window.__gdOnEvent === "function") window.__gdOnEvent(event);
+  },
+};
+</script>
+<script src="https://html5.api.gamedistribution.com/main.min.js"></script>
