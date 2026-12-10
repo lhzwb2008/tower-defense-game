@@ -131,7 +131,7 @@ try {
       await R.waitForSelector('.rsave.done', { timeout: 10000 }).catch(() => {});
       const s = await R.evaluate(() => ({ done: document.querySelector('.rsave')?.innerText, level: __app.levelId, user: __app.save.user?.name, result: !!document.querySelector('.scr.result.in') }));
       check('saving from the result screen logs in and stays on the screen', /已保存到「GuideTester」/.test(s.done || '') && s.user === 'GuideTester' && s.level === 2 && s.result, JSON.stringify(s));
-      check('the level just won is on the server', (await remote('guidetester'))?.stars.easy[2] === 3);
+      check('the level just won is on the server', (await remote('guidetester'))?.stars.normal[2] === 3);
       await R.keyboard.press('Enter');
       await sleep(700);
       await R.evaluate(() => { const g = __app.game; g.closeIntro && g.closeIntro(); });

@@ -15,21 +15,21 @@ Text for the Developer Portal. Everything players see is in English. The build t
 
 **Short description**
 
-Don't click to build: run there! Stand still for 3 seconds and a tower bursts out of the ground. Stop goblin hordes and giant bosses across 10 floating islands.
+Krampus stole Christmas. Stand still for 3 seconds and a tower bursts out of the snow. Win the presents back.
 
 **Description**
 
-No menus, no clicking: in Cloudhold YOU are the builder. Sprint Tinker to a glowing spot, stand still for 3 seconds, and a tower bursts out of the ground, just in time for the goblin horde.
+Krampus stole every Christmas present, and tonight it is already snowing.
 
-Grab the gold enemies drop, upgrade a tower by standing beside it, patch up towers the Bomb Imps blow apart, and pick the right tower for every road: Arrow, Cannon, Frost, Lightning, Ballista, Flame and Gold Mine.
+In Cloudhold you don't click to build. You are the builder. Run Tinker to a glowing spot, stand still for 3 seconds, and a tower bursts out of the ground.
 
-- 10 floating islands, from sunny farms and snowy forests to lava and the Shadow Throne
-- A boss in every level: Slime Queen, Frost Giant, Lava Lord, Hydra, the Shadow Dragon and more
-- 50+ enemy types, elites with special powers, treasure chests, and a shop with meteors and freeze bombs
-- 3 difficulties, star upgrades for Tinker, and a story ending
-- Christmas special: win the presents back from Krampus
+All December, a new game starts on a snowy Christmas night. Gingerbread men and elves rush the castle, Krampus himself is the boss, and clearing the night opens the Christmas challenge: storm the workshop and win the presents back.
 
-Can you hold the last island?
+Then ten floating islands, one new idea each level. Every tower type, then choosing your own tower, then a shop of meteors and freeze bombs. A boss in every level, 50 enemy types, elites, treasure chests, three difficulties and a story ending.
+
+Arrow, Cannon, Frost, Lightning, Ballista and Flame, plus a Gold Mine. Pick up the gold, upgrade a tower by standing beside it, and hold the castle.
+
+Can you get the presents back?
 
 **Controls**
 
@@ -39,7 +39,7 @@ Mobile: drag anywhere to move, pinch to zoom. Buttons along the top start the wa
 
 **How to play**
 
-Stand still on a glowing spot for three seconds to build. Start the wave when your towers are up, pick up the coins, and keep the castle alive. Each level has its own enemies and a boss.
+In December you start on a snowy Christmas night. Stand still on a glowing spot for three seconds to build, stop the gingerbread men, and beat Krampus. Clearing that night opens the Christmas challenge. After it, each island adds one new idea: more towers, then choosing your tower, then the item shop.
 
 ## Covers and video
 
@@ -59,18 +59,27 @@ tower, a meteor and freeze on a full wave, and the Shadow Dragon going down.
 
 Regenerate them, with the Playgama and GamePix covers, using `npm run build && node tools/store-art.mjs`.
 
+**Christmas covers (December).** `submission/xmas/` here and in the Playgama and GamePix folders holds the
+Christmas set: Tinker swinging his hammer as an arrow tower bursts out of the snow, Krampus looming behind
+with the stolen presents, gingerbread men and elves around. The three CrazyGames sizes keep the title out of
+the top-left label area. This is generated key art (not an in-engine render); everything in it is in the game,
+and in December the first level a new player gets is that snowy Christmas night, with Krampus as its boss and
+the Christmas challenge offered as soon as it is cleared. Swap back to the covers above after the holidays.
+
 ## Update notes (Submit new version)
 
-New covers and preview videos. The first level gets to the action faster: no intro cards, and the first wave
-comes on its own a few seconds in.
+Christmas update. In December the first level is a snowy Christmas night (gingerbread men, elves, Krampus as
+the boss), and clearing it opens the Christmas challenge straight away; the Christmas challenge builds each
+spot's own tower. New players start on Normal. One new thing per level: every tower type in level 2, choosing
+your tower from level 3 and the item shop from level 4, each with a short guide the first time.
 
 ## Other portals
 
-GamePix and Playgama use the same short description, description and controls.
+Playgama uses the same description and how-to-play. GamePix caps both at 500 characters, so its release uses the shorter versions: the description ends at the ten islands, three difficulties and the story ending (469 characters), and the instructions lead with desktop and mobile controls, then the December Christmas night (474 characters).
 
 ## Notes for the form
 
-- Not released on another web portal. A private demo may exist on the developer's own server; it is not a public release.
+- Also live on Playgama and GamePix, under the same title. No other public release. A private demo may exist on the developer's own server.
 - No external accounts, no links out, no in-game purchases.
 - English and Chinese. On CrazyGames the language follows the SDK locale and falls back to English.
-- The code was written with help from AI coding assistants. Graphics and audio are generated in code. No AI-generated images or audio ship inside the game. The English text was translated from Chinese with AI help.
+- The code was written with help from AI coding assistants. Graphics and audio are generated in code. No AI-generated images or audio ship inside the game. The December store covers are AI-generated key art of the in-game characters. The English text was translated from Chinese with AI help.

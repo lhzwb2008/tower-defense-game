@@ -119,7 +119,7 @@ check('next level keeps the difficulty', nextDiff.id === 3 && nextDiff.diff === 
 await page.evaluate(() => __app.startLevel(4, 'easy'));
 await sleep(600);
 const easy = await page.evaluate(() => ({ bombers: __app.game.L.waves.flatMap((w) => w.groups).filter((g) => g.e === 'bomber').length, affix: __app.game.L.waves.flatMap((w) => w.groups).filter((g) => g.affix && g.affix.length).length, chip: document.querySelector('.hud .wave .dchip')?.classList.contains('hidden') }));
-check('easy has no bombers / affixes and hides the chip', easy.bombers === 0 && easy.affix === 0 && easy.chip, JSON.stringify(easy));
+check('easy has no bombers / affixes and shows its chip (normal is the default)', easy.bombers === 0 && easy.affix === 0 && easy.chip === false, JSON.stringify(easy));
 
 // fullscreen entered on the menu carries into a level; Chrome then matches (display-mode: fullscreen),
 // which must not hide the HUD button

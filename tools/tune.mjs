@@ -1,7 +1,8 @@
 // Finds, per level, the HP scale at which the bots keep about `target` of their lives,
 // then prints where lives are lost (per wave) for both bots at that scale.
 // easy:          tunes levels.js hpScale against the blended good/casual objective
-// normal / hard: tunes HP_TUNE in difficulty.js against the good bot
+// normal / hard: tunes HP_TUNE in difficulty.js against the good bot (normal's first levels and the Christmas
+//                challenge against the blend too: normal is where new players start)
 // usage: node tools/tune.mjs [target] [levelIds...] [--diff easy|normal|hard] [--write]
 import fs from 'node:fs';
 import { LEVELS, SPECIALS } from '../src/core/levels.js';
@@ -21,10 +22,12 @@ const write = argv.includes('--write');
 // share of lives the bot should keep, per level
 const RAMP = {
   // with the in-level wave ramp and bosses (difficulty.js): early levels keep less than before, so they bite
-  // 11 = the Christmas challenge, a little below the last campaign level
-  easy: { 1: 0.85, 2: 0.79, 3: 0.75, 4: 0.72, 5: 0.69, 6: 0.66, 7: 0.63, 8: 0.6, 9: 0.58, 10: 0.55, 11: 0.55 },
-  // with the item shop (bots buy and use items) the targets are 5 points tighter than before
-  normal: { 1: 0.53, 2: 0.5, 3: 0.48, 4: 0.46, 5: 0.44, 6: 0.42, 7: 0.4, 8: 0.38, 9: 0.36, 10: 0.34, 11: 0.34 },
+  // 11 = the Christmas challenge, easier than its place at the end would suggest (December players come from the tutorial)
+  easy: { 1: 0.85, 2: 0.79, 3: 0.75, 4: 0.72, 5: 0.69, 6: 0.66, 7: 0.63, 8: 0.6, 9: 0.58, 10: 0.55, 11: 0.75 },
+  // with the item shop (bots buy and use items) the targets are 5 points tighter than before.
+  // Normal is the default for new players: levels 1-4 and the Christmas challenge (played straight after the
+  // tutorial in December) are blended targets, so the casual bot gets through them too
+  normal: { 1: 0.75, 2: 0.6, 3: 0.55, 4: 0.5, 5: 0.44, 6: 0.42, 7: 0.4, 8: 0.38, 9: 0.36, 10: 0.34, 11: 0.55 },
   hard: { 1: 0.37, 2: 0.34, 3: 0.31, 4: 0.28, 5: 0.25, 6: 0.22, 7: 0.19, 8: 0.16, 9: 0.14, 10: 0.12, 11: 0.12 },
 }[diff];
 
@@ -56,7 +59,8 @@ for (const L of [...LEVELS, ...SPECIALS]) {
   if (only.length && !only.includes(L.id)) continue;
   const tgt = fixed ?? RAMP[L.id];
   let lo = diff === 'easy' ? 0.2 : 0.3, hi = diff === 'easy' ? 4 : 3;
-  const objective = (sc) => (diff === 'easy' ? (run(L, sc, 'good').f + run(L, sc, 'casual').f) / 2 : run(L, sc, 'good').f);
+  const blend = diff === 'easy' || (diff === 'normal' && (L.id <= 4 || L.special));
+  const objective = (sc) => (blend ? (run(L, sc, 'good').f + run(L, sc, 'casual').f) / 2 : run(L, sc, 'good').f);
   // outcomes are chaotic in the scale, so search on the same 0.01 grid that gets written
   lo = Math.round(lo * 100); hi = Math.round(hi * 100);
   while (hi - lo > 1) {

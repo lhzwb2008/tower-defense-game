@@ -1,11 +1,14 @@
 // In-level features: Enter starts the next wave (computers), mini bosses and bosses in every level, the
 // build spots (standing on one builds its default tower; circles around it pick another), demolishing from
 // the card (two presses), and the item shop by the castle (it only sells on the Buy button) with the item slots.
+// One new thing per level: every tower type in level 2, the tower choice in level 3, the shop in level 4, each
+// with a card and a guide the first time; in December the tutorial is dressed for Christmas and invites the
+// player into the Christmas challenge.
 // usage: node build.mjs && node tools/e2e-play.mjs
 import puppeteer from 'puppeteer-core';
 import path from 'node:path';
 import { LEVELS, XMAS, LEVEL_FOES } from '../src/core/levels.js';
-import { ENEMIES, BOSS_OF } from '../src/core/defs.js';
+import { ENEMIES, BOSS_OF, TOWER_ORDER, hasShop } from '../src/core/defs.js';
 import { applyDifficulty } from '../src/core/difficulty.js';
 import { buildLayout } from '../src/core/layout.js';
 
@@ -22,8 +25,10 @@ for (const d of ['easy', 'normal', 'hard']) {
     return !mini || !last;
   }).map((L) => L.id);
   check(`${d}: every level has a mini boss and a final boss`, bad.length === 0, bad.join(','));
-  const noChoice = LEVELS.filter((L0) => L0.id >= 2 && !applyDifficulty(L0, d).pads.some((p) => p.opts.length >= 2)).map((L) => L.id);
-  check(`${d}: from level 2 build spots offer a choice`, noChoice.length === 0, noChoice.join(','));
+  const noChoice = LEVELS.filter((L0) => L0.id >= 3 && !applyDifficulty(L0, d).pads.some((p) => p.opts.length >= 2)).map((L) => L.id);
+  check(`${d}: from level 3 build spots offer a choice`, noChoice.length === 0, noChoice.join(','));
+  const early = [LEVELS[0], LEVELS[1], XMAS].filter((L0) => applyDifficulty(L0, d).pads.some((p) => p.opts.length > 1)).map((L) => L.id);
+  check(`${d}: levels 1-2 and the Christmas challenge build only their default towers`, early.length === 0, early.join(','));
 }
 // every level has its own mini boss and boss (5 and 10 keep the golem and the dragon), different everywhere,
 // and 1-2 enemy types found in no other level
@@ -50,10 +55,12 @@ for (const d of ['easy', 'normal', 'hard']) {
     for (const p of L.pads) {
       if (p.opts.length > 1 && (lay.padCells.get(p.id) || []).length !== p.opts.length) bad.push(`L${L.id}${p.id}:circles`);
     }
-    if (!lay.shop) bad.push(`L${L.id}:shop`);
+    if (!lay.shop !== !hasShop(L)) bad.push(`L${L.id}:shop`);
   }
-  check('layout: every choice has its circles, every level room for the shop', bad.length === 0, bad.join(','));
+  check('layout: every choice has its circles, the shop stands from level 4 on (not in the Christmas challenge)', bad.length === 0, bad.join(','));
 }
+check('the shop opens in level 4', LEVELS.map((L) => hasShop(L)).join() === LEVELS.map((L) => L.id >= 4).join() && !hasShop(XMAS));
+check('level 2 builds every tower type', TOWER_ORDER.every((t) => LEVELS[1].pads.some((p) => p.t === t)));
 check('level 1 (tutorial) has no choice', applyDifficulty(LEVELS[0], 'easy').pads.every((p) => p.opts.length === 1));
 check('level 5 offers three towers', applyDifficulty(LEVELS[4], 'easy').pads.filter((p) => p.t !== 'mine').every((p) => p.opts.length === 3));
 
@@ -79,7 +86,7 @@ const toasts = (p) => p.evaluate(() => { if (!window.__toasts) { window.__toasts
 
 try {
   // ------------------------------------------------ Enter starts waves
-  const A = await open(DESKTOP, '?level=1&skipIntro=1');
+  const A = await open(DESKTOP, '?level=1&skipIntro=1&season=none');
   check('the start button shows the Enter key', await A.evaluate(() => { const k = document.querySelector('.hud .call kbd'); return !!k && getComputedStyle(k).display !== 'none' && k.textContent === 'Enter'; }));
   await A.keyboard.press('Enter');
   await sleep(300);
@@ -98,7 +105,7 @@ try {
 
   // ------------------------------------------------ mini boss in level 1 (wave 4) and the final boss (wave 6)
   for (const [kind, wave, lang, name] of [['mini', 4, 'zh', '史莱姆女王'], ['king', 6, 'en', 'Goblin Chieftain']]) {
-    const B = await open(DESKTOP, `?level=1&skipIntro=1&lang=${lang}`);
+    const B = await open(DESKTOP, `?level=1&skipIntro=1&season=none&lang=${lang}`);
     await B.evaluate((w) => { const s = __app.game.sim; s.wave = w - 1; s.phase = 'prep'; for (const p of s.pads) p.open = true; __app.game.callWave(); }, wave);
     await B.waitForFunction((k) => __app.game.sim.enemies.some((e) => e.alive && e.chief === k), { timeout: 40000 }, kind).catch(() => {});
     await sleep(500);
@@ -154,7 +161,7 @@ try {
   // ------------------------------------------------ tower choice: stand in the circle of the tower you want
   const prices = (p, id) => p.evaluate((id) => { const T = __app.ui.cellTags.get(id) || []; return T.map((x) => ({ vis: x.el.style.display !== 'none', text: x.el.innerText.trim(), here: x.el.classList.contains('here') })); }, id);
   const put = (p, c) => p.evaluate((c) => { const b = __app.game.sim.builder; b.x = c.x; b.z = c.z; b.vx = b.vz = 0; }, c);
-  const C = await open(DESKTOP, '?level=2&skipIntro=1');
+  const C = await open(DESKTOP, '?level=3&skipIntro=1');
   await toasts(C);
   const pad = await C.evaluate(() => { const s = __app.game.sim; for (const q of s.pads) q.open = true; const p = s.pads.find((q) => q.cells.length === 2); s.gold = 999; const b = s.builder; b.x = p.x - 3.2; b.z = p.z + 0.4; __app.game.rig.snap(p.x, p.z); return { id: p.id, x: p.x, z: p.z, cells: p.cells, demo: p.demo }; });
   await sleep(700);
@@ -222,8 +229,8 @@ try {
   check('a new spot is announced without a tower name', /新的建筑位已解锁/.test(await toasts(C)) && !/已解锁：/.test(await toasts(C)), await toasts(C));
   await close('cells desktop', C);
 
-  // ------------------------------------------------ item shop and item slots (level 3, desktop)
-  const S = await open(DESKTOP, '?level=3&diff=normal&skipIntro=1');
+  // ------------------------------------------------ item shop and item slots (level 4, desktop)
+  const S = await open(DESKTOP, '?level=4&diff=normal&skipIntro=1');
   await toasts(S);
   const shop = await S.evaluate(() => { const s = __app.game.sim; s.gold = 999; s.builder.x = s.shop.x + 2.5; s.builder.z = s.shop.z + 3; __app.game.rig.snap(s.shop.x, s.shop.z); return { cells: s.shop.cells, stock: [...s.shop.stock], slots: document.querySelectorAll('.hud .islot').length, shown: !document.querySelector('.hud .items').classList.contains('hidden') }; });
   check('the shop sells three different items, with three item slots on screen', new Set(shop.stock).size === 3 && shop.slots === 3 && shop.shown, JSON.stringify(shop));
@@ -299,6 +306,65 @@ try {
   check('portrait: the item slots sit above the card', pb.slot.b <= pb.card.t, JSON.stringify(pb));
   await P.screenshot({ path: 'shots/play_items_portrait.png' });
   await close('portrait', P);
+
+  // ------------------------------------------------ December: the tutorial on a Christmas night, then the Christmas challenge
+  {
+    const T = await open(DESKTOP, '?level=1&season=xmas&lang=zh');
+    const t1 = await T.evaluate(() => { const g = __app.game; return { theme: g.L.theme, name: g.L.name, skin: g.L.skin?.slime, track: __app.audio.wantTrack || __app.audio.track?.name }; });
+    check('December: level 1 is a snowy Christmas night with its music', t1.theme === 'xmas' && t1.name === '雪夜村口' && t1.skin === 'gingerbread' && /xmasCalm/.test(t1.track || ''), JSON.stringify(t1));
+    await T.click('.intro');
+    await T.waitForFunction(() => __app.game.state === 'play', { timeout: 8000 }).catch(() => {});
+    await sleep(400);
+    const hint1 = await T.evaluate(() => document.querySelector('.hud .hint')?.textContent || '');
+    check('the tutorial says gingerbread men are coming', /姜饼人要来了/.test(hint1), hint1);
+    await T.evaluate(() => __app.game.callWave());
+    await T.waitForFunction(() => __app.game.sim.enemies.some((e) => e.alive), { timeout: 15000 }).catch(() => {});
+    await sleep(600);
+    const t2 = await T.evaluate(() => { const g = __app.game; return { sim: g.sim.enemies.find((e) => e.alive)?.type, drawn: [...g.enemyL.types.keys()], preview: [...document.querySelectorAll('.hud .pv')].map((e) => e.title) }; });
+    check('slimes underneath, drawn and named as gingerbread men', t2.sim === 'slime' && t2.drawn.includes('gingerbread') && !t2.drawn.includes('slime') && !t2.preview.some((x) => /史莱姆/.test(x)), JSON.stringify(t2));
+    await T.screenshot({ path: 'shots/play_xmas_tutorial.png' });
+    await T.evaluate(() => { const s = __app.game.sim; for (const e of s.enemies) e.alive = false; s.phase = 'won'; s.result = { win: true, stars: 3 }; });
+    await T.waitForSelector('.scr.result.in', { timeout: 8000 }).catch(() => {});
+    await sleep(800);
+    const r1 = await T.evaluate(() => ({ invite: document.querySelector('.scr.result.in .xinvite')?.textContent || '', main: document.querySelector('.scr.result.in .col .btn')?.dataset.a, next: !!document.querySelector('.scr.result.in [data-a=next]') }));
+    check('clearing it invites into the Christmas challenge (main button), next level still there', /坎卜斯/.test(r1.invite) && r1.main === 'xmas' && r1.next, JSON.stringify(r1));
+    await T.screenshot({ path: 'shots/play_xmas_invite.png' });
+    await T.keyboard.press('Enter');
+    await T.waitForFunction(() => __app.game && __app.game.L.id === 11, { timeout: 8000 }).catch(() => {});
+    const x = await T.evaluate(() => { const s = __app.game.sim; return { id: __app.game.L.id, choice: s.pads.some((p) => p.opts.length > 1), shop: !!s.shop, cards: [...document.querySelectorAll('.intro .icard:not(.foe) b')].map((e) => e.textContent) }; });
+    check('Enter opens it: default towers only, no shop, towers new to this player on cards', x.id === 11 && !x.choice && !x.shop && x.cards.length >= 1, JSON.stringify(x));
+    await close('december tutorial', T);
+    const N = await open(DESKTOP, '?level=1&skipIntro=1&season=none');
+    check('other months: the plain meadow tutorial', await N.evaluate(() => __app.game.L.theme === 'meadow' && !__app.game.L.skin));
+    await close('november tutorial', N);
+  }
+
+  // ------------------------------------------------ level 3: tower choice, level 4: the shop (card + guide the first time)
+  {
+    const G3 = await open(DESKTOP, '?level=3&lang=zh');
+    const f3 = await G3.evaluate(() => [...document.querySelectorAll('.intro .icard.feat b')].map((e) => e.textContent));
+    check('level 3 opens with a "new: pick your tower" card', f3.includes('选择防御塔'), JSON.stringify(f3));
+    await G3.screenshot({ path: 'shots/play_feat_choose.png' });
+    await G3.click('.intro');
+    await sleep(700);
+    const g3 = await G3.evaluate(() => ({ kind: __app.game.guide?.kind, what: __app.game.guide?.what, hint: document.querySelector('.hud .hint')?.textContent || '', marker: !document.querySelector('.hud .marker').classList.contains('hidden') }));
+    check('then the guide points at a spot with circles', (g3.kind === 'choose' || g3.what === 'choose') && /选择防御塔|带头像的圈|选中了/.test(g3.hint) && g3.marker, JSON.stringify(g3));
+    await close('level 3 guide', G3);
+    const G4 = await open(DESKTOP, '?level=4&lang=zh');
+    const f4 = await G4.evaluate(() => { __app.save.d.seen['guide:choose'] = 1; return [...document.querySelectorAll('.intro .icard.feat b')].map((e) => e.textContent); });
+    check('level 4 opens with a "new: item shop" card', f4.includes('道具商店'), JSON.stringify(f4));
+    await G4.click('.intro');
+    await sleep(500);
+    check('no shop guide before the first wave is cleared', await G4.evaluate(() => !__app.game.guide));
+    await G4.evaluate(() => { const s = __app.game.sim; s.wave = 1; s.phase = 'prep'; s.prepT = 30; });
+    await sleep(500);
+    const g4 = await G4.evaluate(() => ({ what: __app.game.guide?.what, spot: !!__app.game.spot, hint: document.querySelector('.hud .hint')?.textContent || '', marker: !document.querySelector('.hud .marker').classList.contains('hidden') }));
+    check('after the first wave the camera flies to the shop and the arrow points at it', g4.what === 'shop' && g4.spot && /道具商店开张了/.test(g4.hint) && g4.marker, JSON.stringify(g4));
+    await G4.evaluate(() => { const s = __app.game.sim, b = s.builder; b.x = s.shop.x + 2; b.z = s.shop.z + 2.5; });
+    await sleep(500);
+    check('walking up to it hands over to the shop guide', await G4.evaluate(() => __app.game.guide?.kind === 'shop'));
+    await close('level 4 guide', G4);
+  }
 } finally {
   await browser.close();
 }

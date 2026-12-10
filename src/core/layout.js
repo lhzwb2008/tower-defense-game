@@ -2,6 +2,7 @@
 // Shared by the simulation (collisions) and the renderer (meshes) so they always agree.
 import { Path } from './path.js';
 import { RNG, fbm, smoothstep, clamp } from './rng.js';
+import { hasShop } from './defs.js';
 
 export const WATER_Y = -0.28;
 export const PAD_R = 1.35;
@@ -164,7 +165,7 @@ export function buildLayout(L) {
     padCells.set(p.id, cs);
   }
   let shop = null;
-  if (L.shop !== false) {
+  if (hasShop(L)) {
     // the castle (4 units tall) hides what stands just behind it (up the screen, -z)
     const hidden = (x, z, r) => z < base.z + 0.5 && base.z - z < 5 + r && Math.abs(x - base.x) < 2.2 + r;
     const okAt = (x, z, r, strict) => !hidden(x, z, r) && circleOk(x, z, r, strict);

@@ -1,5 +1,5 @@
 // Headless game simulation. No DOM or three.js: the presenter reads state and drains `events`.
-import { TOWERS, ENEMIES, ELITE, CHIEF, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS, ITEMS, ITEM_ORDER, SHOP, DEMOLISH } from './defs.js';
+import { TOWERS, ENEMIES, ELITE, CHIEF, BUILD_DWELL, REPAIR_DWELL, BUILDER, BUFFS, ITEMS, ITEM_ORDER, SHOP, DEMOLISH, hasShop } from './defs.js';
 import { buildLayout, PAD_R } from './layout.js';
 import { RNG } from './rng.js';
 
@@ -46,7 +46,7 @@ export class Sim {
     // item shop (not in the tutorial level): stock = item id per circle (null = sold), refreshed free at each wave
     this.items = Array(SHOP.slots).fill(null);
     this.traps = [];
-    this.shop = !L.tutorial && this.lay.shop && SHOP.base[L.id] ? { ...this.lay.shop, base: SHOP.base[L.id], stock: [], refreshes: 0, rng: new RNG((opts.seed ?? L.id) * 31 + 5) } : null;
+    this.shop = hasShop(L) && this.lay.shop ? { ...this.lay.shop, base: SHOP.base[L.id], stock: [], refreshes: 0, rng: new RNG((opts.seed ?? L.id) * 31 + 5) } : null;
     if (this.shop) this.restock();
     this.builder = {
       x: this.lay.start.x, z: this.lay.start.z, vx: 0, vz: 0, dir: Math.PI, r: BUILDER.radius,

@@ -192,5 +192,8 @@ export const ITEMS = {
 export const DEMOLISH = { refund: 0.5, confirm: 3 };
 export const ITEM_ORDER = ['freeze', 'meteor', 'rage', 'repair', 'dynamite'];
 // base price per level (about 4% of what a level pays in total), refresh = base x refresh x (1 + grow x refreshes so far)
-export const SHOP = { slots: 3, base: { 2: 60, 3: 75, 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320, 11: 200 }, refresh: 0.3, grow: 0.5, traps: 4 };
+export const SHOP = { slots: 3, base: { 4: 95, 5: 120, 6: 140, 7: 180, 8: 210, 9: 240, 10: 320 }, refresh: 0.3, grow: 0.5, traps: 4 };
+// the shop opens in level 4 (one new thing per level: more towers in 2, the tower choice in 3); the Christmas
+// challenge, played straight after the tutorial in December, keeps to building
+export const hasShop = (L) => !L.tutorial && !L.special && !!SHOP.base[L.id];
 

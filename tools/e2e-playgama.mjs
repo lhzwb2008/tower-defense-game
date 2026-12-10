@@ -102,7 +102,7 @@ check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.e
 await sleep(400);
 const ready = await A.page.evaluate(() => __pg.includes('msg:game_ready') && __pg.some((e) => e.startsWith('progress:')));
 check('loading progress and game_ready are sent', ready);
-await A.page.evaluate(() => __app.save.setDiff('normal'));
+await A.page.evaluate(() => __app.save.setDiff('hard'));
 await sleep(500);
 const saved = await A.page.evaluate(() => ({ ev: __pg.filter((e) => e.startsWith('set:')), store: null }));
 const wrote = await A.page.evaluate(() => __pg.some((e) => e.startsWith('set:') && e.includes('builders-stand.v1') && e.includes('cloudhold.device')));

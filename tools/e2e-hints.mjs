@@ -60,7 +60,7 @@ const intro = (p) => p.evaluate(() => { const i = document.querySelector('.intro
 
 try {
   // ------------------------------------------------ computer: win -> Enter -> next level
-  const A = await open(DESKTOP, '?level=1');
+  const A = await open(DESKTOP, '?level=1&season=none');
   check('the intro says Enter skips it', /点击任意处或按 Enter 继续/.test(await intro(A) || ''), await intro(A));
   await A.keyboard.press('Enter');
   await sleep(500);
@@ -123,7 +123,7 @@ try {
   await done(T);
 
   // ------------------------------------------------ invitation on the menu
-  const save = (diff, stars, seen = {}) => ({ unlocked: 4, stars: { easy: {}, normal: {}, hard: {}, ...stars }, diff, diffRev: 0, perks: {}, perksRev: 0, seen });
+  const save = (diff, stars, seen = {}) => ({ unlocked: 4, stars: { easy: {}, normal: {}, hard: {}, ...stars }, diff, diffRev: 1, perks: {}, perksRev: 0, seen });
   const inv = (p) => p.evaluate(() => {
     const m = document.querySelector('.menu:not(.out)'), i = m.querySelector('.invite');
     return { invite: i && i.innerText.replace(/\s+/g, ' ').trim(), hard: !!i?.classList.contains('d-hard'), tip: !!m.querySelector('.foot .tip'), sign: m.querySelector('.sign')?.textContent };
@@ -149,7 +149,7 @@ try {
   check('tapping it opens the levels on normal', b2.tab === 'normal' && b2.diff === 'normal' && b2.seen === 1, JSON.stringify(b2));
   await B.click('[data-a=back]');
   await sleep(500);
-  check('back on the menu: no invitation, continue is on normal', await B.evaluate(() => !document.querySelector('.menu:not(.out) .invite') && /中等/.test(document.querySelector('.menu:not(.out) [data-a=play]').textContent)));
+  check('back on the menu: no invitation, continue is on normal (the default: no chip)', await B.evaluate(() => !document.querySelector('.menu:not(.out) .invite') && __app.save.diff === 'normal' && !document.querySelector('.menu:not(.out) [data-a=play] .dchip')));
   // switching back to easy does not bring it back
   await B.click('.menu:not(.out) [data-a=levels]');
   await sleep(500);

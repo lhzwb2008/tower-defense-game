@@ -1,7 +1,7 @@
 // Progress (per player) and settings (per device) in localStorage; fails soft when storage is unavailable.
 // A guest's progress stays under the original key; a logged-in player's copy is kept under KEY@<name key>,
 // so logging out loses nothing and the next login on this device picks it up again.
-import { DIFF_IDS, PERKS, PERK_COST, emptyProgress, sanitize, diffStars, totalStars, spentStars } from './core/progress.js';
+import { DIFF_IDS, DEFAULT_DIFF, PERKS, PERK_COST, emptyProgress, sanitize, diffStars, totalStars, spentStars } from './core/progress.js';
 
 export { PERKS, PERK_COST };
 
@@ -45,7 +45,7 @@ export class Save {
   }
   resetPerks() { this.d.perks = {}; this.d.perksRev++; this.write(); }
   // special levels (the Christmas challenge) keep their stars but unlock nothing
-  finish(levelId, stars, nLevels, diff = 'easy', special = false) {
+  finish(levelId, stars, nLevels, diff = DEFAULT_DIFF, special = false) {
     const tab = (this.d.stars[diff] = this.d.stars[diff] || {});
     const prev = tab[levelId] || 0;
     if (stars > prev) tab[levelId] = stars;

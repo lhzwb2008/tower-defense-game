@@ -10,10 +10,12 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 const _c = new THREE.Color();
 
 // ---------------------------------------------------------------- enemies
+// skin: { type: look } draws an enemy as another one (the December tutorial: slimes as gingerbread men)
 export class EnemyLayer {
-  constructor(scene, lay) {
+  constructor(scene, lay, skin = null) {
     this.scene = scene;
     this.lay = lay;
+    this.look = skin ? (e) => skin[e.type] || e.type : (e) => e.type;
     this.types = new Map();
     this.dying = [];
   }
@@ -43,20 +45,20 @@ export class EnemyLayer {
     return T;
   }
   kill(e) {
-    this.dying.push({ type: e.type, x: e.x, y: this.yOf(e), z: e.z, yaw: e.vyaw ?? Math.atan2(e.dx, e.dz), s: this.scaleOf(e), t: 0, elite: e.elite, ph: e.dist });
+    this.dying.push({ type: this.look(e), x: e.x, y: this.yOf(e), z: e.z, yaw: e.vyaw ?? Math.atan2(e.dx, e.dz), s: this.scaleOf(e), t: 0, elite: e.elite, ph: e.dist });
   }
   yOf(e) { return e.flying ? e.y : this.lay.heightAt(e.x, e.z); }
   // a level's own boss types are modelled at size; grown ordinary enemies acting as chiefs are scaled up
-  scaleOf(e) { return (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1) * (e.chief && !e.def.rank ? CHIEF[e.chief].size : 1); }
+  scaleOf(e) { return (ENEMY_SCALE[this.look(e)] || 1) * (e.elite ? 1.22 : 1) * (e.chief && !e.def.rank ? CHIEF[e.chief].size : 1); }
   update(dt, enemies, time) {
     const counts = new Map();
-    for (const e of enemies) if (e.alive) counts.set(e.type, (counts.get(e.type) || 0) + 1);
+    for (const e of enemies) if (e.alive) counts.set(this.look(e), (counts.get(this.look(e)) || 0) + 1);
     for (const d of this.dying) counts.set(d.type, (counts.get(d.type) || 0) + 1);
     for (const [type, n] of counts) this.ensure(type, n);
     for (const T of this.types.values()) T.n = 0;
     for (const e of enemies) {
       if (!e.alive) continue;
-      const T = this.types.get(e.type), P = T.prm;
+      const T = this.types.get(this.look(e)), P = T.prm;
       const want = Math.atan2(e.dx, e.dz);
       if (e.vyaw == null) e.vyaw = want;
       let d = want - e.vyaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -111,7 +113,8 @@ export class EnemyLayer {
 
 // ---------------------------------------------------------------- health bars
 export class HealthBars {
-  constructor(scene, max = 300) {
+  constructor(scene, max = 300, skin = null) {
+    this.skin = skin; // see EnemyLayer
     const geo = new THREE.InstancedBufferGeometry();
     const q = new THREE.PlaneGeometry(1, 1);
     geo.index = q.index; geo.attributes.position = q.attributes.position; geo.attributes.uv = q.attributes.uv;
@@ -151,7 +154,8 @@ export class HealthBars {
     const P = this.aPos.array, D = this.aDat.array;
     for (const e of enemies) {
       if (!e.alive || e.hp >= e.maxHp - 0.01 || e.big || n >= this.max) continue;
-      const y = (e.flying ? e.y : lay.heightAt(e.x, e.z)) + e.def.h * (ENEMY_SCALE[e.type] || 1) * (e.elite ? 1.22 : 1) + 0.3;
+      const k = this.skin?.[e.type] || e.type;
+      const y = (e.flying ? e.y : lay.heightAt(e.x, e.z)) + ENEMIES[k].h * (ENEMY_SCALE[k] || 1) * (e.elite ? 1.22 : 1) + 0.3;
       P[n * 3] = e.x; P[n * 3 + 1] = y; P[n * 3 + 2] = e.z;
       D[n * 4] = Math.max(0, e.hp / e.maxHp);
       D[n * 4 + 1] = e.def.r > 0.6 ? 1.2 : 0.8;

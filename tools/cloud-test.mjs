@@ -21,9 +21,10 @@ const cnt = merge({ seen: { 'ax:swift': 2, 'ax:shield': 3 } }, { seen: { 'ax:swi
 check('affix tip counters survive saving and keep the higher count', sanitize({ seen: { 'ax:regen': 2 } }).seen['ax:regen'] === 2 && cnt.seen['ax:swift'] === 3 && cnt.seen['ax:shield'] === 3, JSON.stringify(cnt.seen));
 check('merge is symmetric and settles', sameProgress(merge(B, A), m) && sameProgress(merge(m, A), m) && sameProgress(merge(m, B), m));
 const v1 = sanitize({ unlocked: 3, stars: { 1: 3, 2: 2 }, best: {}, settings: { music: 1 } });
+check('a difficulty never picked follows the default (normal); a picked one stays', sanitize({ diff: 'easy' }).diff === 'normal' && sanitize({ diff: 'easy', diffRev: 1 }).diff === 'easy' && sanitize({}).diff === 'normal');
 check('old saves load (stars per level were easy)', v1.stars.easy[1] === 3 && v1.stars.easy[2] === 2 && !('settings' in v1) && !('best' in v1), J(v1));
 const junk = sanitize({ unlocked: 1e9, stars: { easy: { 1: 99, x: 3, '-2': 1, 2: '3' } }, perks: { speed: 3, dwell: 3, hack: 9 }, diff: 'insane', seen: { '<b>': 1, ok: 1 }, __proto__x: 1 });
-check('junk is clamped or dropped', junk.unlocked === 50 && J(junk.stars.easy) === J({ 1: 3, 2: 3 }) && junk.diff === 'easy' && J(junk.seen) === J({ ok: 1 }), J(junk));
+check('junk is clamped or dropped', junk.unlocked === 50 && J(junk.stars.easy) === J({ 1: 3, 2: 3 }) && junk.diff === 'normal' && J(junk.seen) === J({ ok: 1 }), J(junk));
 check('unaffordable perks are refunded', J(junk.perks) === '{}', J(junk.perks));
 check('names ignore case and full-width forms', nameKey('Ｔｏｍ ') === nameKey('tom') && nameKey('小明') === '小明');
 check('name rules', !nameError('小明') && !nameError('wenbo_01') && !!nameError('a') && !!nameError('x'.repeat(17)) && !!nameError('a b') && !!nameError('<script>') && !!nameError('../etc'));

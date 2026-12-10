@@ -2,6 +2,7 @@
 // validation and merging. Both sides run this file, so they always agree on what a valid save is.
 
 export const DIFF_IDS = ['easy', 'normal', 'hard'];
+export const DEFAULT_DIFF = 'normal'; // new players start here; easy is one tap away in the level list
 export const PERKS = [
   { id: 'speed', name: '疾跑靴', desc: '移动速度 +8%', icon: 'boot' },
   { id: 'dwell', name: '巧手', desc: '建造/升级所需站立时间 -0.35 秒', icon: 'hammer' },
@@ -37,7 +38,7 @@ export function nameError(s) {
 }
 
 // ---------------------------------------------------------------- progress
-export const emptyProgress = () => ({ unlocked: 1, stars: { easy: {}, normal: {}, hard: {} }, diff: 'easy', diffRev: 0, perks: {}, perksRev: 0, seen: {} });
+export const emptyProgress = () => ({ unlocked: 1, stars: { easy: {}, normal: {}, hard: {} }, diff: DEFAULT_DIFF, diffRev: 0, perks: {}, perksRev: 0, seen: {} });
 const int = (v, lo, hi, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 const rev = (v) => int(v, 0, 1e9, 0);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -64,8 +65,9 @@ export function sanitize(raw) {
       if (String(id) === k && s > 0) p.stars[d][id] = s;
     }
   }
-  if (DIFF_IDS.includes(raw.diff)) p.diff = raw.diff;
   p.diffRev = rev(raw.diffRev);
+  // a difficulty nobody ever picked (revision 0) is the old default (easy): it follows the current default
+  if (DIFF_IDS.includes(raw.diff) && p.diffRev > 0) p.diff = raw.diff;
   if (isObj(raw.perks)) for (const { id } of PERKS) { const r = int(raw.perks[id], 0, PERK_COST.length, 0); if (r) p.perks[id] = r; }
   p.perksRev = rev(raw.perksRev);
   // tutorial flags: 1 = shown; affix tips count up to 3 (one per level they were explained in)

@@ -394,6 +394,12 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
 .md { width: 9px; height: 9px; border-radius: 50%; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.25); }
 .md.on.d-easy { background: #6ee07a; } .md.on.d-normal { background: #6fb6ff; } .md.on.d-hard { background: #ff5a4e; box-shadow: 0 0 6px #ff5a4e; }
 .icard.dcard { width: 230px; }
+.icard.feat { width: 230px; }
+.icard.feat .ik { background: #3ac85a; color: #062a0a; }
+.ficons { display: flex; gap: 8px; height: 64px; align-items: center; justify-content: center; }
+.ficons .pt.sm { width: 46px; height: 46px; }
+.ficons .itm { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: rgba(0,0,0,.25); }
+.ficons .itm svg { width: 30px; height: 30px; }
 .icard.dcard.d-normal .ik { background: #2f74d0; color: #fff; }
 .icard.dcard.d-hard .ik { background: #c8322a; color: #fff; }
 .icard.dcard b { font-size: 14px; line-height: 1.4; }
@@ -495,6 +501,10 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
 /* main menu: the Christmas challenge (a stand-alone level) */
 .btn.xmas-btn { background: linear-gradient(135deg, #d8302a, #a81a22 55%, #2a8a4a); color: #fff; border-color: #ffd0c0; box-shadow: 0 4px 0 #6a1016, 0 0 18px rgba(255,80,60,.35); position: relative; overflow: hidden; }
 .btn.xmas-btn .xm-i { display: inline-flex; color: #fff; animation: xmSpin 6s linear infinite; }
+.xinvite { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding: 9px 12px; border-radius: 14px; text-align: left;
+  background: linear-gradient(135deg, rgba(216,48,42,.28), rgba(42,138,74,.22)); border: 1px solid rgba(255,208,192,.45); }
+.xinvite .xm-i { display: inline-flex; color: #fff; animation: xmSpin 6s linear infinite; }
+.xinvite span { display: flex; flex-direction: column; gap: 2px; } .xinvite b { font-size: 15px; } .xinvite small { font-size: 12px; color: var(--dim); }
 .btn.xmas-btn em { color: #ffe066; } .btn.xmas-btn em .st { opacity: .35; } .btn.xmas-btn em .st.on { opacity: 1; }
 .btn.xmas-btn::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 18% 30%, rgba(255,255,255,.5) 0 2px, transparent 3px), radial-gradient(circle at 72% 65%, rgba(255,255,255,.45) 0 1.5px, transparent 3px), radial-gradient(circle at 45% 20%, rgba(255,255,255,.4) 0 1.5px, transparent 3px); pointer-events: none; }
 @keyframes xmSpin { to { transform: rotate(360deg); } }

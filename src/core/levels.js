@@ -37,19 +37,20 @@ export const LEVELS = [
     ],
   },
   {
-    id: 2, name: '金麦田野', sub: '第二章 · 炮火洗地', theme: 'farm', size: [34, 25],
-    gold: 150, lives: 20, prep: 15, hpScale: 1.3, growth: 0.05,
+    id: 2, name: '金麦田野', sub: '第二章 · 群塔齐备', theme: 'farm', size: [34, 25],
+    gold: 150, lives: 20, prep: 15, hpScale: 1.14, growth: 0.05,
     paths: [{ pts: [[-1, 5], [9, 5], [9, 12], [3.5, 12], [3.5, 19.5], [15.5, 19.5], [15.5, 8], [24, 8], [24, 17], [29.5, 17]] }],
     base: [30.8, 17], start: [28, 21.2],
     pads: [
       { id: 'a', t: 'cannon', x: 6.3, z: 8.5 },
       { id: 'b', t: 'arrow', x: 12.3, z: 15 },
       { id: 'm', t: 'mine', x: 31.2, z: 21.6, u: 'a' },
-      { id: 'c', t: 'arrow', x: 20, z: 12.6, u: 'b' },
-      { id: 'd', t: 'cannon', x: 9.5, z: 23, u: 3 },
+      // every tower type, one new one at a time (no choice yet: that comes in level 3)
+      { id: 'c', t: 'frost', x: 20, z: 12.6, u: 'b' },
+      { id: 'd', t: 'ballista', x: 9.5, z: 23, u: 3 },
       { id: 'e', t: 'arrow', x: 20, z: 4, u: 4 },
-      { id: 'f', t: 'cannon', x: 27.8, z: 12.4, u: 5 },
-      { id: 'g', t: 'arrow', x: 12.4, z: 8.6, u: 6 },
+      { id: 'f', t: 'tesla', x: 27.8, z: 12.4, u: 5 },
+      { id: 'g', t: 'flame', x: 12.4, z: 8.6, u: 6 },
     ],
     lakes: [[30, 5, 3], [27, 3.2, 1.8]],
     forest: [[1.5, 1.5, 2], [33, 10, 1.6], [20, 23.5, 2.5]],
@@ -68,7 +69,7 @@ export const LEVELS = [
   },
   {
     id: 3, name: '霜雪松林', sub: '第三章 · 寒冰与狼群', theme: 'snow', size: [36, 25],
-    gold: 170, lives: 20, prep: 15, hpScale: 0.79, growth: 0.05,
+    gold: 170, lives: 20, prep: 15, hpScale: 0.8, growth: 0.05,
     paths: [{ pts: [[-1, 12], [7, 12], [7, 4], [18, 4], [18, 19.5], [28, 19.5], [28, 8.5], [32.5, 8.5]] }],
     base: [33.8, 8.5], start: [31.6, 13.4],
     pads: [

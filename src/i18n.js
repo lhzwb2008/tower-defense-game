@@ -151,6 +151,8 @@ const S = {
   'res.newBest': ['新纪录！获得的星星可用于「工匠天赋」', 'New record! Spend your stars on Builder Perks'],
   'res.nudge': ['敢不敢试试「{d}」难度？在选择关卡顶部切换', 'Up for {d}? Switch at the top of Levels'],
   'res.next': ['下一关', 'Next level'],
+  'res.xmasTitle': ['坎卜斯抢走了圣诞礼物！', 'Krampus stole the Christmas presents!'],
+  'res.xmasSub': ['圣诞特别关已开启：杀进雪夜工坊，把礼物夺回来', 'The Christmas challenge is open: storm the snowy workshop and win them back'],
   'res.retry': ['再来一次', 'Try again'],
   'res.replay': ['重玩本关', 'Replay'],
   // story endings (gfx/ending.js, ui.cinema)
@@ -188,6 +190,13 @@ const S = {
   'hud.pause': ['暂停', 'Pause'],
   'hud.keys': ['WASD / 方向键 移动 · Enter / 空格 开战 · 1 2 3 道具 · F 加速 · P 暂停', 'WASD / arrows move · Enter / Space start wave · 1 2 3 items · F speed · P pause'],
   'shop.title': ['道具商店', 'Item Shop'],
+  'intro.newFeat': ['新玩法', 'NEW'],
+  'feat.choose': ['选择防御塔', 'Pick your tower'],
+  'feat.choose.d': ['建筑位旁有几个带头像的圈，走进哪个圈就建哪种塔', 'Circles with tower pictures surround each spot: step into one to build that tower'],
+  'feat.shop': ['道具商店', 'Item shop'],
+  'feat.shop.d': ['城堡旁的小摊卖冰封、陨石等道具，买下后按 1/2/3 或点按钮使用', 'The stall by the castle sells items like Freeze and Meteor. Buy, then use them with 1/2/3 or their buttons'],
+  'guide.chooseGo': ['<b>新玩法：选择防御塔！</b>跟着金色箭头，去那块带圆圈的建筑位看看', '<b>New: pick your tower!</b> Follow the gold arrow to the spot with circles around it'],
+  'guide.shopGo': ['<b>道具商店开张了！</b>跟着金色箭头去城堡旁的小摊，看看有什么好东西', '<b>The item shop is open!</b> Follow the gold arrow to the stall by the castle and see what it sells'],
   'guide.choose': ['站上石台就建<b>{d}</b>；想换别的塔，<b>站进旁边带头像的圈</b>', 'Stand on the spot to build the <b>{d}</b>, or <b>stand in a circle</b> beside it for another tower'],
   'guide.chooseIn': ['选中了<b>{n}</b>，站稳 {s} 秒就建好；想换就走进别的圈', '<b>{n}</b> picked: stand still {s} s to build it, or step into another circle'],
   'guide.shop': ['这是<b>道具商店</b>：站进圈里看看卖什么', 'This is the <b>item shop</b>: stand in a circle to see what it sells'],
@@ -285,6 +294,7 @@ const S = {
   'g.crit': ['暴击 {n}', 'Crit {n}'],
   'g.built': ['{t} 建成！', '{t} built!'],
   'g.padOpen': ['新的建筑位已解锁', 'A new build spot is open'],
+  'g.newTower': ['新防御塔解锁：<b>{t}</b>（{r}）', 'New tower unlocked: <b>{t}</b> ({r})'],
   'g.wave': ['第 {n} 波', 'Wave {n}'],
   'g.newEnemies': ['新敌人：{list}', 'New: {list}'],
   'g.lastWave': ['最后一波！', 'Final wave!'],
@@ -306,8 +316,16 @@ const S = {
   'tip.bomber': ['爆破鬼会炸坏防御塔：用射程远的巨弩和箭塔在它靠近前击杀，塔一坏马上去修。', 'Bomb Imps blow up towers. Kill them early with long-range Ballistas and Arrow Towers, and repair right away.'],
   'tip.default': ['多去捡金币，优先建造和升级靠近道路拐角的塔；金矿越早建，收益越高。', 'Pick up more gold, and build and upgrade towers near bends in the road first. The earlier you build a Gold Mine, the more it pays.'],
   'tip.repair': ['好几座塔被炸坏后没修好：塔一冒烟就跑过去站 1 秒，修理是免费的。', 'Several towers stayed broken. When a tower starts smoking, run over and stand next to it for 1 s. Repairs are free.'],
-  'tut.moveTouch': ['史莱姆要来了！拖动屏幕移动小匠，<b>跟着金色箭头</b>跑到建筑位', 'Slimes are coming! Drag to move Tinker and <b>follow the gold arrow</b> to the build spot'],
-  'tut.moveKeys': ['史莱姆要来了！用 WASD / 方向键（或按住鼠标拖动）移动小匠，<b>跟着金色箭头</b>跑到建筑位', 'Slimes are coming! Move Tinker with WASD / arrow keys (or hold and drag the mouse) and <b>follow the gold arrow</b> to the build spot'],
+  'skin.slime': ['最普通的小怪：被坎卜斯施了魔法的饼干。', 'The most basic foe: a cookie bewitched by Krampus.'],
+  'skin.goblin': ['比姜饼人结实，跑得也快一点。', 'Tougher than gingerbread men, and a bit faster.'],
+  'skin.slimeQueen': ['头目。一边走一边召来小姜饼人。', 'Mini boss. Calls up little gingerbread men as it goes.'],
+  'skin.goblinChief': ['圣诞夜的黑影！血量掉到一半时吹响号角，周围的敌人跑得更快。', 'The shadow of Christmas night! At half health it sounds a horn and the foes around it speed up.'],
+  'xmas1.name': ['雪夜村口', 'Snowy Village'],
+  'xmas1.sub': ['第一章 · 圣诞夜学建造', 'Chapter 1 · Christmas Eve Builder'],
+  'tut.foes': ['史莱姆', 'Slimes'],
+  'tut.foesX': ['姜饼人', 'Gingerbread men'],
+  'tut.moveTouch': ['{f}要来了！拖动屏幕移动小匠，<b>跟着金色箭头</b>跑到建筑位', '{f} are coming! Drag to move Tinker and <b>follow the gold arrow</b> to the build spot'],
+  'tut.moveKeys': ['{f}要来了！用 WASD / 方向键（或按住鼠标拖动）移动小匠，<b>跟着金色箭头</b>跑到建筑位', '{f} are coming! Move Tinker with WASD / arrow keys (or hold and drag the mouse) and <b>follow the gold arrow</b> to the build spot'],
   'tut.castle': ['这是你要守护的城堡。建筑位是地上的<b>六边形石台</b>，跟着金色箭头走', 'This is the castle you defend. Build spots are the <b>hexagon pads</b> on the ground: follow the gold arrow'],
   'tut.poor': ['金币不够了', 'Not enough gold'],
   'tut.building': ['站着别动…建造中！', 'Stay still… building!'],
@@ -327,8 +345,15 @@ export function t(key, vars) {
   return s;
 }
 export const joinList = (items) => items.join(t('list'));
+// The level being played may draw some enemies as others (gfx EnemyLayer skin; the December tutorial's
+// gingerbread men are slimes underneath): what the player reads follows the look.
+let skin = null;
+export const setSkin = (s) => { skin = s || null; };
+export const foeKey = (type) => skin?.[type] || type;
+export const foeLabel = (type) => ENEMIES[foeKey(type)].name;
+export const foeDesc = (type) => (skin?.[type] ? t('skin.' + type) : ENEMIES[type].desc);
 // an enemy on screen: chiefs (grown ordinary enemies acting as bosses) get a title
-export const foeName = (e) => (e.chief && !ENEMIES[e.type].rank ? t('chief.' + e.chief, { name: ENEMIES[e.type].name }) : ENEMIES[e.type].name);
+export const foeName = (e) => (e.chief && !ENEMIES[e.type].rank ? t('chief.' + e.chief, { name: foeLabel(e.type) }) : foeLabel(e.type));
 
 // English versions of the game data, keyed like the objects in core/*.js
 const EN = {
@@ -418,7 +443,7 @@ const EN = {
   },
   levels: {
     1: { name: 'Dawn Village', sub: 'Chapter 1 · Learn to Build' },
-    2: { name: 'Golden Fields', sub: 'Chapter 2 · Cannon Fire' },
+    2: { name: 'Golden Fields', sub: 'Chapter 2 · Every Tower' },
     3: { name: 'Snowy Pines', sub: 'Chapter 3 · Ice and Wolves' },
     4: { name: 'Maple Pass', sub: 'Chapter 4 · Thunder Breaks Armor' },
     5: { name: 'Desert Ruins', sub: 'Chapter 5 · The Golem Wakes' },

@@ -3,9 +3,9 @@ import { ICON, AFFIX_ICON, BUFF_ICON, ITEM_ICON } from './icons.js';
 import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS, ITEMS, SHOP, DEMOLISH } from '../core/defs.js';
 import { LEVELS, XMAS } from '../core/levels.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
-import { nameProblem, hasProgress, NAME_MAX } from '../core/progress.js';
+import { nameProblem, hasProgress, NAME_MAX, DEFAULT_DIFF } from '../core/progress.js';
 import { PERKS, PERK_COST } from '../save.js';
-import { t, joinList, foeName, lang, LANGS, LANG_NAMES } from '../i18n.js';
+import { t, joinList, foeName, foeKey, foeLabel, foeDesc, lang, LANGS, LANG_NAMES } from '../i18n.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -108,7 +108,7 @@ export class UI {
     const next = Math.min(save.d.unlocked, LEVELS.length);
     const total = save.totalStars();
     const D = DIFFS[save.diff];
-    const chip = D.id !== 'easy' ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
+    const chip = D.id !== DEFAULT_DIFF ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
     const tip = `<span class="tip">${t('menu.tip', { s: BUILD_DWELL })}</span>`;
     const inv = nextChallenge(save.d, LEVELS.length);
     // guests: a login card where the controls tip goes, ahead of the difficulty invitation
@@ -369,13 +369,15 @@ export class UI {
   result(r) {
     const el = h('div', `scr panel-scr dim result ${r.win ? 'win' : 'lose'}`);
     const L = r.level;
-    const D = L.diff || DIFFS.easy;
+    const D = L.diff || DIFFS[DEFAULT_DIFF];
     const hasNext = r.win && L.id < LEVELS.length && !L.special;
+    // the tutorial dressed for December leads straight into the Christmas challenge
+    const xmas = r.win && L.tutorial && !!L.skin;
     const extra = D.id !== 'easy' ? `<div class="rextra"><span>${ICON.wrench} ${t('res.repairs', { n: r.stats.repairs })}</span><span>${ICON.chest} ${t('res.chests', { n: r.stats.chests })}</span></div>` : '';
-    const go = { next: () => this.app.play(L.id + 1, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
+    const go = { next: () => this.app.play(L.id + 1, D.id), xmas: () => this.app.play(XMAS.id, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
     // keyboard: Enter takes the main button, R plays again, Esc goes to the menu. The key badges show on computers only.
-    const main = hasNext ? 'next' : r.win ? 'quit' : 'restart';
-    const kb = (a) => `<kbd>${a === main ? 'Enter' : a === 'restart' ? 'R' : 'Esc'}</kbd>`;
+    const main = xmas ? 'xmas' : hasNext ? 'next' : r.win ? 'quit' : 'restart';
+    const kb = (a) => (a === main ? '<kbd>Enter</kbd>' : a === 'restart' ? '<kbd>R</kbd>' : a === 'quit' ? '<kbd>Esc</kbd>' : '');
     el.keys = { Enter: go[main], KeyR: go.restart, Escape: go.quit };
     el.innerHTML = `<div class="panel narrow">
       <div class="rtitle">${r.win ? t('res.win') : t('res.lose')}</div>
@@ -393,8 +395,10 @@ export class UI {
       ${this.app.cloud.available && !this.app.save.user ? `<div class="rsave"><b>${ICON.user}${t('res.saveTitle')}</b><small>${t('res.saveSub')}</small>
         <form class="uform"><input type="text" maxlength="${NAME_MAX * 2}" placeholder="${t('acct.placeholder')}" value="${esc(this.app.save.lastName)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${t('acct.placeholder')}">
         <button class="btn sm gold" type="submit">${t('res.saveBtn')}</button></form><div class="uerr"></div></div>` : ''}
+      ${xmas ? `<div class="xinvite"><i class="xm-i">${ICON.snow}</i><span><b>${t('res.xmasTitle')}</b><small>${t('res.xmasSub')}</small></span></div>` : ''}
       <div class="col">
-        ${hasNext ? `<button class="btn big gold" data-a="next">${ICON.next}<span>${t('res.next')}</span>${kb('next')}</button>` : ''}
+        ${xmas ? `<button class="btn big xmas-btn" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span>${t('menu.xmas')}</span>${kb('xmas')}</button>` : ''}
+        ${hasNext ? `<button class="btn${xmas ? '' : ' big gold'}" data-a="next">${ICON.next}<span>${t('res.next')}</span>${kb('next')}</button>` : ''}
         ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>${t('res.retry')}</span>${kb('restart')}</button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>${t('res.replay')}</span>${kb('restart')}</button>`}
         <button class="btn ghost" data-a="quit">${ICON.home}<span>${t('res.menu')}</span>${kb('quit')}</button>
       </div></div>`;
@@ -421,13 +425,16 @@ export class UI {
   // level intro card
   intro(L, news, onDone) {
     const el = h('div', 'intro');
-    const D = L.diff || DIFFS.easy;
+    const D = L.diff || DIFFS[DEFAULT_DIFF];
+    // a card for a difficulty with extra rules the player chose over the default (hard)
+    const feat = (k) => k === 'choose' ? ['arrow', 'frost', 'cannon'].map((x) => this.img('tower', x, 'sm')).join('') : ['freeze', 'meteor', 'repair'].map((x) => `<i class="itm">${ITEM_ICON[x]}</i>`).join('');
     const cards = [
-      ...(D.id !== 'easy' ? [`<div class="icard dcard d-${D.id}"><div class="ik">${t('intro.diff', { d: D.name })}</div><b>${D.tags.join(' · ')}</b><small>${D.desc}</small></div>`] : []),
+      ...(news.feats || []).map((k) => `<div class="icard feat"><div class="ik">${t('intro.newFeat')}</div><span class="ficons">${feat(k)}</span><b>${t('feat.' + k)}</b><small>${t('feat.' + k + '.d')}</small></div>`),
+      ...(D.id !== DEFAULT_DIFF && D.tags.length && !L.tutorial ? [`<div class="icard dcard d-${D.id}"><div class="ik">${t('intro.diff', { d: D.name })}</div><b>${D.tags.join(' · ')}</b><small>${D.desc}</small></div>`] : []),
       ...news.towers.map((k) => `<div class="icard"><div class="ik">${t('intro.newTower')}</div>${this.img('tower', k)}<b>${TOWERS[k].name}</b><small>${TOWERS[k].role}</small></div>`),
-      ...news.enemies.map((k) => `<div class="icard foe"><div class="ik">${t('intro.newEnemy')}</div>${this.img('enemy', k)}<b>${ENEMIES[k].name}</b><small>${ENEMIES[k].desc}</small></div>`),
+      ...news.enemies.map((k) => `<div class="icard foe"><div class="ik">${t('intro.newEnemy')}</div>${this.img('enemy', foeKey(k))}<b>${foeLabel(k)}</b><small>${foeDesc(k)}</small></div>`),
     ].join('');
-    el.innerHTML = `<div class="ititle"><span>${t('intro.level', { n: L.id })}${D.id !== 'easy' ? ' · ' + D.name : ''}</span><b>${L.name}</b><em>${L.sub}</em></div>${cards ? `<div class="icards">${cards}</div>` : ''}<div class="iskip">${t('intro.skip1')}<span class="kb-only">${t('intro.skipKb')}</span>${t('intro.skip2')}</div>`;
+    el.innerHTML = `<div class="ititle"><span>${L.special ? '' : t('intro.level', { n: L.id })}${D.id !== DEFAULT_DIFF ? (L.special ? '' : ' · ') + D.name : ''}</span><b>${L.name}</b><em>${L.sub}</em></div>${cards ? `<div class="icards">${cards}</div>` : ''}<div class="iskip">${t('intro.skip1')}<span class="kb-only">${t('intro.skipKb')}</span>${t('intro.skip2')}</div>`;
     this.root.append(el);
     requestAnimationFrame(() => el.classList.add('in'));
     let done = false;
@@ -481,12 +488,12 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- feedback
-  toast(text, kind = '') {
+  toast(text, kind = '', ms = 2600) {
     const t = h('div', 'toast ' + kind, text);
     this.toastEl.append(t);
     while (this.toastEl.children.length > 3) this.toastEl.firstChild.remove();
     requestAnimationFrame(() => t.classList.add('in'));
-    setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, 2600);
+    setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, ms);
   }
   banner(title, sub = '', kind = '') {
     const b = this.bannerEl;
@@ -622,7 +629,7 @@ export class UI {
     this.miniBg = null;
     const D = sim.D;
     const chip = this.r.dchip;
-    chip.className = `dchip d-${D.id} ${D.id === 'easy' ? 'hidden' : ''}`;
+    chip.className = `dchip d-${D.id} ${D.id === DEFAULT_DIFF ? 'hidden' : ''}`;
     chip.textContent = D.name || '';
     this.r.buffs.innerHTML = '';
   }
@@ -668,7 +675,7 @@ export class UI {
       const info = sim.waveInfo(nextN) || [];
       this.r.preview.innerHTML = info.map((g) => {
         const ax = g.affix && g.affix.length ? `<span class="axs">${g.affix.map((a) => `<i style="color:${AFFIXES[a].color}">${AFFIX_ICON[a]}</i>`).join('')}</span>` : '';
-        return `<span class="pv ${g.elite ? 'elite' : ''} ${ENEMIES[g.e].boss || g.chief ? 'bossy' : ''}" title="${ENEMIES[g.e].name}">${this.img('enemy', g.e, 'xs')}${ax}<b>${g.n}</b></span>`;
+        return `<span class="pv ${g.elite ? 'elite' : ''} ${ENEMIES[g.e].boss || g.chief ? 'bossy' : ''}" title="${foeLabel(g.e)}">${this.img('enemy', foeKey(g.e), 'xs')}${ax}<b>${g.n}</b></span>`;
       }).join('');
     }
     this.buffBar(sim);

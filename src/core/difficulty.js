@@ -10,6 +10,7 @@ import { RNG } from './rng.js';
 import { ENEMIES, AFFIXES, AFFIX_ORDER, ELITE, CHIEF, TOWER_ORDER, BOSS_OF, TOWERS } from './defs.js';
 import { LEVELS } from './levels.js';
 import { Path } from './path.js';
+import { DEFAULT_DIFF } from './progress.js';
 
 export const DIFFS = {
   easy: {
@@ -51,8 +52,8 @@ export function nextChallenge(p, nLevels) {
 
 // Per-level HP multipliers applied on top of DIFFS[id].hp (written by tools/tune.mjs --diff).
 export const HP_TUNE = {
-  normal: { 1: 1.02, 2: 1.13, 3: 1.14, 4: 1.1, 5: 0.86, 6: 1.5, 7: 0.86, 8: 0.97, 9: 0.94, 10: 1, 11: 1.22 },
-  hard: { 1: 0.9, 2: 0.8, 3: 0.78, 4: 0.86, 5: 0.83, 6: 1.1, 7: 0.58, 8: 1.05, 9: 0.76, 10: 0.64, 11: 0.96 },
+  normal: { 1: 0.93, 2: 0.93, 3: 0.89, 4: 0.96, 5: 0.86, 6: 1.5, 7: 0.86, 8: 0.97, 9: 0.94, 10: 1, 11: 0.94 },
+  hard: { 1: 0.9, 2: 0.97, 3: 0.77, 4: 0.86, 5: 0.83, 6: 1.1, 7: 0.58, 8: 1.05, 9: 0.76, 10: 0.64, 11: 1.01 },
 };
 
 // Wave ramp inside every level (all difficulties): the later the wave, the more enemies (same group
@@ -66,8 +67,8 @@ export const RAMP = {
   hard: { count: 0.5, hp: 0.35, prep: 0.3 },
 };
 
-export function applyDifficulty(L, id = 'easy') {
-  const D = DIFFS[id] || DIFFS.easy, R = RAMP[D.id];
+export function applyDifficulty(L, id = DEFAULT_DIFF) {
+  const D = DIFFS[id] || DIFFS[DEFAULT_DIFF], R = RAMP[D.id];
   const rng = new RNG(L.id * 7919 + (D.id === 'hard' ? 2 : D.id === 'normal' ? 1 : 3) * 104729);
   const pool = AFFIX_ORDER.filter((a) => AFFIXES[a].lv <= L.id);
   const pickAffix = () => {
@@ -115,9 +116,11 @@ export function applyDifficulty(L, id = 'easy') {
   return { ...L, orig: L, diff: D, hpScale: L.hpScale * D.hp * tune, prep, waves, pads: padOptions(L) };
 }
 
-// Tower choice on each build spot: the authored tower (the default) plus one alternative in levels 2-4 and
-// two from level 5, drawn from the towers met so far (gold mines are fixed). New towers still arrive one
-// level at a time, because only towers of this and earlier levels are offered. The bots keep the default.
+// Tower choice on each build spot: the authored tower (the default) plus one alternative in levels 3-4 and
+// two from level 5, drawn from the towers met so far (gold mines are fixed). Levels 1-2 build only what is
+// authored (level 2 shows every tower type that way, the choice then comes in level 3 with its guide), and so
+// does the Christmas challenge, which December players reach straight from the tutorial. The bots keep the default.
+export const CHOICE_FROM = 3;
 // An alternative is only offered where its base range covers enough of the route (short-range towers such
 // as the flamethrower would never fire from a spot far from the road); tools/level-check.mjs checks the rest.
 export const REACH_MIN = 5; // route length (units) inside the tower's base range
@@ -133,7 +136,7 @@ export function padOptions(L) {
   const rng = new RNG(L.id * 4241 + 17);
   const reach = routeReach(L);
   return L.pads.map((p) => {
-    if (p.t === 'mine') return { ...p, opts: [p.t] };
+    if (p.t === 'mine' || L.id < CHOICE_FROM || L.special) return { ...p, opts: [p.t] };
     const alt = pool.filter((t) => t !== p.t);
     for (let i = alt.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [alt[i], alt[j]] = [alt[j], alt[i]]; }
     // the newest tower of the level stays on its authored spots, so it is not hidden behind a choice

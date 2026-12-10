@@ -12,7 +12,7 @@ import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLay
 import { U } from './gfx/materials.js';
 import { levelNews } from './ui/ui.js';
 import { Bot } from './core/bot.js';
-import { t, joinList, foeName } from './i18n.js';
+import { t, joinList, foeName, foeKey, foeLabel, foeDesc, setSkin } from './i18n.js';
 
 const NOOP = () => {};
 const NULL_UI = new Proxy({}, { get: () => NOOP });
@@ -37,6 +37,7 @@ export class Game {
     this.ui = this.demo ? NULL_UI : app.ui;
     this.audio = this.demo ? NULL_AUDIO : app.audio;
     this.lay = buildLayout(L);
+    setSkin(L.skin);
     this.sim = new Sim(L, { perks: app.save.d.perks, layout: this.lay, seed: (Date.now() % 100000) + L.id });
     const q = app.gfx.q;
     this.world = new World(app.gfx, this.lay, q, { portraits: app.ui?.portraits?.tower });
@@ -45,8 +46,8 @@ export class Game {
     this.trapViews = new Map();
     const sc = this.world.scene;
     this.fx = new FX(sc, q);
-    this.enemyL = new EnemyLayer(sc, this.lay);
-    this.bars = new HealthBars(sc);
+    this.enemyL = new EnemyLayer(sc, this.lay, L.skin);
+    this.bars = new HealthBars(sc, 300, L.skin);
     this.coinL = new CoinLayer(sc);
     this.projL = new ProjectileLayer(sc);
     this.auras = new AuraLayer(sc);
@@ -68,6 +69,8 @@ export class Game {
     this.seenEnemy = new Set();
     for (const P of LEVELS.slice(0, L.id - 1)) for (const w of P.waves) for (const g of w.groups) this.seenEnemy.add(g.e);
     this.news = levelNews(L.orig || L, LEVELS.slice(0, L.id - 1));
+    // a special level can come early (December: straight after the tutorial): towers new to this player count too
+    if (L.special && !this.demo) this.news.towers = levelNews(L.orig || L, LEVELS.slice(0, Math.max(1, app.save.d.unlocked - 1))).towers;
     // bombers only exist in normal / hard: introduce them on the first such level the player sees
     const hasBomber = L.waves.some((w) => w.groups.some((g) => g.e === 'bomber'));
     if (hasBomber && !this.demo) {
@@ -98,8 +101,15 @@ export class Game {
     this.introDur = 3.6;
     this.introPath = path;
     this.audio.music(this.track('calm'));
-    // the tutorial introduces its towers and enemies in play, so a first-time player is not held on a card
-    const news = this.tut ? { towers: [], enemies: [] } : this.news;
+    // the tutorial introduces its towers and enemies in play, so a first-time player is not held on a card.
+    // New towers on spots that open later are shown when their spot opens (level 2 brings several).
+    const open = new Set(this.sim.pads.filter((p) => p.open).map((p) => p.t));
+    this.laterTowers = new Set(this.news.towers.filter((k) => !open.has(k)));
+    // the level where the tower choice / the shop first shows (3 / 4) explains it on a card, then guides to it
+    const seen = this.app.save.d.seen, feats = [];
+    if (!seen['guide:choose'] && this.sim.pads.some((p) => p.opts.length > 1)) feats.push('choose');
+    if (this.sim.shop && !seen['guide:shop']) feats.push('shop');
+    const news = this.tut ? { towers: [], enemies: [] } : { ...this.news, towers: this.news.towers.filter((k) => open.has(k)), feats };
     this.closeIntro = this.ui.intro(this.L, news, () => this.endIntro());
   }
   endIntro() {
@@ -133,19 +143,39 @@ export class Game {
   // First-time guides (once per player, finished = saved as seen): the tower-choice circles the first time
   // Tinker is near a spot that has them, then the shop the first time he walks up to it. A hint bubble that
   // stays up, an arrow over the spot / shop, and the badges pulse, until the player has done it.
+  // Before that, once per level, a 'go' guide flies the camera over and points the way there from afar: to the
+  // nearest spot with a choice right away, to the shop once the first wave is cleared (gold to spend).
   updateGuide(dt) {
     const sim = this.sim, b = sim.builder, seen = this.app.save.d.seen, ui = this.ui;
+    const shopD = sim.shop ? Math.hypot(sim.shop.x - b.x, sim.shop.z - b.z) : Infinity;
     let G = this.guide;
     if (!G && !this.L.tutorial) {
       const p = !seen['guide:choose'] && this.choicePad();
+      const called = (this.called = this.called || {});
       if (this.guideOff && (!p || p === this.guideOff)) { if (!p || Math.hypot(p.x - b.x, p.z - b.z) > 6) this.guideOff = null; return; }
       if (p) G = this.guide = { kind: 'choose', pad: p, t: 0 };
-      else if (sim.shop && !seen['guide:shop'] && Math.hypot(sim.shop.x - b.x, sim.shop.z - b.z) < 5) G = this.guide = { kind: 'shop', t: 0 };
+      else if (sim.shop && !seen['guide:shop'] && shopD < 5) G = this.guide = { kind: 'shop', t: 0 };
+      else if (!seen['guide:choose'] && !called.choose) {
+        called.choose = true;
+        let best = null, bd = Infinity;
+        for (const q of sim.pads) { const d = Math.hypot(q.x - b.x, q.z - b.z); if (q.open && !q.tower && q.opts.length > 1 && d < bd) { bd = d; best = q; } }
+        if (best) { G = this.guide = { kind: 'go', what: 'choose', pad: best, t: 0 }; this.showSpot(best.x, best.z); }
+      } else if (sim.shop && !seen['guide:shop'] && !called.shop && sim.wave >= 1 && sim.phase === 'prep') {
+        called.shop = true;
+        G = this.guide = { kind: 'go', what: 'shop', t: 0 };
+        this.showSpot(sim.shop.x, sim.shop.z);
+      }
     }
     if (!G) return;
     G.t += dt;
     let done = false, text, tx, tz, ty = 2.4;
-    if (G.kind === 'choose') {
+    if (G.kind === 'go') {
+      // arrived (the regular guide takes over next frame), built it elsewhere, or ignored for a while
+      const p = G.pad;
+      if (G.what === 'choose') { done = !!p.tower || Math.hypot(p.x - b.x, p.z - b.z) < 4.5; tx = p.x; tz = p.z; text = t('guide.chooseGo'); }
+      else { done = shopD < 5 || sim.phase === 'wave' && G.t > 20; tx = sim.shop.x; tz = sim.shop.z; ty = 2.9; text = t('guide.shopGo'); }
+      if (done || G.t > 30) { this.guide = null; ui.hint(null); ui.marker(0, 0, false); return; }
+    } else if (G.kind === 'choose') {
       const p = G.pad;
       done = !!p.tower;
       if (b.onPad === p) text = t('guide.chooseIn', { n: p.def.name, s: Math.round(sim.dwellTime) });
@@ -176,8 +206,8 @@ export class Game {
     ui.marker(s.x, s.y, true);
   }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
-  // the Christmas challenge has its own music
-  track(name) { return this.L.special === 'xmas' ? 'xmas' + name[0].toUpperCase() + name.slice(1) : name; }
+  // the Christmas challenge (and the tutorial dressed for December) has its own music
+  track(name) { return this.L.special === 'xmas' || this.L.music === 'xmas' ? 'xmas' + name[0].toUpperCase() + name.slice(1) : name; }
   useItem(i) { if (this.state === 'play' && !this.sim.result) { this.sim.useItem(i); this.handleEvents(); } }
   // demolish from the card: the first press arms it, a second press within DEMOLISH.confirm s tears it down
   demolishNow() {
@@ -232,7 +262,7 @@ export class Game {
             this.shake(0.5);
             fx.summon(e.x, 2, e.z);
           } else if (Math.random() < 0.3) this.sfx('spawn', e.x, e.z, { vol: 0.5 });
-          if (!this.seenEnemy.has(e.type)) { this.seenEnemy.add(e.type); ui.toast(t('g.newEnemy', { n: ENEMIES[e.type].name, d: ENEMIES[e.type].desc }), 'warn'); }
+          if (!this.seenEnemy.has(e.type)) { this.seenEnemy.add(e.type); ui.toast(t('g.newEnemy', { n: foeLabel(e.type), d: foeDesc(e.type) }), 'warn'); }
           if (e.affix) {
             // explain each affix the first three levels it shows up in, then rely on the HUD icons
             const seen = this.app.save.d.seen;
@@ -292,7 +322,7 @@ export class Game {
           this.enemyL.kill(e);
           const y = e.flying ? e.y : this.lay.heightAt(e.x, e.z);
           const big = e.big ? 4 : e.def.r > 0.6 ? 2 : 1;
-          fx.death(e.x, y, e.z, ENEMY_COLOR[e.type] || '#fff', big);
+          fx.death(e.x, y, e.z, ENEMY_COLOR[foeKey(e.type)] || '#fff', big);
           this.sfx(big > 1 ? 'popBig' : 'pop', e.x, e.z, { rate: 1.25 - Math.min(0.5, e.def.r * 0.5) });
           if (e.big) { this.slowmo = 1.1; this.shake(0.9); fx.explosion(e.x, e.z, 3); this.sfx('cannon', e.x, e.z); ui.banner(t(e.chief === 'mini' ? 'g.chiefDown' : 'g.bossDown'), '', 'clear'); }
           break;
@@ -370,7 +400,10 @@ export class Game {
           const pv = this.world.padViews.find((v) => v.id === p.id);
           if (pv) pv.pop = 0;
           this.sfx('unlock');
-          ui.toast(t('g.padOpen', { t: TOWERS[p.t].name }), 'good');
+          if (this.laterTowers?.delete(p.t)) {
+            ui.toast(t('g.newTower', { t: TOWERS[p.t].name, r: TOWERS[p.t].role }), 'gold', 4500);
+            this.showSpot(p.x, p.z);
+          } else ui.toast(t('g.padOpen', { t: TOWERS[p.t].name }), 'good');
           break;
         }
         case 'wave': {
@@ -378,7 +411,7 @@ export class Game {
           const fresh = [...new Set(W.groups.map((g) => g.e))].filter((t) => this.news.enemies.includes(t) && !this.introduced?.has(t));
           this.introduced = this.introduced || new Set();
           fresh.forEach((t) => this.introduced.add(t));
-          ui.banner(t('g.wave', { n: ev.n }), fresh.length ? t('g.newEnemies', { list: joinList(fresh.map((k) => ENEMIES[k].name)) }) : ev.n === sim.waves ? t('g.lastWave') : '', ev.boss ? 'boss' : '');
+          ui.banner(t('g.wave', { n: ev.n }), fresh.length ? t('g.newEnemies', { list: joinList(fresh.map(foeLabel)) }) : ev.n === sim.waves ? t('g.lastWave') : '', ev.boss ? 'boss' : '');
           if (!ev.boss) this.audio.play('horn');
           this.audio.music(this.track('battle'));
           for (const pt of this.world.portals) fx.summon(pt.x, 1.2, pt.z);
@@ -601,7 +634,7 @@ export class Game {
       u.uBlocked.value = here && (b.blocked || act.kind === 'full') ? 1 : 0;
       u.uLocked.value = act.kind === 'sold' ? 1 : 0;
       cv.m.position.y = 1.05 + Math.sin(U.time.value * 2 + cv.c.i) * 0.06;
-      cv.m.scale.setScalar(cv.m.userData.size * (here ? 1.3 : this.guide?.kind === 'shop' ? 1 + 0.12 * Math.sin(U.time.value * 6) : 1));
+      cv.m.scale.setScalar(cv.m.userData.size * (here ? 1.3 : (this.guide?.kind === 'shop' || this.guide?.what === 'shop') ? 1 + 0.12 * Math.sin(U.time.value * 6) : 1));
       cv.m.material.opacity = act.kind === 'sold' || (act.cost != null && this.sim.gold < act.cost) ? 0.5 : 1;
     }
   }
@@ -789,7 +822,7 @@ class Tutorial {
         const base = g.L.base;
         if (b.onPad === p) text = b.blocked ? t('tut.poor') : t('tut.building');
         else if (Math.hypot(b.x - base[0], b.z - base[1]) < 3.2) text = t('tut.castle');
-        else text = this.step === 0 ? (touch ? t('tut.moveTouch') : t('tut.moveKeys')) : t('tut.build');
+        else text = this.step === 0 ? t(touch ? 'tut.moveTouch' : 'tut.moveKeys', { f: t(g.L.skin ? 'tut.foesX' : 'tut.foes') }) : t('tut.build');
         break;
       }
       case 2: text = t('tut.call'); if (this.t > 12) text = null; break;

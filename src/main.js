@@ -17,6 +17,7 @@ import { modelViewer } from './viewer.js';
 import { hasProgress } from './core/progress.js';
 import { platform } from './platform.js';
 import { t, setLang, pickLang } from './i18n.js';
+import { season, dress } from './season.js';
 
 window.__errors = [];
 window.addEventListener('error', (e) => window.__errors.push(String(e.message)));
@@ -52,6 +53,7 @@ class App {
     // a platform SDK that never answers must not keep the game from starting
     const pinfo = (await Promise.race([platform.init().catch(() => null), new Promise((r) => setTimeout(r, 6000))])) || {};
     this.save = new Save();
+    this.season = season(params.get('season'));
     const s = this.save.settings;
     setLang(pickLang({ url: params.get('lang'), saved: s.lang, platform: pinfo.lang }));
     bootText();
@@ -138,14 +140,15 @@ class App {
   menu() {
     this.clearGame();
     const k = Math.min(LEVELS.length, Math.max(1, this.save.d.unlocked)) - 1;
-    this.game = new Game(this, LEVELS[k], { demo: true });
-    this.applyGrade(LEVELS[k].theme);
+    const L = dress(LEVELS[k], this.season);
+    this.game = new Game(this, L, { demo: true });
+    this.applyGrade(L.theme);
     this.input.enabled = false;
     this.ui.menu(this.save);
-    this.audio.music('calm');
+    this.audio.music(this.season === 'xmas' ? 'xmasCalm' : 'calm');
   }
   startLevel(id, diff) {
-    const L0 = levelById(id);
+    const L0 = dress(levelById(id), this.season);
     if (!L0) return this.menu();
     diff = DIFFS[diff] ? diff : DIFFS[params.get('diff')] ? params.get('diff') : this.save.diff;
     const L = applyDifficulty(L0, diff);
