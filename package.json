@@ -26,7 +26,7 @@
     "e2e:gamedistribution": "node tools/e2e-gamedistribution.mjs",
     "e2e:gamepix": "node tools/e2e-gamepix.mjs",
     "e2e:playgama": "node tools/e2e-playgama.mjs",
-    "assets:crazygames": "node tools/crazygames-assets.mjs",
+    "assets:store": "node tools/store-art.mjs",
     "test:cloud": "node tools/cloud-test.mjs",
     "deploy": "./scripts/deploy.sh"
   },

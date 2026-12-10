@@ -15,13 +15,21 @@ Text for the Developer Portal. Everything players see is in English. The build t
 
 **Short description**
 
-Run, build and defend. Raise towers by standing on the spot.
+Don't click to build: run there! Stand still for 3 seconds and a tower bursts out of the ground. Stop goblin hordes and giant bosses across 10 floating islands.
 
 **Description**
 
-Cloudhold is a 3D tower defense where you are the builder. Run Tinker around a floating island and stand on a build spot for three seconds to raise a tower; stand by it again to upgrade it. Grab the gold enemies drop, repair towers that get blown up, and hold the castle through 10 hand-made levels with a boss in every level, 7 towers, over 50 enemy types, an item shop and three difficulties. Beating the last level plays a short story ending, and a Christmas special level can be played on its own.
+No menus, no clicking: in Cloudhold YOU are the builder. Sprint Tinker to a glowing spot, stand still for 3 seconds, and a tower bursts out of the ground, just in time for the goblin horde.
 
-Building is physical: instead of clicking menus you move a character, so every build and upgrade is a small decision about where to be while the wave is coming. Standing on a spot builds its tower; stepping into one of the circles beside it picks a different one.
+Grab the gold enemies drop, upgrade a tower by standing beside it, patch up towers the Bomb Imps blow apart, and pick the right tower for every road: Arrow, Cannon, Frost, Lightning, Ballista, Flame and Gold Mine.
+
+- 10 floating islands, from sunny farms and snowy forests to lava and the Shadow Throne
+- A boss in every level: Slime Queen, Frost Giant, Lava Lord, Hydra, the Shadow Dragon and more
+- 50+ enemy types, elites with special powers, treasure chests, and a shop with meteors and freeze bombs
+- 3 difficulties, star upgrades for Tinker, and a story ending
+- Christmas special: win the presents back from Krampus
+
+Can you hold the last island?
 
 **Controls**
 
@@ -42,10 +50,23 @@ CrazyGames asks for three covers and two silent preview videos:
 | `cover-landscape.png` | 1920×1080 |
 | `cover-portrait.png` | 800×1200 |
 | `cover-square.png` | 800×800 |
-| `preview-landscape.mp4` | 1920×1080, about 15 seconds, no audio |
-| `preview-portrait.mp4` | 1080×1620, about 15 seconds, no audio |
+| `preview-landscape.mp4` | 1920×1080, about 17 seconds at real speed, no audio |
+| `preview-portrait.mp4` | 1080×1620, about 17 seconds at real speed, no audio |
 
-Regenerate them with `npm run build && node tools/crazygames-assets.mjs`.
+The covers are a staged in-engine scene (Tinker hammering on a build spot, goblins on the road, the Lava Lord
+behind) with the title as the only text. The videos open on that exact frame, then cut through building a
+tower, a meteor and freeze on a full wave, and the Shadow Dragon going down.
+
+Regenerate them, with the Playgama and GamePix covers, using `npm run build && node tools/store-art.mjs`.
+
+## Update notes (Submit new version)
+
+New covers and preview videos. The first level gets to the action faster: no intro cards, and the first wave
+comes on its own a few seconds in.
+
+## Other portals
+
+GamePix and Playgama use the same short description, description and controls.
 
 ## Notes for the form
 

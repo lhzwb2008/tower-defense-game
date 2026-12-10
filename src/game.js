@@ -27,6 +27,7 @@ const ENEMY_COLOR = { slime: '#7cf06a', goblin: '#9ad05a', beetle: '#e8574a', wo
   gingerbread: '#d8843a', elf: '#3ac85a', snowfoe: '#ffffff', snowball: '#ffffff', reindeer: '#a87a4a', gift: '#ff3a4a', nutcracker: '#ff4a4a', krampus: '#ffd03a' };
 const _v = new THREE.Vector3();
 const CIRCLES_NEAR = 7; // tower-choice circles show around spots this close to Tinker
+const TUT_FIRST_WAVE = 4; // s after the tutorial intro until its first wave starts by itself
 
 export class Game {
   constructor(app, L, opts = {}) {
@@ -97,7 +98,9 @@ export class Game {
     this.introDur = 3.6;
     this.introPath = path;
     this.audio.music(this.track('calm'));
-    this.closeIntro = this.ui.intro(this.L, this.news, () => this.endIntro());
+    // the tutorial introduces its towers and enemies in play, so a first-time player is not held on a card
+    const news = this.tut ? { towers: [], enemies: [] } : this.news;
+    this.closeIntro = this.ui.intro(this.L, news, () => this.endIntro());
   }
   endIntro() {
     if (this.state !== 'intro') return;
@@ -107,7 +110,8 @@ export class Game {
     this.rig.snap(b.x, b.z);
     this.ui.hudShow(true);
     this.app.input.enabled = true;
-    if (this.tut) this.tut.start();
+    // tutorial: the first wave comes on its own, so something is moving on screen from the first seconds
+    if (this.tut) { this.tut.start(); this.sim.prepT = TUT_FIRST_WAVE; }
     else this.ui.toast(t('g.firstToast'), 'gold');
   }
 
@@ -763,7 +767,7 @@ class Tutorial {
   start() { this.go(0); }
   go(n) { this.step = n; this.t = 0; }
   on(ev, pad) {
-    if (ev === 'build' && this.step <= 1) this.go(2);
+    if (ev === 'build' && this.step <= 1) this.go(this.g.sim.phase === 'wave' ? 3 : 2);
     else if (ev === 'wave' && this.step === 2) this.go(3);
     else if (ev === 'clear' && this.step <= 4) this.go(5);
     else if (ev === 'upgrade' && this.step === 5) this.go(6);
