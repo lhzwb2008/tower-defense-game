@@ -163,6 +163,7 @@ svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; f
 .th-desert { background: linear-gradient(135deg, #e8c07a, #b07a3a); } .th-storm { background: linear-gradient(135deg, #5a7a9a, #2a3a4a); }
 .th-canyon { background: linear-gradient(135deg, #e07a4a, #8a3a2a); } .th-swamp { background: linear-gradient(135deg, #5a8a5a, #23402e); }
 .th-lava { background: linear-gradient(135deg, #c8401a, #3a1010); } .th-shadow { background: linear-gradient(135deg, #7a4ae0, #22164a); }
+.th-xmas { background: linear-gradient(135deg, #2a3a7a, #8a3058 58%, #e8eef8); }
 .pt { width: 64px; height: 64px; object-fit: contain; display: inline-block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
 .pt.sm { width: 30px; height: 30px; background: rgba(0,0,0,.25); border-radius: 50%; }
 .pt.xs { width: 26px; height: 26px; }

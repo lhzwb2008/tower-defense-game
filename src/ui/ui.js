@@ -2,6 +2,7 @@
 import { ICON, AFFIX_ICON, BUFF_ICON, ITEM_ICON } from './icons.js';
 import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS, ITEMS, SHOP, DEMOLISH } from '../core/defs.js';
 import { LEVELS, XMAS } from '../core/levels.js';
+import { dress } from '../season.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
 import { nameProblem, hasProgress, NAME_MAX, DEFAULT_DIFF } from '../core/progress.js';
 import { PERKS, PERK_COST } from '../save.js';
@@ -238,15 +239,17 @@ export class UI {
     const render = () => {
       const diff = save.diff, D = DIFFS[diff];
       const cards = LEVELS.map((L, i) => {
+        const shown = dress(L, this.app.season); // December: the tutorial card is the snowy night, not the meadow
+        const look = (type) => shown.skin?.[type] || type;
         const locked = L.id > save.d.unlocked;
         const st = save.starsOf(diff, L.id);
         const news = levelNews(L, LEVELS.slice(0, i));
-        const icons = [...news.towers.map((t) => this.img('tower', t, 'sm')), ...news.enemies.slice(0, 3).map((t) => this.img('enemy', t, 'sm'))].join('');
+        const icons = [...news.towers.map((t) => this.img('tower', t, 'sm')), ...news.enemies.slice(0, 3).map((t) => this.img('enemy', look(t), 'sm'))].join('');
         const medals = DIFF_ORDER.map((k) => `<i class="md d-${k} ${save.starsOf(k, L.id) ? 'on' : ''}" title="${DIFFS[k].name}"></i>`).join('');
-        return `<button class="lv th-${L.theme} ${locked ? 'locked' : ''}" data-id="${L.id}" ${locked ? 'disabled' : ''}>
+        return `<button class="lv th-${shown.theme} ${locked ? 'locked' : ''}" data-id="${L.id}" ${locked ? 'disabled' : ''}>
           <span class="num">${L.id}</span>
-          <span class="nm">${L.name}</span>
-          <span class="sub">${L.sub}</span>
+          <span class="nm">${shown.name}</span>
+          <span class="sub">${shown.sub}</span>
           <span class="news">${locked ? ICON.lock : icons}</span>
           <span class="stars">${stars(st)}<span class="medals">${medals}</span></span>
         </button>`;

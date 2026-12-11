@@ -337,6 +337,29 @@ try {
     const N = await open(DESKTOP, '?level=1&skipIntro=1&season=none');
     check('other months: the plain meadow tutorial', await N.evaluate(() => __app.game.L.theme === 'meadow' && !__app.game.L.skin));
     await close('november tutorial', N);
+    const LS = await open(DESKTOP, '?season=xmas&lang=zh');
+    await LS.click('[data-a=levels]');
+    await LS.waitForSelector('.lvgrid .lv');
+    const card = await LS.evaluate(() => {
+      const b = document.querySelector('.lvgrid .lv');
+      const imgs = [...b.querySelectorAll('.news img')].map((i) => i.src);
+      const P = __app.ui.portraits.enemy;
+      return {
+        cls: b.className, name: b.querySelector('.nm').textContent, sub: b.querySelector('.sub').textContent,
+        bg: getComputedStyle(b).backgroundImage,
+        ginger: imgs.includes(P.gingerbread), elf: imgs.includes(P.elf), slime: imgs.includes(P.slime),
+        l2: document.querySelector('.lv[data-id="2"]').className,
+      };
+    });
+    check('December level select: level 1 is the Christmas night, later cards stay themselves', card.cls.includes('th-xmas') && card.name === '雪夜村口' && /圣诞夜/.test(card.sub) && /rgb\(42,\s*58,\s*122\)/.test(card.bg) && card.ginger && card.elf && !card.slime && card.l2.includes('th-farm'), JSON.stringify(card));
+    await LS.screenshot({ path: 'shots/levels_xmas.png' });
+    await close('december level select', LS);
+    const LP = await open(DESKTOP, '?season=none&lang=zh');
+    await LP.click('[data-a=levels]');
+    await LP.waitForSelector('.lvgrid .lv');
+    const plain = await LP.evaluate(() => { const b = document.querySelector('.lvgrid .lv'); return { cls: b.className, name: b.querySelector('.nm').textContent }; });
+    check('other months: the level 1 card is still the meadow', plain.cls.includes('th-meadow') && plain.name === '晨曦村口', JSON.stringify(plain));
+    await close('plain level select', LP);
   }
 
   // ------------------------------------------------ level 3: tower choice, level 4: the shop (card + guide the first time)
