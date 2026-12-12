@@ -3,7 +3,6 @@
 //   (no platform)    dist/index.html (the self-hosted game) + dist/server.mjs (cloud save server)
 //   --platform poki              platforms/poki/dist/index.html + platforms/poki/release/cloudhold-poki.zip
 //   --platform crazygames        platforms/crazygames/dist/index.html + release/cloudhold-crazygames.zip
-//   --platform gamedistribution  platforms/gamedistribution/dist + release/cloudhold-gamedistribution.zip
 //   --platform gamepix           platforms/gamepix/dist + release/cloudhold-gamepix.zip
 //   --platform playgama          platforms/playgama/dist + release/cloudhold-playgama.zip
 // A platform build swaps src/platform.js for platforms/<name>/adapter.js and puts platforms/<name>/head.html

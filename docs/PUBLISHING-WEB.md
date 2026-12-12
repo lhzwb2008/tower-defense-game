@@ -4,10 +4,10 @@
 
 ## 1. 结论
 
-1. **大陆个人身份可以发。** 下面列的主流平台都不限制开发者国籍。CrazyGames 的 FAQ 写明接受所有国家的投稿；Poki、GamePix、GameDistribution、Playgama、itch.io 也没有地区限制。收款用国内银行的美元账户收电汇，或者用 PayPal、Payoneer，都能走通。
+1. **大陆个人身份可以发。** 下面列的主流平台都不限制开发者国籍。CrazyGames 的 FAQ 写明接受所有国家的投稿；Poki、GamePix、Playgama、itch.io 也没有地区限制。收款用国内银行的美元账户收电汇，或者用 PayPal、Payoneer，都能走通。GameDistribution 不再投稿，也不再打包：开发者后台登录后接口返回 403，进不去。
 2. **发布本身全部免费。** 唯一的成本是时间：主要是英文化、去掉自建云存档、做封面图。
 3. **先用 Poki 免费测试，再决定独占还是多平台。** Poki 的试玩测试和数据测试都免费、可以反复做，几天内就能知道玩家平均玩几分钟。Poki 的好合同是网页独占（Steam 和手机商店不受影响）。游戏如果已经在其他网页平台上线，Poki 只会给一次性买断费，所以要先测 Poki，再去别的平台。
-4. **Poki 不要的话，走「一个 SDK 发多家」。** CrazyGames 的 Basic Launch 不需要接 SDK，可以直接拿数据。之后用 Playgama Bridge 接一次 SDK，同时覆盖 CrazyGames、GameDistribution、Y8、YouTube Playables、MSN 等 20 多个平台。
+4. **Poki 不要的话，走「一个 SDK 发多家」。** CrazyGames 的 Basic Launch 不需要接 SDK，可以直接拿数据。之后用 Playgama Bridge 接一次 SDK，覆盖 Y8、YouTube Playables、MSN 等平台。
 5. **国内渠道（微信、抖音小游戏）以后再说。** 它们需要软著。软著个人自己申请不收费，大约 1 到 2 个月下证，可以现在就顺手申请，给以后留条路。
 
 ## 2. 平台对比
@@ -16,7 +16,6 @@
 |---|---|---|---|---|---|---|
 | **Poki** | 精选门户，月活约 1 亿 | 默认网页独占 5 年；非独占只给一次性买断费 | Poki 带来的玩家五五分；玩家直接访问你的游戏，收入 100% 归你 | 上线后在后台设置，方式未公开 | 测试阶段不用；签约后要接 Poki SDK | 测试免费、可以反复做，最适合零成本验证 |
 | **CrazyGames** | 门户，月活 5000 万以上 | 不要求，独占另有奖励 | 未公开 | Tipalti 月结，满 €100 支付：电汇 / PayPal 等 | Basic Launch 不用；Full Launch 必须接 | 两阶段上线，先给小流量测数据 |
-| **GameDistribution** | 分发网络，自称覆盖 4000 多个站点 | 非独占，但各平台的版本必须保持一致 | 净收入的 33% | 满 €100，月报后 60 天内付 | 必须接 | 一次上传，分发到大量小站 |
 | **GamePix** | 门户 + 分发网络（Xsolla 旗下） | 非独占 | 净收入的 50% | Tipalti，月底后约 60 天，满 €100 | 要接 | 审核约两周 |
 | **Playgama** | 门户 + 分发网络 + Bridge SDK | 非独占 | playgama.com 站内 50%；合作平台 70% / 80% / 90% 阶梯 | 满 $100：PayPal / 银行 / Wise / 加密货币 | 要接 Bridge | 用自己的主账号代发 YouTube Playables、MSN 等平台，不用你逐个注册 |
 | **itch.io** | 独立游戏商店和社区 | 无 | 平台抽成可以自己设，默认 10% | PayPal / Payoneer | 不用 | 不能放广告；适合免费试玩、收打赏、参加 Game Jam |
@@ -28,7 +27,7 @@
 - [GamePix 开发者说明](https://partners.gamepix.com/llms.txt)
 - [Playgama Bridge](https://github.com/playgama/bridge)
 - [itch.io 收款文档](https://itch.io/docs/creators/payments)
-- GameDistribution 的 33% 和 Playgama 的阶梯分成，转引自 [Playgama 的对比文章](https://playgama.com/blog/business-faqs/poki-vs-crazygames-vs-gamedistribution-revenue-share/)。这篇文章是 Playgama 写的，会推荐它自己的平台。
+- Playgama 的阶梯分成转引自 [Playgama 的对比文章](https://playgama.com/blog/business-faqs/poki-vs-crazygames-vs-gamedistribution-revenue-share/)。这篇文章是 Playgama 写的，会推荐它自己的平台。
 
 ### Poki 的测试流程
 
@@ -76,7 +75,7 @@ Poki 建议的目标是：转化率 65% 以上，平均游玩 5 分钟以上（�
 - **Poki 愿意签独占：** 一般值得签。Poki 负责推广，你仍然可以发 Steam 和手机商店，只是不能再发其他网页平台。
 - **Poki 不签，或者数据达不到：**
   1. **CrazyGames Basic Launch**：不用接 SDK，直接上传，用第二个平台的数据交叉验证。
-  2. **三家的发行包已经接好 SDK。** `npm run build:gamedistribution`、`build:gamepix`、`build:playgama` 各自产出 zip。GameDistribution 和 GamePix 用它们自己的 SDK；Playgama 用 Bridge，上传时 zip 里要有 `playgama-bridge-config.json`。GameDistribution 上传前要把 `head.html` 里的 `YOUR_GD_GAME_ID` 换成控制台里的 id 再重新构建。Playgama 还可以代发 YouTube Playables、MSN 等平台。
+  2. **GamePix 和 Playgama 的发行包已经接好 SDK。** `npm run build:gamepix`、`build:playgama` 各自产出 zip。GamePix 用它自己的 SDK；Playgama 用 Bridge，上传时 zip 里要有 `playgama-bridge-config.json`，还可以代发 YouTube Playables、MSN 等平台。
   3. 在 itch.io 放一个免费版，用来收反馈、写开发日志、参加 Game Jam。
 
 Playgama 提供 MCP 服务，可以让 AI 编程工具直接接入 Bridge、上传构建（[README](https://github.com/playgama/bridge)），适合用 AI 来做这一步。
@@ -99,4 +98,3 @@ Playgama 提供 MCP 服务，可以让 AI 编程工具直接接入 Bridge、上�
 
 - Poki 签约后的收款方式和具体分成以合同为准。
 - CrazyGames 和 GamePix 是通过 Tipalti 付款的，你的国内银行能不能收到，要在填收款信息时实际验证。
-- GameDistribution 要求所有平台上的版本保持一致，同时发多家时用同一份构建，避免被拒。

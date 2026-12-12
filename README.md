@@ -94,7 +94,6 @@ npm run serve   # 在 http://127.0.0.1:8791/ 同时提供游戏和云存档，�
 | `npm run e2e:cloud` | 两个浏览器模拟两台设备，走一遍登录、同步、断网补传、退出 |
 | `npm run e2e:poki` | Poki 版：SDK 事件顺序、广告时静音、直接进关卡、无外部请求、广告拦截时照常运行（先 `npm run build:poki`） |
 | `npm run e2e:crazygames` | CrazyGames 版（先 `npm run build:crazygames`） |
-| `npm run e2e:gamedistribution` | GameDistribution 版（先 `npm run build:gamedistribution`） |
 | `npm run e2e:gamepix` | GamePix 版（先 `npm run build:gamepix`） |
 | `npm run e2e:playgama` | Playgama 版（先 `npm run build:playgama`） |
 | `node tools/interact.mjs` | 第 1 关的基础操作检查 |
@@ -144,7 +143,6 @@ td.101.201.237.149.sslip.io {
 |---|---|---|
 | Poki | `npm run build:poki` | [platforms/poki/README.md](platforms/poki/README.md) |
 | CrazyGames | `npm run build:crazygames` | [platforms/crazygames/README.md](platforms/crazygames/README.md) |
-| GameDistribution | `npm run build:gamedistribution` | [platforms/gamedistribution/README.md](platforms/gamedistribution/README.md) |
 | GamePix | `npm run build:gamepix` | [platforms/gamepix/README.md](platforms/gamepix/README.md) |
 | Playgama | `npm run build:playgama` | [platforms/playgama/README.md](platforms/playgama/README.md) |
 
