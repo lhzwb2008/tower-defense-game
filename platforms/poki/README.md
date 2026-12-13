@@ -4,7 +4,7 @@
 
 ```
 platforms/poki/
-  adapter.js        Poki 定制逻辑：接 Poki SDK、关掉云存档和全屏按钮、首次打开直接进第 1 关、关掉调试参数
+  adapter.js        Poki 定制逻辑：接 Poki SDK、关掉云存档和全屏按钮、首次打开停在欢迎主页、关掉调试参数
   head.html         构建时插入 <head> 的 Poki SDK 脚本
   submission/       提交材料：缩略图、截图、表单和商店页文案（listing.md）
   dist/             构建出的 index.html（自动生成，不进 git）
@@ -25,7 +25,7 @@ npm run build && node tools/poki-assets.mjs   # 重新生成 submission/ 里的�
 |---|---|---|---|
 | 云存档 | 用户名登录 + 自己的服务器 | 关闭，只存本地 | Poki 禁止外部请求 |
 | 全屏按钮 | 有 | 隐藏 | Poki 页面自带全屏 |
-| 首次打开 | 主菜单 | 直接进第 1 关（教学关） | Poki 要求尽量直接进入游戏 |
+| 首次打开 | 主菜单 | 欢迎主页，圣诞挑战标成推荐入门 | 先看开机和选关，玩家自己点进去 |
 | 调试参数 `?level=` `?bot=` `?view=models` | 有 | 忽略 | Poki 要求去掉开发工具 |
 | 广告 | 无 | 继续游戏前调用 `commercialBreak()`，播放时静音、禁用输入 | Poki SDK 要求 |
 | 鼠标滚轮 | 缩放镜头 | 缩放镜头，并且不让外层 Poki 页面滚动 | Poki 要求不影响外层页面 |

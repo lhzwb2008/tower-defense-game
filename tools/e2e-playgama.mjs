@@ -91,11 +91,13 @@ const boot = await A.page.evaluate(() => ({
   touch: document.documentElement.classList.contains('is-touch'),
   ev: __pg.slice(),
   localSave: localStorage.getItem('builders-stand.v1'),
+  menu: !!document.querySelector('.scr.menu'),
+  xmas: document.querySelector('[data-a=xmas]')?.textContent || '',
 }));
 const getAt = boot.ev.findIndex((e) => e.startsWith('get:'));
 const initAt = boot.ev.indexOf('init');
 check('storage is read during init, before the game draws', initAt === 0 && getAt > initAt && boot.ev[getAt] === 'get:builders-stand.v1,cloudhold.device', JSON.stringify(boot.ev));
-check('locale and desktop from the Bridge, straight into level 1', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.level === 1 && boot.demo === false && !boot.touch, JSON.stringify(boot));
+check('locale and desktop from the Bridge, welcome menu first', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Start here/.test(boot.xmas) && !boot.touch, JSON.stringify(boot));
 check('no cloud login and no own fullscreen button', !boot.acct && !boot.cloud && boot.fullVisible === 0);
 check('progress was not written to localStorage', boot.localSave == null, String(boot.localSave));
 check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.external));
@@ -155,11 +157,13 @@ await S.page.browserContext().close();
 const D = await open('?locale=en-US&level=5&bot=1&view=models');
 await sleep(500);
 const dbg = await D.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, bot: !!__app.game?.bot, viewer: !!__app.viewer }));
-check('debug URL switches are ignored', dbg.level === 1 && !dbg.demo && !dbg.bot && !dbg.viewer, JSON.stringify(dbg));
+check('debug URL switches are ignored', dbg.level === 1 && dbg.demo && !dbg.viewer, JSON.stringify(dbg));
 await D.page.browserContext().close();
 
 const X = await open('?locale=en-US', { blockSdk: true });
 await sleep(600);
+await X.page.click('[data-a=play]');
+await sleep(700);
 await X.page.mouse.click(640, 400);
 await sleep(400);
 const blocked = await X.page.evaluate(() => ({ sdk: typeof window.bridge, level: __app.game?.L.id, state: __app.game?.state }));

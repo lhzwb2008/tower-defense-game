@@ -43,7 +43,7 @@ export const platform = {
   features: {
     cloud: false, // progress stays in localStorage; the SDK syncs it with the GamePix player
     fullscreen: false,
-    quickStart: true,
+    quickStart: false, // welcome menu first; the Christmas challenge is the highlighted way in
     debugParams: false,
     ads: true,
     adOnResume: false,

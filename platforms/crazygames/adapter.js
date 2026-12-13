@@ -40,7 +40,7 @@ export const platform = {
   features: {
     cloud: false, // no external login; progress stays in localStorage until a Full Launch cloud save
     fullscreen: false, // CrazyGames provides fullscreen
-    quickStart: true, // Full Launch wants a new player in the game within one click
+    quickStart: false, // welcome menu first; the Christmas challenge is the highlighted way in
     debugParams: false,
     ads: true, // midgame between levels; Basic Launch answers with adsDisabled and the game continues
     adOnResume: false, // a pause menu is not a level break

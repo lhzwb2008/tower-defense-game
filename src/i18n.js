@@ -202,6 +202,8 @@ const S = {
   'guide.shop': ['这是<b>道具商店</b>：站进圈里看看卖什么', 'This is the <b>item shop</b>: stand in a circle to see what it sells'],
   'guide.shopIn': ['看清用处后点<b>「购买」</b>，站着不会扣钱', 'Read what it does, then press <b>Buy</b>. Standing costs nothing'],
   'menu.xmas': ['圣诞挑战', 'Christmas Challenge'],
+  'menu.xmasHint': ['推荐从这里入门，一局学会建造', 'The best place to start: learn to build in one round'],
+  'menu.xmasBadge': ['推荐入门', 'Start here'],
   'demo.btn': ['拆除', 'Demolish'],
   'demo.confirm': ['确认拆除 +{n}', 'Confirm +{n}'],
   'g.demolished': ['已拆除 +{n}', 'Demolished +{n}'],

@@ -72,20 +72,25 @@ const boot = await A.page.evaluate(() => ({
   lang: document.documentElement.lang, title: document.title, level: __app.game?.L.id, demo: __app.game?.demo,
   acct: !!document.querySelector('.acct'), cloud: __app.cloud.available,
   fullVisible: [...document.querySelectorAll('[data-a=full]')].filter((b) => getComputedStyle(b).display !== 'none').length,
-  intro: document.querySelector('.intro .ititle')?.textContent,
+  menu: !!document.querySelector('.scr.menu'),
+  xmas: document.querySelector('[data-a=xmas]')?.textContent || '',
   touch: document.documentElement.classList.contains('is-touch'),
 }));
 await A.page.evaluate(() => window.dispatchEvent(new Event('touchstart')));
 const touchAfter = await A.page.evaluate(() => document.documentElement.classList.contains('is-touch'));
 let ev = await events(A.page);
 check('SDK init, loadingStart then loadingStop', ev[0] === 'init' && ev.includes('loadingStart') && ev.indexOf('loadingStart') < ev.indexOf('loadingStop'), JSON.stringify(ev));
-check('locale from the SDK, not the browser', boot.lang === 'en' && boot.title === 'Cloudhold' && /Level 1/.test(boot.intro || ''), JSON.stringify(boot));
-check('first visit goes straight into level 1', boot.level === 1 && boot.demo === false, JSON.stringify(boot));
+check('locale from the SDK, not the browser', boot.lang === 'en' && boot.title === 'Cloudhold' && /Christmas Challenge/.test(boot.xmas), JSON.stringify({ lang: boot.lang, title: boot.title, xmas: boot.xmas }));
+check('first visit opens the welcome menu, with the Christmas challenge marked', boot.menu && boot.demo === true && /Start here/.test(boot.xmas), boot.xmas);
 check('no cloud save UI or server', !boot.acct && !boot.cloud);
 check('no fullscreen buttons of our own', boot.fullVisible === 0, String(boot.fullVisible));
 check('desktop stays on keyboard hints even after a touch', !boot.touch && !touchAfter);
 check('no gameplayStart before the first input', !ev.includes('gameplayStart'), JSON.stringify(ev));
 
+await A.page.click('[data-a=play]');
+await sleep(900);
+const entered = await A.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, intro: document.querySelector('.intro .ititle')?.textContent || '' }));
+check('Play opens level 1 with its intro', entered.level === 1 && entered.demo === false && /Level 1/.test(entered.intro), JSON.stringify(entered));
 await A.page.mouse.click(640, 400);
 await sleep(600);
 await A.page.keyboard.down('KeyD'); await sleep(400); await A.page.keyboard.up('KeyD');
@@ -158,6 +163,8 @@ await A.page.browserContext().close();
 // ---------------------------------------------------------------- Basic Launch: ads are disabled and must not freeze or mute the game
 const B = await open('?ads=off');
 await sleep(600);
+await B.page.click('[data-a=play]');
+await sleep(800);
 await B.page.mouse.click(640, 400);
 await sleep(400);
 await B.page.evaluate(() => { __app.game.sim.result = { win: true, stars: 3 }; });
@@ -200,7 +207,7 @@ await P.page.browserContext().close();
 const D = await open('?level=5&bot=1&view=models&speed=3');
 await sleep(600);
 const dbg = await D.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, bot: !!__app.game?.bot, speed: __app.game?.speed, viewer: !!__app.viewer }));
-check('debug URL switches are ignored', dbg.level === 1 && !dbg.demo && !dbg.bot && dbg.speed === 1 && !dbg.viewer, JSON.stringify(dbg));
+check('debug URL switches are ignored', dbg.level === 1 && dbg.demo && dbg.speed === 1 && !dbg.viewer, JSON.stringify(dbg));
 await D.page.browserContext().close();
 
 // ---------------------------------------------------------------- a returning player lands on the menu, and Play goes through an ad
@@ -221,6 +228,8 @@ await C.page.browserContext().close();
 // ---------------------------------------------------------------- an ad blocker removes the SDK
 const X = await open('', { blockSdk: true });
 await sleep(800);
+await X.page.click('[data-a=play]');
+await sleep(700);
 await X.page.mouse.click(640, 400);
 await sleep(400);
 await X.page.keyboard.press('KeyP');

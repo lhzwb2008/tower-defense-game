@@ -71,11 +71,15 @@ const boot = await A.page.evaluate(() => ({
   lang: document.documentElement.lang, title: document.title, level: __app.game?.L.id, demo: __app.game?.demo,
   acct: !!document.querySelector('.acct'), cloud: __app.cloud.available,
   fullVisible: [...document.querySelectorAll('[data-a=full]')].filter((b) => getComputedStyle(b).display !== 'none').length,
+  menu: !!document.querySelector('.scr.menu'),
+  xmas: document.querySelector('[data-a=xmas]')?.textContent || '',
   ev: __gp.slice(),
 }));
-check('SDK locale, straight into level 1, no cloud or fullscreen', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.level === 1 && boot.demo === false && !boot.acct && !boot.cloud && boot.fullVisible === 0, JSON.stringify(boot));
+check('SDK locale, welcome menu, no cloud or fullscreen', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Start here/.test(boot.xmas) && !boot.acct && !boot.cloud && boot.fullVisible === 0, JSON.stringify(boot));
 check('pause and resume are registered, loaded fired, gameStart has not', boot.ev.includes('on:pause') && boot.ev.includes('on:resume') && boot.ev.includes('loaded') && !boot.ev.includes('gameStart'), JSON.stringify(boot.ev));
 check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.external));
+await A.page.click('[data-a=play]');
+await sleep(900);
 await A.page.mouse.click(640, 400);
 await sleep(500);
 const started = await A.page.evaluate(() => __gp.filter((e) => e === 'gameStart').length);
@@ -113,11 +117,13 @@ await S.page.browserContext().close();
 const D = await open('?locale=en&level=5&bot=1&view=models');
 await sleep(500);
 const dbg = await D.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, bot: !!__app.game?.bot, viewer: !!__app.viewer }));
-check('debug URL switches are ignored', dbg.level === 1 && !dbg.demo && !dbg.bot && !dbg.viewer, JSON.stringify(dbg));
+check('debug URL switches are ignored', dbg.level === 1 && dbg.demo && !dbg.viewer, JSON.stringify(dbg));
 await D.page.browserContext().close();
 
 const X = await open('?locale=en', { blockSdk: true });
 await sleep(600);
+await X.page.click('[data-a=play]');
+await sleep(700);
 await X.page.mouse.click(640, 400);
 await sleep(400);
 const blocked = await X.page.evaluate(() => ({ sdk: typeof window.GamePix, level: __app.game?.L.id, state: __app.game?.state }));

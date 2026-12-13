@@ -4,7 +4,7 @@
 
 ```
 platforms/crazygames/
-  adapter.js        接 CrazyGames SDK v3：关云存档和全屏按钮、首次打开进第 1 关、
+  adapter.js        接 CrazyGames SDK v3：关云存档和全屏按钮、首次打开停在欢迎主页、
                     关卡之间请求 midgame 广告、跟随平台静音和语言
   head.html         构建时插入 <head> 的 SDK 脚本
   submission/       提交文案（listing.md）。封面和预览视频也放这里
@@ -28,7 +28,7 @@ npm run build && npm run assets:crazygames   # 重新生成 submission/ 里的�
 |---|---|---|---|
 | 云存档 | 用户名登录 + 自己的服务器 | 关闭，只存本地 | Basic Launch 不允许外部登录 |
 | 全屏按钮 | 有 | 隐藏 | 平台自带全屏，游戏里再做一个会冲突 |
-| 首次打开 | 主菜单 | 直接进第 1 关 | Full Launch 要求新玩家马上进入游戏 |
+| 首次打开 | 主菜单 | 欢迎主页，圣诞挑战标成推荐入门 | 先看开机和选关，玩家自己点进去 |
 | 调试参数 | 有 | 忽略 | 不要把开发工具带上线 |
 | 语言 | 浏览器语言 | SDK 的 `locale`，没有就用英语 | 平台要求按系统语言 |
 | 静音 | 游戏内按钮 | 平台的 `muteAudio` 优先，游戏内按钮关不掉 | Full Launch 硬性要求 |

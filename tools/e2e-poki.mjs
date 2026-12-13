@@ -78,17 +78,22 @@ const boot = await A.page.evaluate(() => ({
   lang: document.documentElement.lang, title: document.title, level: __app.game?.L.id, demo: __app.game?.demo,
   acct: !!document.querySelector('.acct'), cloud: __app.cloud.available,
   fullVisible: [...document.querySelectorAll('[data-a=full]')].filter((b) => getComputedStyle(b).display !== 'none').length,
-  intro: document.querySelector('.intro .ititle')?.textContent,
+  menu: !!document.querySelector('.scr.menu'),
+  xmas: document.querySelector('[data-a=xmas]')?.textContent || '',
 }));
 let ev = await events(A.page);
 check('SDK init, then gameLoadingFinished', ev[0] === 'init' && ev.includes('gameLoadingFinished'), JSON.stringify(ev));
-check('first visit goes straight into level 1', boot.level === 1 && boot.demo === false, JSON.stringify(boot));
-check('English for an English browser', boot.lang === 'en' && boot.title === 'Cloudhold' && /Level 1/.test(boot.intro || ''), JSON.stringify(boot));
+check('first visit opens the welcome menu, with the Christmas challenge marked', boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Start here/.test(boot.xmas), boot.xmas);
+check('English for an English browser', boot.lang === 'en' && boot.title === 'Cloudhold', JSON.stringify({ lang: boot.lang, title: boot.title }));
 check('no cloud save UI or server', !boot.acct && !boot.cloud);
 check('no fullscreen buttons of our own', boot.fullVisible === 0, String(boot.fullVisible));
 check('no gameplayStart before the first input', !ev.includes('gameplayStart'), JSON.stringify(ev));
 
-// first input: tap to skip the intro, then walk
+await A.page.click('[data-a=play]');
+await sleep(900);
+const entered = await A.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, intro: document.querySelector('.intro .ititle')?.textContent || '' }));
+check('Play opens level 1 with its intro', entered.level === 1 && entered.demo === false && /Level 1/.test(entered.intro), JSON.stringify(entered));
+// the next click dismisses the level intro and counts as the first input
 await A.page.mouse.click(640, 400);
 await sleep(600);
 await A.page.keyboard.down('KeyD'); await sleep(500); await A.page.keyboard.up('KeyD');
@@ -169,7 +174,7 @@ await A.page.browserContext().close();
 const B = await open('?level=5&bot=1&view=models&speed=3');
 await sleep(800);
 const dbg = await B.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, bot: !!__app.game?.bot, speed: __app.game?.speed, viewer: !!__app.viewer }));
-check('debug URL switches are ignored', dbg.level === 1 && !dbg.demo && !dbg.bot && dbg.speed === 1 && !dbg.viewer, JSON.stringify(dbg));
+check('debug URL switches are ignored', dbg.level === 1 && dbg.demo && dbg.speed === 1 && !dbg.viewer, JSON.stringify(dbg));
 await B.page.browserContext().close();
 
 // ---------------------------------------------------------------- a returning player lands on the menu
@@ -191,6 +196,8 @@ await C.page.browserContext().close();
 // ---------------------------------------------------------------- an ad blocker removes the SDK
 const D = await open('', { blockSdk: true });
 await sleep(1200);
+await D.page.click('[data-a=play]');
+await sleep(700);
 await D.page.mouse.click(640, 400);
 await sleep(500);
 await D.page.keyboard.press('KeyP');

@@ -507,6 +507,14 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
 .xinvite .xm-i { display: inline-flex; color: #fff; animation: xmSpin 6s linear infinite; }
 .xinvite span { display: flex; flex-direction: column; gap: 2px; } .xinvite b { font-size: 15px; } .xinvite small { font-size: 12px; color: var(--dim); }
 .btn.xmas-btn em { color: #ffe066; } .btn.xmas-btn em .st { opacity: .35; } .btn.xmas-btn em .st.on { opacity: 1; }
+.btn.xmas-lead { justify-content: flex-start; gap: 10px; padding: 12px 14px 12px 16px; }
+.btn.xmas-lead .xmas-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; text-align: left; }
+.btn.xmas-lead .xmas-copy b { font-size: 18px; }
+.btn.xmas-lead .xmas-copy small { font-size: 11px; font-weight: 700; letter-spacing: 0; opacity: .92; }
+.btn.xmas-lead .xmas-badge { background: #ffe066; color: #3a1408; border-radius: 99px; padding: 4px 8px; font-size: 11px; }
+@media (max-height: 480px) {
+  .btn.xmas-lead { padding: 7px 10px; } .btn.xmas-lead .xmas-copy small { display: none; }
+}
 .btn.xmas-btn::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 18% 30%, rgba(255,255,255,.5) 0 2px, transparent 3px), radial-gradient(circle at 72% 65%, rgba(255,255,255,.45) 0 1.5px, transparent 3px), radial-gradient(circle at 45% 20%, rgba(255,255,255,.4) 0 1.5px, transparent 3px); pointer-events: none; }
 @keyframes xmSpin { to { transform: rotate(360deg); } }
 /* the Christmas challenge and the perks share a row on short screens, so the menu keeps its height */

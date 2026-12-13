@@ -123,10 +123,10 @@ export class UI {
         <div class="tagline">${t('tagline')}</div>
       </div>
       <div class="menu-btns">
+        <button class="btn big xmas-btn xmas-lead" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span class="xmas-copy"><b>${t('menu.xmas')}</b><small>${t('menu.xmasHint')}</small></span><em class="xmas-badge">${t('menu.xmasBadge')}</em></button>
         <button class="btn big gold" data-a="play">${ICON.play}<span>${save.d.unlocked > 1 ? t('menu.continue', { n: next }) : t('menu.start')}${chip}</span></button>
         <button class="btn" data-a="levels">${ICON.sword}<span>${t('menu.levels')}</span><em>${total} / ${LEVELS.length * 3 * DIFF_ORDER.length} ★</em></button>
-        <div class="pair"><button class="btn xmas-btn" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span>${t('menu.xmas')}</span><em>${stars(save.starsOf(save.diff, XMAS.id))}</em></button>
-        <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button></div>
+        <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button>
         <div class="row">
           <button class="btn sq" data-a="settings" aria-label="${t('menu.settings')}">${ICON.gear}</button>
           <button class="btn sq" data-a="mute" aria-label="${this.app.soundOff() ? t('unmute') : t('mute')}">${this.app.soundOff() ? ICON.muted : ICON.sound}</button>

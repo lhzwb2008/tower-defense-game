@@ -26,7 +26,7 @@ npm run e2e:playgama
 | 存档 | 启动时 `storage.get`，变更后 `storage.set`。游戏代码仍调用 localStorage，这两个键被转到 Bridge | 审核要求不要把进度只存在 localStorage |
 | 云登录 | 关闭 | 不使用自己的账号服务器 |
 | 全屏按钮 | 隐藏 | 页面自带全屏 |
-| 首次打开 | 直接进第 1 关 | 先进入可玩画面，再发 `game_ready` |
+| 首次打开 | 欢迎主页，圣诞挑战标成推荐入门 | 先看开机和选关，再发 `game_ready` |
 | 语言 | `platform.language` | 按平台语言 |
 | 设备 | `device.type` | 桌面不要因为触摸屏就改成手机提示 |
 | 静音 | 启动时看 `isAudioEnabled`，之后跟 `AUDIO_STATE_CHANGED` | 平台静音不能被游戏里的按钮打开 |
