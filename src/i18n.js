@@ -76,8 +76,10 @@ const S = {
 
   // main menu
   'menu.tip': ['移动：拖动屏幕 / WASD · 站在建筑位上 {s} 秒建造', 'Move: drag the screen / WASD · Stand on a build spot for {s} s to build'],
-  'menu.continue': ['继续 · 第 {n} 关', 'Continue · Level {n}'],
-  'menu.start': ['开始游戏', 'Play'],
+  'menu.continue': ['继续故事 · 第 {n} 关', 'Continue Story · Level {n}'],
+  'menu.storyHint': ['主线故事 · 共 {m} 个关卡的完整冒险', 'Main story · a full {m}-level adventure'],
+  'menu.storyHintCont': ['主线故事 · 已解锁 {n} / {m} 关，通关才是结局', 'Main story · {n} of {m} levels unlocked, finish them all for the ending'],
+  'menu.start': ['开始故事模式', 'Start Story Mode'],
   'menu.levels': ['选择关卡 · 难度', 'Levels · Difficulty'],
   'menu.perks': ['工匠天赋', 'Builder Perks'],
   'menu.perksDot': ['可升级', 'New'],
@@ -202,8 +204,8 @@ const S = {
   'guide.shop': ['这是<b>道具商店</b>：站进圈里看看卖什么', 'This is the <b>item shop</b>: stand in a circle to see what it sells'],
   'guide.shopIn': ['看清用处后点<b>「购买」</b>，站着不会扣钱', 'Read what it does, then press <b>Buy</b>. Standing costs nothing'],
   'menu.xmas': ['圣诞挑战', 'Christmas Challenge'],
-  'menu.xmasHint': ['推荐从这里入门，一局学会建造', 'The best place to start: learn to build in one round'],
-  'menu.xmasBadge': ['推荐入门', 'Start here'],
+  'menu.xmasHint': ['限时活动 · 独立的单个特别关卡，不是主线', 'Live event · one standalone special level, not the main story'],
+  'menu.xmasBadge': ['限时活动', 'Live event'],
   'demo.btn': ['拆除', 'Demolish'],
   'demo.confirm': ['确认拆除 +{n}', 'Confirm +{n}'],
   'g.demolished': ['已拆除 +{n}', 'Demolished +{n}'],

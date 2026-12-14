@@ -83,7 +83,7 @@ const boot = await A.page.evaluate(() => ({
 }));
 let ev = await events(A.page);
 check('SDK init, then gameLoadingFinished', ev[0] === 'init' && ev.includes('gameLoadingFinished'), JSON.stringify(ev));
-check('first visit opens the welcome menu, with the Christmas challenge marked', boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Start here/.test(boot.xmas), boot.xmas);
+check('first visit opens the welcome menu, with the Christmas challenge marked', boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Live event/.test(boot.xmas), boot.xmas);
 check('English for an English browser', boot.lang === 'en' && boot.title === 'Cloudhold', JSON.stringify({ lang: boot.lang, title: boot.title }));
 check('no cloud save UI or server', !boot.acct && !boot.cloud);
 check('no fullscreen buttons of our own', boot.fullVisible === 0, String(boot.fullVisible));
@@ -184,7 +184,7 @@ await C.page.reload({ waitUntil: 'load' });
 await C.page.waitForFunction('window.__ready === true');
 await sleep(800);
 const back = await C.page.evaluate(() => ({ menu: !!document.querySelector('.scr.menu'), demo: __app.game?.demo, play: document.querySelector('[data-a=play]')?.textContent.trim() }));
-check('returning player sees the menu', back.menu && back.demo && /Continue · Level 3/.test(back.play), JSON.stringify(back));
+check('returning player sees the menu', back.menu && back.demo && /Continue Story · Level 3/.test(back.play), JSON.stringify(back));
 const n1 = (await events(C.page)).length;
 await C.page.click('[data-a=play]');
 await sleep(900);

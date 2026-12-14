@@ -75,7 +75,7 @@ const boot = await A.page.evaluate(() => ({
   xmas: document.querySelector('[data-a=xmas]')?.textContent || '',
   ev: __gp.slice(),
 }));
-check('SDK locale, welcome menu, no cloud or fullscreen', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Start here/.test(boot.xmas) && !boot.acct && !boot.cloud && boot.fullVisible === 0, JSON.stringify(boot));
+check('SDK locale, welcome menu, no cloud or fullscreen', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Live event/.test(boot.xmas) && !boot.acct && !boot.cloud && boot.fullVisible === 0, JSON.stringify(boot));
 check('pause and resume are registered, loaded fired, gameStart has not', boot.ev.includes('on:pause') && boot.ev.includes('on:resume') && boot.ev.includes('loaded') && !boot.ev.includes('gameStart'), JSON.stringify(boot.ev));
 check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.external));
 await A.page.click('[data-a=play]');
@@ -93,7 +93,7 @@ await C.page.reload({ waitUntil: 'load' });
 await C.page.waitForFunction('window.__ready === true');
 await sleep(600);
 const back = await C.page.evaluate(() => ({ menu: !!document.querySelector('.scr.menu'), play: document.querySelector('[data-a=play]')?.textContent.trim() }));
-check('returning player sees the menu', back.menu && /Continue · Level 3/.test(back.play || ''), JSON.stringify(back));
+check('returning player sees the menu', back.menu && /Continue Story · Level 3/.test(back.play || ''), JSON.stringify(back));
 await C.page.click('[data-a=play]');
 await sleep(200);
 const mid = await C.page.evaluate(() => ({ ev: __gp.slice(), muted: window.__adMuted, input: window.__adInput }));

@@ -97,7 +97,7 @@ const boot = await A.page.evaluate(() => ({
 const getAt = boot.ev.findIndex((e) => e.startsWith('get:'));
 const initAt = boot.ev.indexOf('init');
 check('storage is read during init, before the game draws', initAt === 0 && getAt > initAt && boot.ev[getAt] === 'get:builders-stand.v1,cloudhold.device', JSON.stringify(boot.ev));
-check('locale and desktop from the Bridge, welcome menu first', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Start here/.test(boot.xmas) && !boot.touch, JSON.stringify(boot));
+check('locale and desktop from the Bridge, welcome menu first', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Live event/.test(boot.xmas) && !boot.touch, JSON.stringify(boot));
 check('no cloud login and no own fullscreen button', !boot.acct && !boot.cloud && boot.fullVisible === 0);
 check('progress was not written to localStorage', boot.localSave == null, String(boot.localSave));
 check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.external));
@@ -128,7 +128,7 @@ const save = encodeURIComponent(JSON.stringify({ unlocked: 3, stars: { easy: { 1
 const C = await open('?locale=en-US&save=' + save);
 await sleep(600);
 const back = await C.page.evaluate(() => ({ menu: !!document.querySelector('.scr.menu'), play: document.querySelector('[data-a=play]')?.textContent.trim() }));
-check('saved progress comes back from Bridge storage', back.menu && /Continue · Level 3/.test(back.play || ''), JSON.stringify(back));
+check('saved progress comes back from Bridge storage', back.menu && /Continue Story · Level 3/.test(back.play || ''), JSON.stringify(back));
 await C.page.click('[data-a=play]');
 await sleep(200);
 const mid = await C.page.evaluate(() => ({ ev: __pg.filter((e) => e.startsWith('ad')), muted: window.__adMuted, input: window.__adInput }));
