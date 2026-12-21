@@ -10,6 +10,7 @@ export class Input {
     this.radius = 56;
     this.stickEl = stickEl;
     this.onAny = null;
+    this.onTap = null;
     this.handlers = {};
     this.enabled = true;
     const on = (t, ev, f, o) => { t.addEventListener(ev, f, o); };
@@ -23,7 +24,7 @@ export class Input {
       if (/^Arrow/.test(e.code) || e.code === 'Space') e.preventDefault();
     });
     on(window, 'keyup', (e) => this.keys.delete(e.code));
-    on(window, 'blur', () => { this.keys.clear(); this.release(); });
+    on(window, 'blur', () => { this.keys.clear(); this.reset(); });
     this.pointers = new Map();
     on(el, 'pointerdown', (e) => this.down(e));
     on(window, 'pointermove', (e) => this.moveP(e), { passive: true });
@@ -36,7 +37,7 @@ export class Input {
   bind(code, f) { this.handlers[code] = f; }
   down(e) {
     this.onAny && this.onAny();
-    if (!this.enabled) return;
+    if (!this.enabled || e.button !== 0) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     if (this.pointers.size === 2) {
@@ -47,7 +48,7 @@ export class Input {
     }
     if (this.stick.id === null && this.pointers.size === 1) {
       const s = this.stick;
-      s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; s.x = 0; s.y = 0; s.active = true;
+      s.id = e.pointerId; s.tap = true; s.t0 = e.timeStamp; s.ox = e.clientX; s.oy = e.clientY; s.x = 0; s.y = 0; s.active = true;
       this.radius = Math.max(44, Math.min(70, Math.min(innerWidth, innerHeight) * 0.11));
       this.drawStick();
     }
@@ -67,6 +68,7 @@ export class Input {
     if (s.id !== e.pointerId) return;
     let dx = e.clientX - s.ox, dy = e.clientY - s.oy;
     const r = this.radius, len = Math.hypot(dx, dy);
+    if (len > 9) s.tap = false;
     if (len > r) {
       // drag the joystick origin along so direction changes feel immediate
       const k = (len - r) / len;
@@ -79,8 +81,15 @@ export class Input {
   up(e) {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
-    if (this.stick.id === e.pointerId) this.release();
+    const s = this.stick;
+    if (s.id === e.pointerId) {
+      const tap = this.enabled && e.type === 'pointerup' && s.tap && e.timeStamp - s.t0 < 550 &&
+        Math.hypot(e.clientX - s.ox, e.clientY - s.oy) < 10;
+      this.release();
+      if (tap) this.onTap?.(e.clientX, e.clientY);
+    }
   }
+  reset() { this.pointers.clear(); this.pinch = null; this.release(); }
   release() {
     const s = this.stick;
     s.id = null; s.x = s.y = 0; s.active = false;

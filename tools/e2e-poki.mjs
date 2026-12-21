@@ -17,6 +17,9 @@ window.PokiSDK = {
   commercialBreak(onStart) {
     __poki.push('commercialBreak');
     if (onStart) onStart();
+    // Sample inside the simulated ad, so time spent waiting for a busy test browser
+    // cannot turn the post-ad state into the "during" observation.
+    setTimeout(() => { window.__duringAd = { paused: __app.paused, muted: __app.audio.muted, inBreak: __app.inBreak }; }, 125);
     window.__adMuted = !!(window.__app && __app.audio.muted);
     window.__adInput = !!(window.__app && __app.input.enabled);
     return new Promise((r) => setTimeout(() => { __poki.push('commercialBreakDone'); r(); }, 400));
@@ -109,8 +112,8 @@ await sleep(400);
 ev = await events(A.page);
 check('pause fires gameplayStop', ev[ev.length - 1] === 'gameplayStop', JSON.stringify(ev));
 await A.page.click('[data-a=resume]');
-await sleep(150);
-const during = await A.page.evaluate(() => ({ paused: __app.paused, muted: __app.audio.muted }));
+await A.page.waitForFunction(() => !!window.__duringAd);
+const during = await A.page.evaluate(() => window.__duringAd);
 await sleep(700);
 const after = await A.page.evaluate(() => ({ paused: __app.paused, muted: __app.audio.muted, adMuted: window.__adMuted, adInput: window.__adInput, input: __app.input.enabled }));
 ev = await events(A.page);
@@ -189,7 +192,7 @@ const n1 = (await events(C.page)).length;
 await C.page.click('[data-a=play]');
 await sleep(900);
 const fromMenu = await C.page.evaluate(() => ({ ev: __poki.slice(), level: __app.game?.L.id, demo: __app.game?.demo }));
-check('menu -> play goes through an ad break', fromMenu.ev.slice(n1).join() === 'commercialBreak,commercialBreakDone' && fromMenu.level === 3 && !fromMenu.demo, JSON.stringify(fromMenu));
+check('no ad before the first real gameplay of a new session', fromMenu.ev.slice(n1).length === 0 && fromMenu.level === 3 && !fromMenu.demo, JSON.stringify(fromMenu));
 check('no page errors (returning player)', C.errs.length === 0, JSON.stringify(C.errs.slice(0, 5)));
 await C.page.browserContext().close();
 

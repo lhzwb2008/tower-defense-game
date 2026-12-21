@@ -11,6 +11,8 @@ import { EndingScene, ENDING } from './gfx/ending.js';
 import { EnemyLayer, HealthBars, CoinLayer, ProjectileLayer, AuraLayer, ChestLayer, HeroView, TowerViews, RangeRing } from './gfx/layers.js';
 import { U } from './gfx/materials.js';
 import { levelNews } from './ui/ui.js';
+import { checkpoint, restore } from './core/checkpoint.js';
+import { WalkTo } from './core/walk.js';
 import { Bot } from './core/bot.js';
 import { t, joinList, foeName, foeKey, foeLabel, foeDesc, setSkin } from './i18n.js';
 
@@ -27,7 +29,7 @@ const ENEMY_COLOR = { slime: '#7cf06a', goblin: '#9ad05a', beetle: '#e8574a', wo
   gingerbread: '#d8843a', elf: '#3ac85a', snowfoe: '#ffffff', snowball: '#ffffff', reindeer: '#a87a4a', gift: '#ff3a4a', nutcracker: '#ff4a4a', krampus: '#ffd03a' };
 const _v = new THREE.Vector3();
 const CIRCLES_NEAR = 7; // tower-choice circles show around spots this close to Tinker
-const TUT_FIRST_WAVE = 4; // s after the tutorial intro until its first wave starts by itself
+const TUT_FIRST_WAVE = 1.5; // time to see the new tower before its first wave
 
 export class Game {
   constructor(app, L, opts = {}) {
@@ -38,7 +40,9 @@ export class Game {
     this.audio = this.demo ? NULL_AUDIO : app.audio;
     this.lay = buildLayout(L);
     setSkin(L.skin);
-    this.sim = new Sim(L, { perks: app.save.d.perks, layout: this.lay, seed: (Date.now() % 100000) + L.id });
+    this.sim = new Sim(L, { perks: L.daily ? {} : app.save.d.perks, layout: this.lay, seed: L.daily?.day ?? (Date.now() % 100000) + L.id });
+    this.resumed = !!opts.checkpoint && restore(this.sim, opts.checkpoint);
+    this.waiting = this.resumed;
     const q = app.gfx.q;
     this.world = new World(app.gfx, this.lay, q, { portraits: app.ui?.portraits?.tower });
     this.world.buildShop(this.sim.shop);
@@ -54,6 +58,7 @@ export class Game {
     this.chestL = new ChestLayer(sc);
     this.hero = new HeroView(sc);
     this.towers = new TowerViews(sc, this.lay);
+    if (this.resumed) for (const p of this.sim.pads) if (p.tower) this.towers.set(p, this.fx, false).born = 1;
     this.range = new RangeRing(sc);
     this.rig = app.rig;
     this.speed = 1;
@@ -91,7 +96,10 @@ export class Game {
     }
     app.ui.setupLevel(this.sim);
     if (opts.bot) this.bot = new Bot(this.sim, opts.bot);
-    this.startIntro();
+    if (this.resumed || L.daily) {
+      this.audio.music(this.track('calm'));
+      this.endIntro();
+    } else this.startIntro();
   }
 
   // ---------------------------------------------------------------- intro fly-over
@@ -120,14 +128,57 @@ export class Game {
     this.rig.snap(b.x, b.z);
     this.ui.hudShow(true);
     this.app.input.enabled = true;
-    // tutorial: the first wave comes on its own, so something is moving on screen from the first seconds
-    if (this.tut) { this.tut.start(); this.sim.prepT = TUT_FIRST_WAVE; }
+    // Give newcomers time to find the first pad. They can also call a wave by hand.
+    if (this.resumed) {
+      if (this.tut) this.tut.go(this.sim.wave === 1 ? 5 : 6);
+      this.ui.hint(t('run.ready', { n: this.sim.wave + 1 }));
+    } else if (this.L.daily) this.dailyGuide();
+    else if (this.tut) this.tut.start();
     else this.ui.toast(t('g.firstToast'), 'gold');
   }
 
   // ---------------------------------------------------------------- controls
+  wake() {
+    if (!this.waiting) return;
+    this.waiting = false;
+    this.ui.hint(null);
+  }
   callWave() {
+    this.wake();
     if (this.sim.phase === 'prep') { this.sim.startWave(); this.handleEvents(); }
+  }
+  walkTo(target, pad = null) {
+    if (!target || this.demo || this.paused || this.over || this.state !== 'play' || this.bot || this.app.inBreak) return;
+    this.wake();
+    this.spot = null;
+    this.walk = new WalkTo(this.sim, target, pad);
+    this.sim.walkTarget = this.walk;
+    this.app.sawInput = true;
+    this.fx.rings.add({ x: target.x, y: 0.32, z: target.z, s0: 0.4, s1: 2.5, life: 0.6, c: [1, 0.82, 0.15, 1], ease: 1 });
+  }
+  tap(x, y) {
+    if (this.demo || this.paused || this.over || this.state !== 'play' || this.bot) return;
+    this.wake();
+    // Hit-test both the world models and their floating price tags, in CSS pixels.
+    const s = this.sim, b = s.builder;
+    let best, dist = 34;
+    const point = (target, pad, h, dz = 0, r = 34) => {
+      const a = this.screen(target.x, h, target.z + dz), d = Math.hypot(a.x - x, a.y - y);
+      if (a.on && d < Math.min(r, dist)) { best = { target, pad }; dist = d; }
+    };
+    for (const p of s.pads) if (p.open) {
+      point(p, p, 0.2);
+      if (p.tower) { point(p, p, 1.7); point(p, p, 3.4 + p.tower.lv * .35); }
+      else if (p.cells.length > 1) {
+        if (Math.hypot(p.x - b.x, p.z - b.z) < CIRCLES_NEAR) for (const c of p.cells) {
+          point(c, p, 0, 0, 25); point(c, p, 0, c.r + 0.15, 23);
+        }
+      } else point(p, p, 1.6);
+    }
+    for (const c of s.shop?.cells || []) { point(c, null, 0, 0, 23); point(c, null, 0, c.r + 0.15, 22); }
+    for (const c of s.chests) { point(c, null, 0.4, 0, 26); point(c, null, 1.9, 0, 22); }
+    if (best) this.walkTo(best.target, best.pad);
+    else { this.walk = null; s.walkTarget = null; }
   }
   // the nearest empty spot with a tower choice within reach (for the one-time tip)
   choicePad() {
@@ -140,6 +191,24 @@ export class Game {
     }
     return best;
   }
+  // Show two affordable opening moves in a raid, including on narrow screens where
+  // the recommended second pad can be off camera. The wave button still works at any time.
+  dailyGuide() {
+    const sim = this.sim, ui = this.ui;
+    if (this.dailyReady) return;
+    if (sim.wave) {
+      ui.hint(null); ui.marker(0, 0, false);
+      this.dailyReady = true;
+      return;
+    }
+    const p = sim.pads.slice(0, 2).find(q => !q.tower && sim.padAction(q)?.cost <= sim.gold);
+    if (!p) { ui.hint(t('daily.go')); ui.marker(0, 0, false); return; }
+    const s = this.screen(p.x, 2.6, p.z);
+    ui.marker(s.x, s.y, true, p);
+    ui.hint(this.walk?.pad === p ? t('tut.walking') : sim.builder.onPad === p ? t('tut.building') :
+      t('daily.opening', { tower: p.def.name, n: p.i + 1 }));
+  }
+
   // First-time guides (once per player, finished = saved as seen): the tower-choice circles the first time
   // Tinker is near a spot that has them, then the shop the first time he walks up to it. A hint bubble that
   // stays up, an arrow over the spot / shop, and the badges pulse, until the player has done it.
@@ -203,7 +272,7 @@ export class Game {
     }
     ui.hint(text);
     const s = this.screen(tx, ty, tz);
-    ui.marker(s.x, s.y, true);
+    ui.marker(s.x, s.y, true, G.pad || sim.shop?.cells[1]);
   }
   toggleSpeed() { this.speed = this.speed === 1 ? 2 : 1; this.ui.set('speed', '×' + this.speed); }
   // the Christmas challenge (and the tutorial dressed for December) has its own music
@@ -380,7 +449,10 @@ export class Game {
           this.sfx('build', p.x, p.z);
           this.shake(0.15);
           this.float(t('g.built', { t: TOWERS[p.t].name }), p.x, 3.2, p.z, 'big');
-          if (this.tut) this.tut.on('build', p);
+          if (this.tut) {
+            this.tut.on('build', p);
+            if (sim.wave === 0 && sim.phase === 'prep') sim.prepT = TUT_FIRST_WAVE;
+          }
           break;
         }
         case 'upgrade': {
@@ -419,7 +491,10 @@ export class Game {
           break;
         }
         case 'waveClear': {
-          ui.banner(t('g.clear'), ev.bonus ? t('g.bonus', { n: ev.bonus }) : '', 'clear');
+          const cp = !this.demo && !this.bot && checkpoint(sim);
+          const saved = cp && this.app.save.saveRun(cp);
+          const lines = [ev.bonus && t('g.bonus', { n: ev.bonus }), cp && t(saved ? 'run.saved' : 'run.memory')];
+          ui.banner(t('g.clear'), lines.filter(Boolean).join(' · '), 'clear');
           this.audio.play('clear');
           this.audio.music(this.track('calm'));
           if (this.tut) this.tut.on('clear');
@@ -508,14 +583,22 @@ export class Game {
     this.frame++;
     const zd = this.demo ? 0 : app.input.update();
     if (zd) rig.zoom = Math.max(0.7, Math.min(1.7, rig.zoom + zd));
-    const simDt = this.state === 'play' && !this.paused ? dt : 0;
+    if (this.waiting && !this.paused && (app.input.move.x || app.input.move.z)) this.wake();
+    const simDt = this.state === 'play' && !this.paused && !this.waiting ? dt : 0;
     if (simDt > 0 && !sim.result) {
       if (this.bot) this.bot.update(simDt);
-      else { sim.input.x = app.input.move.x; sim.input.z = app.input.move.z; }
+      else {
+        const { x, z } = app.input.move;
+        if (x || z || app.input.pinch) { this.walk = null; sim.walkTarget = null; }
+        sim.input.x = x; sim.input.z = z;
+      }
       if (this.slowmo > 0) this.slowmo -= dt;
       this.acc += simDt * this.speed * (this.slowmo > 0 ? 0.3 : 1);
       let steps = 0;
-      while (this.acc >= DT && steps < 10) { sim.step(DT); this.handleEvents(); this.acc -= DT; steps++; }
+      while (this.acc >= DT && steps < 10) {
+        if (this.walk && !this.walk.move(sim, DT)) this.walk = null;
+        sim.step(DT); this.handleEvents(); this.acc -= DT; steps++;
+      }
       if (steps >= 10) this.acc = 0;
     }
     if (sim.result && !this.over && !this.demo) this.finish();
@@ -597,7 +680,8 @@ export class Game {
       if (this.demoArm && ((this.demoArm.t -= dt) <= 0 || b.onPad !== this.demoArm.pad)) this.demoArm = null;
       b.hold = !!this.demoArm;
       ui.hudFrame({ nearPad: near, demoArm: this.demoArm });
-      this.updateGuide(dt);
+      if (this.L.daily) this.dailyGuide();
+      else if (!this.waiting) this.updateGuide(dt);
       const items = sim.pads.map((p) => { const s = this.screen(p.x, p.tower ? 3.4 + p.tower.lv * 0.35 : 1.6, p.z); return { pad: p, x: s.x, y: s.y, on: s.on, cells: p.cells.length > 1 && !p.tower && Math.hypot(p.x - b.x, p.z - b.z) < CIRCLES_NEAR ? p.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)) : null }; });
       ui.padTags(items);
       if (sim.shop) ui.shopTags(sim.shop.cells.map((c) => this.screen(c.x, 0, c.z + c.r + 0.15)), this.screen(sim.shop.x, 2.6, sim.shop.z));
@@ -607,7 +691,7 @@ export class Game {
         const hw = rig.viewHalf() * rig.cam.aspect * 0.55, hh = rig.viewHalf() * 0.62;
         ui.minimap(sim, this.lay, { x: rig.target.x, z: rig.target.z, hw: Math.min(hw, this.lay.W / 2), hh: Math.min(hh, this.lay.H / 2) });
       }
-      if (this.tut) this.tut.update(dt);
+      if (this.tut && !this.waiting) this.tut.update(dt);
     }
   }
 
@@ -728,10 +812,13 @@ export class Game {
     const sim = this.sim, r = sim.result, app = this.app;
     this.app.input.enabled = false;
     const time = Math.round(sim.time);
-    let newBest = false;
+    let newBest = false, award = null;
     let nextDiff = null;
     if (r.win) {
-      newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id, !!this.L.special);
+      if (this.L.daily) {
+        award = app.save.finishDaily(this.L.daily.day, sim.lives, time);
+        newBest = award.improved;
+      } else newBest = app.save.finish(this.L.id, r.stars, LEVELS.length, this.D.id, !!this.L.special);
       // nudge toward the next difficulty after a clean clear, once the same invitation shows on the menu
       if (r.stars === 3 && app.save.diff === this.D.id && !this.L.special) nextDiff = nextChallenge(app.save.d, LEVELS.length)?.id || null;
       this.hero.cheer = 3; this.audio.music(null);
@@ -745,7 +832,7 @@ export class Game {
     const show = () => {
       if (this.disposed) return;
       app.ui.hudShow(false);
-      app.ui.result({ win: r.win, stars: r.stars, level: this.L, stats: sim.stats, lives: sim.lives, maxLives: sim.maxLives, time: `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, newBest, tip, nextDiff });
+      app.ui.result({ win: r.win, stars: r.stars, level: this.L, stats: sim.stats, lives: sim.lives, maxLives: sim.maxLives, time: `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, newBest, tip, nextDiff, award });
     };
     const kind = r.win && this.endingKind();
     if (kind) setTimeout(() => this.startEnding(kind, show), 1300);
@@ -820,7 +907,8 @@ class Tutorial {
         this.moved += Math.hypot(b.vx, b.vz) * dt;
         if (this.step === 0 && this.moved > 2.5) this.go(1);
         const base = g.L.base;
-        if (b.onPad === p) text = b.blocked ? t('tut.poor') : t('tut.building');
+        if (g.walk?.pad === p) text = t('tut.walking');
+        else if (b.onPad === p) text = b.blocked ? t('tut.poor') : t('tut.building');
         else if (Math.hypot(b.x - base[0], b.z - base[1]) < 3.2) text = t('tut.castle');
         else text = this.step === 0 ? t(touch ? 'tut.moveTouch' : 'tut.moveKeys', { f: t(g.L.skin ? 'tut.foesX' : 'tut.foes') }) : t('tut.build');
         break;
@@ -855,7 +943,7 @@ class Tutorial {
       // the first time a spot is pointed at, the camera flies over to show it, then back to Tinker
       if (!this.shown.has(target.id)) { this.shown.add(target.id); g.showSpot(target.x, target.z); }
       const s = g.screen(target.x, 2.6, target.z);
-      ui.marker(s.x, s.y, true);
+      ui.marker(s.x, s.y, true, target);
     } else ui.marker(0, 0, false);
   }
 }

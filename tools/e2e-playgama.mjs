@@ -129,13 +129,26 @@ const C = await open('?locale=en-US&save=' + save);
 await sleep(600);
 const back = await C.page.evaluate(() => ({ menu: !!document.querySelector('.scr.menu'), play: document.querySelector('[data-a=play]')?.textContent.trim() }));
 check('saved progress comes back from Bridge storage', back.menu && /Continue Story · Level 3/.test(back.play || ''), JSON.stringify(back));
-await C.page.click('[data-a=play]');
+// Test the actual first launch followed by a transition after a completed level.
+async function playToNext(page) {
+  await page.click('[data-a=play]');
+  await page.waitForSelector('.intro.in');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('KeyD');
+  await page.waitForFunction(() => __app.playing && __app.levelId === 3);
+  check('no interstitial on first play of this visit', await page.evaluate(() => !__pg.some(e => e.startsWith('ad:'))));
+  await page.evaluate(() => { const s = __app.game.sim; s.phase = 'won'; s.result = { win: true, stars: 3 }; });
+  await page.waitForSelector('.scr.result.in [data-a=next]');
+  await sleep(350);
+  await page.click('.scr.result.in [data-a=next]');
+}
+await playToNext(C.page);
 await sleep(200);
 const mid = await C.page.evaluate(() => ({ ev: __pg.filter((e) => e.startsWith('ad')), muted: window.__adMuted, input: window.__adInput }));
-check('Play requests the level_completed interstitial and mutes', mid.ev[0] === 'ad:level_completed' && mid.muted === true && mid.input === false, JSON.stringify(mid));
+check('Next requests the level_completed interstitial and mutes', mid.ev[0] === 'ad:level_completed' && mid.muted === true && mid.input === false, JSON.stringify(mid));
 await sleep(1200);
 const after = await C.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, paused: __app.paused, muted: __app.audio.muted, ev: __pg.slice() }));
-check('the level starts after the interstitial', after.ev.includes('adDone') && after.level === 3 && !after.demo && !after.paused && !after.muted, JSON.stringify(after));
+check('the level starts after the interstitial', after.ev.includes('adDone') && after.level === 4 && !after.demo && !after.paused && !after.muted, JSON.stringify(after));
 await C.page.browserContext().close();
 
 const M = await open('?locale=en-US&mute=1');
@@ -148,10 +161,10 @@ await M.page.browserContext().close();
 
 const S = await open('?locale=en-US&ads=off&save=' + save);
 await sleep(500);
-await S.page.click('[data-a=play]');
+await playToNext(S.page);
 await sleep(800);
 const skipped = await S.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, paused: __app.paused, ev: __pg.filter((e) => e.startsWith('ad')) }));
-check('a skipped interstitial still starts the level', skipped.ev.join() === 'ad:level_completed' && skipped.level === 3 && !skipped.demo && !skipped.paused, JSON.stringify(skipped));
+check('a skipped interstitial still starts the level', skipped.ev.join() === 'ad:level_completed' && skipped.level === 4 && !skipped.demo && !skipped.paused, JSON.stringify(skipped));
 await S.page.browserContext().close();
 
 const D = await open('?locale=en-US&level=5&bot=1&view=models');

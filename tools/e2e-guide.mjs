@@ -53,7 +53,7 @@ try {
   await sleep(300);
   const t1 = await A.evaluate(() => { const g = __app.game, p = g.sim.pads.find((q) => q.id === 'a'); return { spot: g.spot && { x: g.spot.x, z: g.spot.z }, pad: { x: p.x, z: p.z } }; });
   check('level 1 starts by flying the camera to the first build spot', t1.spot && t1.spot.x === t1.pad.x && t1.spot.z === t1.pad.z, JSON.stringify(t1));
-  check('the hint says to follow the gold arrow', /跟着金色箭头/.test(await hint(A) || ''), await hint(A));
+  check('the hint says to tap the gold arrow', /点金色箭头.*造第一座塔/.test(await hint(A) || ''), await hint(A));
   await sleep(1300);
   const cam = await A.evaluate(() => { const g = __app.game, p = g.sim.pads.find((q) => q.id === 'a'); return Math.hypot(g.rig.target.x - p.x, g.rig.target.z - p.z); });
   check('the camera got close to the spot', cam < 3.5, cam.toFixed(2));

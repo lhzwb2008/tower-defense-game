@@ -2,6 +2,7 @@
 // skill 'good': chases coins mid-wave and saves for strong builds; 'casual': only spends what it has
 // and leaves mid-wave coins on the ground (they are vacuumed at wave end).
 import { TOWERS, ENEMIES, ITEMS } from './defs.js';
+import { WalkGrid } from './walk.js';
 import { PAD_R } from './layout.js';
 
 export class Bot {
@@ -15,16 +16,7 @@ export class Bot {
     this.stuck = 0;
     this.lastPos = { x: sim.builder.x, z: sim.builder.z };
     const lay = sim.lay;
-    // blocked grid includes static colliders inflated by the builder radius
-    this.G = lay.WG;
-    this.gw = lay.ww; this.gh = lay.wh;
-    this.block = new Uint8Array(this.gw * this.gh);
-    for (let j = 0; j < this.gh; j++) for (let i = 0; i < this.gw; i++) {
-      const x = (i + 0.5) / this.G, z = (j + 0.5) / this.G;
-      let b = lay.walk[j * this.gw + i] ? 0 : 1;
-      if (!b) for (const c of lay.colliders) if ((c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + 0.4) ** 2) { b = 1; break; }
-      this.block[j * this.gw + i] = b;
-    }
+    this.grid = new WalkGrid(lay);
     // how much of each route (ground paths, then air lanes) every pad covers
     this.cover = new Map();
     this.routeCov = new Map();
@@ -62,67 +54,6 @@ export class Bot {
       have.set(r, c);
     }
     return have;
-  }
-
-  cell(x, z) { return [Math.floor(x * this.G), Math.floor(z * this.G)]; }
-
-  astar(sx, sz, tx, tz) {
-    const { gw, gh, block } = this;
-    const [si, sj] = this.cell(sx, sz);
-    let [ti, tj] = this.cell(tx, tz);
-    const idx = (i, j) => j * gw + i;
-    if (ti < 0 || tj < 0 || ti >= gw || tj >= gh) return [];
-    if (block[idx(ti, tj)]) {
-      // nearest free cell to the target
-      let best = null, bd = 1e9;
-      for (let r = 1; r < 6 && !best; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-        const i = ti + di, j = tj + dj;
-        if (i < 0 || j < 0 || i >= gw || j >= gh || block[idx(i, j)]) continue;
-        const d = di * di + dj * dj;
-        if (d < bd) { bd = d; best = [i, j]; }
-      }
-      if (!best) return [];
-      [ti, tj] = best;
-    }
-    const N = gw * gh;
-    const g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-    const open = [idx(si, sj)];
-    g[open[0]] = 0;
-    const h = (k) => Math.hypot((k % gw) - ti, Math.floor(k / gw) - tj);
-    const f = new Float32Array(N).fill(1e9);
-    f[open[0]] = h(open[0]);
-    const goal = idx(ti, tj);
-    let iter = 0;
-    while (open.length && iter++ < 20000) {
-      let bi = 0;
-      for (let k = 1; k < open.length; k++) if (f[open[k]] < f[open[bi]]) bi = k;
-      const cur = open[bi];
-      open[bi] = open[open.length - 1]; open.pop();
-      if (cur === goal) break;
-      closed[cur] = 1;
-      const ci = cur % gw, cj = Math.floor(cur / gw);
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        if (!di && !dj) continue;
-        const ni = ci + di, nj = cj + dj;
-        if (ni < 0 || nj < 0 || ni >= gw || nj >= gh) continue;
-        const nk = idx(ni, nj);
-        if (block[nk] || closed[nk]) continue;
-        if (di && dj && (block[idx(ci + di, cj)] || block[idx(ci, cj + dj)])) continue;
-        const ng = g[cur] + (di && dj ? 1.414 : 1);
-        if (ng < g[nk]) {
-          if (g[nk] >= 1e9) open.push(nk);
-          g[nk] = ng; from[nk] = cur; f[nk] = ng + h(nk);
-        }
-      }
-    }
-    if (from[goal] < 0 && goal !== idx(si, sj)) return [];
-    const out = [];
-    for (let k = goal; k >= 0 && k !== idx(si, sj); k = from[k]) out.push({ x: ((k % gw) + 0.5) / this.G, z: (Math.floor(k / gw) + 0.5) / this.G });
-    out.reverse();
-    // drop intermediate points on straight runs
-    const simp = [];
-    for (let k = 0; k < out.length; k++) if (k === out.length - 1 || k % 3 === 2) simp.push(out[k]);
-    return simp;
   }
 
   upcoming() {
@@ -311,7 +242,7 @@ export class Bot {
     const b = this.sim.builder;
     if (!goal) { this.goal = null; this.route = []; return; }
     if (!this.goal || Math.hypot(goal.x - this.goal.x, goal.z - this.goal.z) > 0.6 || !this.route.length) {
-      this.route = this.astar(b.x, b.z, goal.x, goal.z);
+      this.route = this.grid.astar(b.x, b.z, goal.x, goal.z);
       if (this.route.length) { const last = this.route[this.route.length - 1]; last.x = goal.x; last.z = goal.z; }
     }
     this.goal = goal;

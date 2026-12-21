@@ -100,7 +100,7 @@ try {
   await A.waitForFunction('window.__ready === true');
   check('first device syncs on launch', await synced(A));
   const a2 = await A.evaluate(() => ({ hard3: __app.save.starsOf('hard', 3), menu: document.querySelector('.menu:not(.out) [data-a=levels] em')?.textContent, menus: document.querySelectorAll('.menu').length }));
-  check('progress from the other device shows in the menu', a2.hard3 === 1 && /^6 \//.test(a2.menu), JSON.stringify(a2));
+  check('progress from the other device shows in the menu', a2.hard3 === 1 && a2.menu === '6★', JSON.stringify(a2));
 
   // ------------------------------------------------ offline: keep playing, upload when back
   await stop();
@@ -113,6 +113,17 @@ try {
   check('uploads once the network is back', await synced(A));
   check('server got the offline progress', (await remote('FlipWenbo'))?.stars.normal[4] === 3);
 
+  // Daily progress follows the account. In-progress towers remain local.
+  await A.evaluate(() => __app.save.finishDaily(20808, 11, 76));
+  check('a daily win syncs', await synced(A));
+  const raid = await remote('FlipWenbo');
+  check('server kept the daily record without a wave snapshot', raid?.daily?.length === 1 && raid.daily[0].lives === 11 && !raid.runs);
+  await B.reload({ waitUntil: 'load' });
+  await B.waitForFunction('window.__ready === true');
+  check('other device receives the daily win', await synced(B) && await B.evaluate(() => __app.save.dailyBest(20808)?.seconds === 76));
+  await B.evaluate(() => __app.save.finishDaily(20808, 12, 80));
+  check('same-day improvement refreshes the best, grants no extra stars', await synced(B) && await B.evaluate(() =>
+    __app.save.d.daily.length === 1 && __app.save.totalStars() - __app.save.storyStars() === 2));
   // ------------------------------------------------ settings, logout, login again
   await A.tap('.menu:not(.out) [data-a=settings]');
   await sleep(500);
@@ -129,7 +140,7 @@ try {
   const out = await A.evaluate(() => ({ chip: document.querySelector('.menu:not(.out) .acct').textContent.trim(), stars: __app.save.totalStars(), user: __app.save.user }));
   check('logout returns to an empty guest', out.chip === '登录 · 保存进度' && out.stars === 0 && out.user === null, JSON.stringify(out));
   await login(A, 'FlipWenbo', true);
-  check('logging in again restores everything', await A.evaluate(() => __app.save.totalStars() === 9 && __app.save.perkRank('speed') === 1));
+  check('logging in again restores everything', await A.evaluate(() => __app.save.totalStars() === 11 && __app.save.dailyBest(20808)?.lives === 12 && __app.save.perkRank('speed') === 1));
 
   // ------------------------------------------------ layout: chip and signature stay clear of the rest
   // every open page renders the 3D demo behind its menu, so from here on each device is closed when done

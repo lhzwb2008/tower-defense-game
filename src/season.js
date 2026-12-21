@@ -1,7 +1,7 @@
 // Seasonal dressing. In December the tutorial (level 1) is played on a snowy Christmas night: the Christmas
 // theme, music and decorations, and its enemies drawn as the Christmas ones (gingerbread men, elves, the
 // nutcracker, Krampus as its boss). Only the look changes: the waves, numbers and tutorial steps stay as tuned.
-// Clearing it invites the player straight into the Christmas challenge (ui.js result).
+// The result offers the Christmas challenge alongside the next story level (ui.js).
 import { t } from './i18n.js';
 
 export const XMAS_SKIN = { slime: 'gingerbread', goblin: 'elf', slimeQueen: 'nutcracker', goblinChief: 'krampus' };

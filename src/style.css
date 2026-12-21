@@ -342,8 +342,9 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
   background: rgba(255, 204, 51, .95); color: #3a1a00; font-weight: 800; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.35); max-width: 92vw; animation: rise .3s ease-out; }
 .hint i { font-size: 24px; display: inline-flex; animation: wiggle 1.2s infinite; }
 @keyframes wiggle { 50% { transform: translate(4px, -3px) rotate(-8deg); } }
-.marker { position: absolute; left: 0; top: 0; margin: -60px 0 0 -18px; font-size: 36px; color: var(--gold); filter: drop-shadow(0 0 6px rgba(255,200,40,.8)); animation: bob .8s ease-in-out infinite alternate; }
-@keyframes bob { to { margin-top: -72px; } }
+.marker { position: absolute; left: 0; top: 0; margin: -60px 0 0 -24px; background: rgba(25,33,52,.88); border: 2px solid currentColor; border-radius: 50%; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; font-size: 36px; color: var(--gold); filter: drop-shadow(0 0 6px rgba(255,200,40,.8)); }
+.marker svg { animation: bob .8s ease-in-out infinite alternate; }
+@keyframes bob { to { translate: 0 3px; } }
 /* spot off screen: the arrow rides the screen edge, pointing at it (ui.marker) */
 .marker.edge { margin: -24px 0 0 -24px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
   background: rgba(10,14,30,.7); border: 2px solid var(--gold); font-size: 30px; animation: edgePulse .9s ease-in-out infinite alternate; transform-origin: 50% 50%; }
@@ -491,7 +492,7 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
   .menu-btns { gap: 6px; } .menu .foot { margin-bottom: 0; }
 }
 @media (max-width: 560px) {
-  .items { bottom: calc(max(12px, var(--sab)) + 92px); }
+  .items { bottom: calc(max(12px, var(--sab)) + 124px); }
   .hud .tc { top: calc(max(10px, var(--sat)) + 0px); left: 50%; }
   .hud .tr { width: 100px; }
   .minimap { display: none; }
@@ -522,11 +523,136 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
 }
 .btn.xmas-btn::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 18% 30%, rgba(255,255,255,.5) 0 2px, transparent 3px), radial-gradient(circle at 72% 65%, rgba(255,255,255,.45) 0 1.5px, transparent 3px), radial-gradient(circle at 45% 20%, rgba(255,255,255,.4) 0 1.5px, transparent 3px); pointer-events: none; }
 @keyframes xmSpin { to { transform: rotate(360deg); } }
-/* the Christmas challenge and the perks share a row on short screens, so the menu keeps its height */
-.menu-btns .pair { display: contents; }
-@media (max-height: 480px) {
-  .menu-btns .pair { display: flex; gap: 8px; width: 100%; } .menu-btns .pair .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; }
-  .menu-btns .pair .btn em { display: none; }
+/* First visit, saved run and Daily Defense */
+.scr.out * { pointer-events: none !important; }
+.menu { overflow-y: auto; gap: 12px; }
+.menu > * { flex-shrink: 0; }
+.menu-btns { width: min(360px, 100%); }
+.menu-btns .btn { letter-spacing: 0; }
+.menu-btns .story-lead { justify-content: flex-start; gap: 16px; padding: 13px 14px 13px 20px; }
+.menu-btns .story-lead svg { font-size: 28px; }
+.menu-btns .story-lead .xmas-copy { gap: 4px; }
+.menu-btns .story-lead .xmas-copy b { font-size: 20px; }
+.menu-pair, .result-pair { display: flex; gap: 10px; }
+.menu-pair .btn, .result-pair .btn { flex: 1; min-width: 0; padding: 12px 13px; gap: 6px; }
+.menu-pair em { padding-left: 0; }
+.menu .xmas-lead { font-size: 14px; padding: 11px 14px; }
+.menu .xmas-lead em { white-space: nowrap; padding-left: 0; }
+.menu .daily-lead { padding: 4px 16px 4px 8px; gap: 10px; border-radius: 16px; background: linear-gradient(112deg, #226a8b, #214974 70%); border-color: #76dffc88; box-shadow: 0 4px 0 #143053, inset 0 1px 0 #cffcff30; }
+.daily-lead .pt { width: 50px; height: 50px; }
+.daily-lead span { text-align: left; line-height: 1.18; }
+.daily-lead small { display: block; font-size: 12px; color: #b3edf6; margin-top: 3px; }
+.daily-lead em { display: inline-flex; gap: 3px; font-size: 16px; padding-left: 0; }
+.daily-lead.cleared em { color: #9dffb6; }
+html:lang(en) .menu .logo, html:lang(en) .boot-logo { font-size: min(102px, 16vw, 14vh); letter-spacing: .005em; gap: 0; }
+.menu .sign { letter-spacing: .04em; }
+.menu .title { margin-top: min(5vh, 36px); }
+.menu .acct { max-width: min(180px, 44vw); }
+.menu .acct.guest { animation: none; }
+.menu .tagline { letter-spacing: .14em; padding-left: .14em; }
+.expedition .panel { width: min(440px, 100%); }
+.raid-map, .raid-tip { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 16px; border-radius: 16px; }
+.raid-map { overflow: hidden; justify-content: space-between; box-shadow: inset 0 1px 0 #ffffff44, inset 0 -38px 44px #11264270; text-shadow: 0 1px 5px #000a; }
+.raid-map .pt { width: 30%; height: auto; aspect-ratio: 1; }
+.raid-map .pt.roc, .daily-lead .pt.roc { transform: scale(1.55); }
+.raid-map small { font-weight: 700; font-size: 13px; line-height: 1.3; }
+.raid-map b { display: block; font-size: clamp(22px, 5vw, 30px); line-height: 1.1; margin: 7px 0; }
+.raid-tip { font-size: 14px; line-height: 1.35; color: #d8e9ff; padding: 12px 6px; }
+.raid-tip b { display: block; color: #8ce7ff; margin-bottom: 2px; }
+.raid-tip .pt { width: 56px; height: 56px; }
+.raid-reward, .raid-summary { border-radius: 14px; background: #0e153b77; text-align: center; padding: 14px; color: var(--gold); font-size: 17px; }
+.raid-reward small, .raid-summary small, .tomorrow { display: block; text-align: center; font-size: 13px; line-height: 1.3; color: #c7d4ef; margin-top: 6px; }
+.stamps { display: flex; justify-content: center; gap: clamp(4px, 1.5vw, 10px); margin: 10px auto; color: #40527b; font-size: min(6.8vw, 30px); }
+.stamps i { display: flex; }
+.stamps .lit { color: #ffcf39; filter: drop-shadow(0 0 4px #ffb34960); }
+.stamps .upcoming { color: #ffe19b; outline: 1px dashed #ffe19b; outline-offset: 2px; border-radius: 50%; }
+.raid-go { width: 100%; margin: 14px 0 4px; }
+.panel h2 + .tomorrow { margin: -4px 0 14px; }
+.result .panel.narrow { width: min(418px, 100%); }
+.result .result-actions .btn { line-height: 1.15; letter-spacing: 0; }
+.result .result-actions .btn:not(.big) { padding: 11px 9px; font-size: 14px; }
+.result-actions .perk-cta { color: #ffdf77; }
+.result-actions .day-cta { background: linear-gradient(120deg,#1c627d,#194676); color: #c4f6ff; }
+.result .rsave { margin: 12px 0 0; }
+.result .stats { grid-template-columns: repeat(4, 1fr); }
+.result .bigstars { margin-top: 14px; }
+.result .raid-summary { margin: 10px 0; }
+.result .rtitle { font-size: clamp(26px, 7.8vw, 40px); letter-spacing: .02em; }
+.result .rsave .uerr:empty { display: none; }
+@media (max-width: 980px) {
+  .menu:has(.acct) .title { margin-top: 40px; }
+  .menu .sign { display: block; position: static; margin-top: 6px; }
+}
+@media (max-height: 630px) {
+  .menu { gap: 10px; }
+  .menu .title { margin-top: 0; }
+  .menu .tagline { display: none; }
+  .menu .logo, html:lang(en) .menu .logo { font-size: min(14vw, 10vh); }
+  .menu .menu-btns { gap: 9px; }
+  .menu .menu-btns .story-lead { padding: 9px 12px; gap: 10px; }
+  .menu .menu-btns .story-lead .xmas-copy b { font-size: 17px; }
+  .menu .daily-lead .pt { width: 40px; height: 40px; }
+  .menu .row .btn { height: 40px; width: 40px; font-size: 18px; }
+  .menu .sign { margin-top: 3px; font-size: 10px; }
+  .result .stats { gap: 5px; margin-bottom: 6px; }
+  .result .stats div { padding: 5px 2px; }
+  .result .stats b { font-size: 15px; }
+  .result .panel.narrow, .expedition .panel { padding: 12px; }
+  .result .bs { font-size: 36px; }
+  .result .bs:nth-child(2) { font-size: 46px; margin-top: -9px; }
+  .result .bigstars { margin: 6px 0; }
+  .result .col { gap: 8px; }
+}
+@media (max-width: 370px) {
+  .menu .menu-pair .btn { font-size: 14px; padding: 12px 8px; gap: 5px; }
+  .menu .daily-lead { padding-right: 10px; gap: 6px; }
+  .menu .daily-lead em { font-size: 14px; }
+  .menu .xmas-lead { font-size: 13px; padding: 10px; gap: 6px; }
+  .menu .xmas-lead em { font-size: 11px; }
+  .menu .invite.login b { font-size: 11px; }
+  .result .result-actions .btn { padding: 10px 6px; }
+  .raid-tip, .raid-reward { padding: 10px; }
+  .expedition .ph-head h2 { font-size: 19px; }
+}
+@media (min-width: 520px) and (max-height: 500px) {
+  .menu { padding-block: max(8px, var(--sat)) max(8px, var(--sab)); gap: 7px; }
+  .menu:has(.acct) .title { margin-top: 0; }
+  .menu .logo, html:lang(en) .menu .logo { font-size: min(9vw, 13vh); }
+  .menu .acct { max-width: 21vw; font-size: 12px; }
+  .menu .menu-btns { display: grid; grid-template-columns: 1fr 1fr; width: min(640px, 100%); gap: 10px; }
+  .menu .menu-btns .row { grid-column: 1/-1; }
+  .menu .btn.xmas-lead { padding: 8px 12px; gap: 7px; }
+  .menu .menu-pair .btn { padding: 9px; font-size: 14px; }
+  .menu .menu-btns .story-lead .xmas-copy b { font-size: 16px; }
+  .menu .daily-lead { padding: 3px 10px; gap: 7px; }
+  .menu .daily-lead .pt { width: 42px; height: 42px; }
+  .menu .daily-lead em { font-size: 14px; }
+  .menu .foot .invite { max-width: min(510px, 100%); }
+  .expedition .panel { width: min(700px, 100%); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto; gap: 8px 12px; }
+  .expedition .ph-head { grid-column: 1/-1; margin-bottom: 0; }
+  .raid-map { grid-column: 1; grid-row: 2; padding: 7px 10px; }
+  .raid-map b { font-size: 21px; margin: 3px 0; }
+  .raid-map small, .raid-tip, .raid-reward small, .expedition .tomorrow { font-size: 12px; }
+  .raid-tip { grid-column: 1; grid-row: 3/5; padding: 0; }
+  .raid-tip .pt { width: 42px; height: 42px; }
+  .raid-reward { grid-column: 2; grid-row: 2; padding: 8px; align-self: stretch; font-size: 15px; }
+  .stamps { margin: 8px 0; font-size: 21px; gap: 8px; }
+  .expedition .raid-go { grid-column: 2; grid-row: 3; margin: 0; font-size: 16px; padding: 11px 8px; }
+  .expedition .tomorrow { grid-column: 2; grid-row: 4; margin: 0; }
+  .result .panel.narrow { width: min(680px, 100%); display: grid; grid-template-columns: 1fr 1fr; align-content: center; column-gap: 14px; }
+  .result .panel > * { grid-column: 1; }
+  .result .panel .result-actions { grid-column: 2; grid-row: 1 / span 7; flex-direction: column; justify-content: center; margin: 0; }
+  .result .panel .rsave { grid-column: 1/-1; }
+  .result .result-actions .btn { flex: none; font-size: 16px; padding: 9px; white-space: normal; }
+  .result .result-actions .btn:not(.big) { padding: 8px; font-size: 13px; }
+  .result .result-pair .btn { flex: 1; }
+  .result .rtitle { font-size: 26px; }
+  .result .stats, .result .newbest, .result .rextra { font-size: 12px; }
+}
+@media (max-height: 380px) {
+  .menu .menu-btns .xmas-lead em { display: none; }
+  .result .panel .rsave { padding: 6px; }
+  .result .result-actions kbd { display: none; }
 }
 /* shop card: buy right away (ui.shopCard) */
 .card .cbuy { pointer-events: auto; flex: none; align-self: center; padding: 10px 14px; font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
@@ -540,9 +666,63 @@ html.in-ad #ui, html.in-ad #ui * { pointer-events: none !important; }
 .is-touch .card .cdemo kbd { display: none; }
 /* portrait phones: the item slots sit above the wide card, so hints go above the slots */
 @media (max-width: 560px) {
-  .hud .hint { bottom: calc(max(12px, var(--sab)) + 92px + 66px); }
+  .hud .hint { bottom: calc(max(12px, var(--sab)) + 124px + 66px); }
 }
 
+/* Keep the wave text and the two input targets separate even at 320 CSS pixels. */
+.hud .hint { width: max-content; text-wrap: pretty; }
+.toast { max-width: min(90vw, 540px); white-space: normal; text-align: center; }
+.wave .cd:empty { display: none; }
+.wave .preview { min-width: 0; overflow: hidden; }
+.hud .wave { max-width: calc(100vw - 456px); }
+@media (max-width: 970px) {
+  .wave .preview { display: none; }
+  .hud .wave { max-width: none; padding: 5px 10px; gap: 6px; font-size: 13px; }
+}
+@media (max-width: 750px) {
+  .hud .wave .dchip { display: none; }
+  .hud .tc .btn.call { font-size: 14px; padding: 10px 12px; letter-spacing: 0; }
+  .hud .tc .btn.call kbd { display: none; }
+  .hud .tr { width: 104px; }
+  .hud .tr .minimap { display: none; }
+  .hud .hint { max-width: min(92vw, 422px); }
+  .hud .tl .pill { font-size: 16px; padding: 5px 7px; min-width: 78px; gap: 4px; }
+  .hud .tl .pill i { font-size: 21px; }
+  .hud .cbar span { font-size: 12px; text-align: center; }
+}
+@media (max-width: 560px) {
+  .hud:not(.has-shop) .hint { bottom: calc(max(10px, var(--sab)) + 122px); }
+  .hud .tr { gap: 5px; width: 92px; }
+  .hud .card:has(.cdemo:not(.hidden), .cbuy:not(.hidden)) .cstats { display: none; }
+  .hud .card .cdemo { padding: 6px; }
+  .hud .card .ctop { flex-wrap: wrap; gap: 3px 6px; }
+  .hud .tr .hud-b { width: 42px !important; height: 42px !important; }
+  .hud .tc .boss { max-width: calc(100vw - 195px); font-size: 12px; letter-spacing: 0; }
+  .hud .cbar { height: 28px; }
+  .hud .cbar span { line-height: 1.05; }
+  .hud .hint { padding: 9px 12px; font-size: 14px; }
+}
+@media (max-width: 370px) {
+  .hud .tl { left: 7px; }
+  .hud .card:has(.cdemo:not(.hidden), .cbuy:not(.hidden)) .cimg { display: none; }
+  .hud .tr { right: 7px; width: 82px; }
+  .hud .tr .hud-b { width: 38px !important; height: 38px !important; }
+  .hud .tl .pill { min-width: 66px; padding: 5px 6px; font-size: 14px; }
+  .hud .wave { padding: 6px; gap: 4px; font-size: 12px; letter-spacing: 0; }
+  .hud .tc .btn.call { padding: 10px 8px; font-size: 13px; }
+  .hud .ctop { gap: 5px; }
+  .hud .ctop b, .hud .ccost { font-size: 14px; }
+  .hud .card .cimg, .hud .card .cimg .pt { width: 42px; height: 42px; }
+  .hud .cstats { display: none; }
+  .hud .hint { font-size: 13px; padding: 7px 11px; }
+}
+@media (max-height: 480px) {
+  .hud .hint { max-width: min(76vw, 430px); }
+  .hud .tc .btn.call { font-size: 13px; padding: 7px 10px; }
+}
+@media (max-height: 360px) and (min-width: 520px) {
+  .menu .sign { display: none; }
+}
 /* level intro on short / narrow screens: compact cards so the title and cards fit without scrolling */
 @media (max-height: 520px) { .icards { gap: 6px; } .icard { width: 104px; padding: 4px 6px 6px; border-radius: 12px; gap: 2px; } .icard .pt { width: 40px; height: 40px; } .icard .ik { font-size: 9px; padding: 2px 8px; letter-spacing: .12em; } .icard b { font-size: 12px; } .icard small { display: none; } }
 @media (max-width: 560px) { .icard { width: calc(33% - 6px); max-width: 130px; } }

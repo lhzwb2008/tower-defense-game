@@ -38,13 +38,29 @@ export function nameError(s) {
 }
 
 // ---------------------------------------------------------------- progress
-export const emptyProgress = () => ({ unlocked: 1, stars: { easy: {}, normal: {}, hard: {} }, diff: DEFAULT_DIFF, diffRev: 0, perks: {}, perksRev: 0, seen: {} });
+export const emptyProgress = () => ({ unlocked: 1, stars: { easy: {}, normal: {}, hard: {} }, diff: DEFAULT_DIFF, diffRev: 0, perks: {}, perksRev: 0, seen: {}, daily: [] });
 const int = (v, lo, hi, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 const rev = (v) => int(v, 0, 1e9, 0);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export const diffStars = (p, d) => Object.values(p.stars[d] || {}).reduce((a, b) => a + b, 0);
-export const totalStars = (p) => DIFF_IDS.reduce((s, d) => s + diffStars(p, d), 0);
+// Deduplicate by local day, preferring more lives, then less elapsed time. Retaining 14
+// recent records is enough for all seven permanent rewards and keeps cloud uploads small.
+export const DAILY_DAYS = 7;
+export const dailyStars = (p) => p.daily?.length ? 1 + Math.min(DAILY_DAYS, p.daily.length) : 0;
+export function dailyRecords(rows) {
+  const best = new Map();
+  if (Array.isArray(rows)) for (const item of rows) {
+    if (!isObj(item)) continue;
+    const { day, lives, seconds } = item;
+    if (!Number.isInteger(day) || day < 1 || day > 365250 || !Number.isInteger(lives) || lives < 1 || lives > 12 ||
+      !Number.isInteger(seconds) || seconds < 1 || seconds > 1e7) continue;
+    const old = best.get(day);
+    if (!old || lives > old.lives || lives === old.lives && seconds < old.seconds) best.set(day, { day, lives, seconds });
+  }
+  return [...best.values()].sort((a, b) => b.day - a.day).slice(0, 14);
+}
+export const totalStars = (p) => DIFF_IDS.reduce((s, d) => s + diffStars(p, d), dailyStars(p));
 export function spentStars(perks) { let s = 0; for (const id in perks) for (let r = 0; r < perks[id]; r++) s += PERK_COST[r] || 0; return s; }
 // cleared levels or stars, i.e. something worth carrying into an account
 export const hasProgress = (p) => p.unlocked > 1 || totalStars(p) > 0;
@@ -78,6 +94,7 @@ export function sanitize(raw) {
       if (/^[\w:.-]{1,40}$/.test(k) && n > 0) p.seen[k] = n;
     }
   }
+  p.daily = dailyRecords(raw.daily);
   if (spentStars(p.perks) > totalStars(p)) p.perks = {}; // more perks than stars: corrupt or tampered, refund
   return p;
 }
@@ -97,6 +114,7 @@ export function merge(a, b) {
   a = sanitize(a); b = sanitize(b);
   const p = emptyProgress();
   p.unlocked = Math.max(a.unlocked, b.unlocked);
+  p.daily = dailyRecords([...a.daily, ...b.daily]);
   for (const d of DIFF_IDS) for (const s of [a.stars[d], b.stars[d]]) for (const k in s) p.stars[d][k] = Math.max(p.stars[d][k] || 0, s[k]);
   // ties (e.g. saves from before timestamps existed): more stars invested, then any fixed order
   const pk = cmp([a.perksRev, b.perksRev], [spentStars(a.perks), spentStars(b.perks)], [JSON.stringify(a.perks), JSON.stringify(b.perks)]) >= 0 ? a : b;

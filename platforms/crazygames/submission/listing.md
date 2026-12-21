@@ -9,37 +9,31 @@ Text for the Developer Portal. Everything players see is in English. The build t
 |---|---|
 | Title | Cloudhold |
 | Engine | HTML5 (custom JavaScript + three.js, one file, no external requests except the CrazyGames SDK) |
-| Orientation | Landscape |
+| Orientation | Portrait and landscape |
 | Devices | Desktop, tablet and mobile |
 | Categories | Tower Defense, Strategy |
 
 **Short description**
 
-Krampus stole Christmas. Stand still for 3 seconds and a tower bursts out of the snow. Win the presents back.
+Tap to build, save after each story wave and face a new island boss in Daily Defense.
 
 **Description**
 
-Krampus stole every Christmas present, and tonight it is already snowing.
+Help Tinker protect a castle on ten floating islands. Tap a glowing pad and watch him run over and raise a tower, or steer him yourself. Leap from one defense to the next, scoop up gold and repair towers before the next wave.
 
-In Cloudhold you don't click to build. You are the builder. Run Tinker to a glowing spot, stand still for 3 seconds, and a tower bursts out of the ground.
+Each cleared story wave gives you a checkpoint on this device. Spend stars on Builder Perks, choose new tower types as you explore, and stock up on meteors and freeze bombs. In December, defend the snowy village against Krampus or visit his Christmas workshop.
 
-All December, a new game starts on a snowy Christmas night. Gingerbread men and elves rush the castle, Krampus himself is the boss, and clearing the night opens the Christmas challenge: storm the workshop and win the presents back.
-
-Then ten floating islands, one new idea each level. Every tower type, then choosing your own tower, then a shop of meteors and freeze bombs. A boss in every level, 50 enemy types, elites, treasure chests, three difficulties and a story ending.
-
-Arrow, Cannon, Frost, Lightning, Ballista and Flame, plus a Gold Mine. Pick up the gold, upgrade a tower by standing beside it, and hold the castle.
-
-Can you get the presents back?
+Try Daily Defense for a shorter fight. A different boss guards the island each day. Survive three waves with a fixed loadout to earn perk stars and extra starting gold for new story runs that day. Your seven winning days can be spread out.
 
 **Controls**
 
-Desktop: WASD or arrow keys to move, or hold and drag the mouse. Enter or Space starts the wave. E buys in the shop, 1 2 3 use items, X demolishes (press twice), F changes speed, P or Esc pauses, M mutes, and the mouse wheel zooms.
+Click or tap the gold arrow or a glowing pad to build. Select a tower to upgrade or repair it. You can also walk to a pad and stand still for three seconds.
 
-Mobile: drag anywhere to move, pinch to zoom. Buttons along the top start the wave, change speed and pause.
+Desktop
+Move with WASD, the arrow keys or a mouse drag. Enter or Space starts a wave. E buys an item and 1, 2 and 3 use items. Press X twice to demolish a tower. F changes speed, P or Esc pauses and M mutes. Zoom with the mouse wheel.
 
-**How to play**
-
-In December you start on a snowy Christmas night. Stand still on a glowing spot for three seconds to build, stop the gingerbread men, and beat Krampus. Clearing that night opens the Christmas challenge. After it, each island adds one new idea: more towers, then choosing your tower, then the item shop.
+Mobile
+Drag to move, pinch to zoom and use the buttons at the top to call waves, change speed or pause.
 
 ## Covers and video
 
@@ -68,14 +62,26 @@ the Christmas challenge offered as soon as it is cleared. Swap back to the cover
 
 ## Update notes (Submit new version)
 
-Christmas update. In December the first level is a snowy Christmas night (gingerbread men, elves, Krampus as
-the boss), and clearing it opens the Christmas challenge straight away; the Christmas challenge builds each
-spot's own tower. New players start on Normal. One new thing per level: every tower type in level 2, choosing
-your tower from level 3 and the item shop from level 4, each with a short guide the first time.
+Cloudhold 1.1.0 adds tap-to-build navigation and a shorter first tutorial, local checkpoints at cleared story waves, a three-wave Daily Defense with rotating bosses and permanent perk rewards, and compact portrait and landscape layouts. No interstitial before the first play of a session. Existing saves remain compatible.
 
 ## Other portals
 
-Playgama uses the same description and how-to-play. GamePix caps both at 500 characters, so its release uses the shorter versions: the description ends at the ten islands, three difficulties and the story ending (469 characters), and the instructions lead with desktop and mobile controls, then the December Christmas night (474 characters).
+Playgama uses the same description and controls. GamePix uses the shorter versions below.
+
+**GamePix description**
+
+Guide Tinker between towers on ten floating islands. Tap a pad to run over and build, collect gold, then hurry back to repair the defenses. The story saves on this device after each wave you survive. In Daily Defense you get three waves, a fixed loadout and a different boss each day. Earn stars for Builder Perks and extra starting gold for today's new story runs. In December, you can also take on Krampus in his snowy workshop.
+
+**GamePix controls**
+
+Desktop
+Click a spot to build or a tower to upgrade. Move with WASD, arrow keys or a mouse drag. Enter or Space calls a wave. E buys items, 1–3 use them and X twice demolishes a tower. F changes speed, P pauses and M mutes.
+
+Mobile
+Tap the gold arrow or a glowing pad. Drag to steer and pinch to zoom. Use the top buttons to call a wave, speed up or pause.
+
+Tip
+Stand still for three seconds to build. Pick up the gold enemies drop and spend it before the next wave.
 
 ## Notes for the form
 

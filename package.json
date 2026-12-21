@@ -1,6 +1,6 @@
 {
   "name": "tower-defense-game",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "云屿守望 · Cloudhold：浮在云海上的单文件 Three.js 3D 塔防",
   "author": "wenbo",
   "license": "UNLICENSED",
@@ -8,6 +8,9 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "build:all": "npm run build && npm run build:crazygames && npm run build:gamepix && npm run build:playgama && npm run build:poki",
+    "check:return": "node tools/check-return.mjs",
+    "e2e:return": "node tools/e2e-return.mjs",
     "dev": "node build.mjs --dev",
     "build:poki": "node build.mjs --platform poki",
     "build:crazygames": "node build.mjs --platform crazygames",

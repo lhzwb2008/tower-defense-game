@@ -2,6 +2,8 @@
 import { ICON, AFFIX_ICON, BUFF_ICON, ITEM_ICON } from './icons.js';
 import { TOWERS, ENEMIES, TOWER_ORDER, BUILD_DWELL, REPAIR_DWELL, AFFIXES, BUFFS, ITEMS, SHOP, DEMOLISH } from '../core/defs.js';
 import { LEVELS, XMAS } from '../core/levels.js';
+import { dailyButton, dailyPanel, dailySummary, tomorrow } from './expedition.js';
+import { expedition, localDay } from '../core/daily.js';
 import { dress } from '../season.js';
 import { DIFFS, DIFF_ORDER, nextChallenge } from '../core/difficulty.js';
 import { nameProblem, hasProgress, NAME_MAX, DEFAULT_DIFF } from '../core/progress.js';
@@ -50,7 +52,11 @@ export class UI {
     const H = this.hudEl;
     H.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'call') this.app.callWave();
+      if (a === 'guide' && this.focusTarget) {
+        const spot = this.focusTarget;
+        this.app.game.walkTo(spot, this.sim.pads.includes(spot) ? spot : null);
+      }
+      else if (a === 'call') this.app.callWave();
       else if (a === 'speed') this.app.toggleSpeed();
       else if (a === 'pause') this.app.pause();
       else if (a === 'full') this.app.fullscreen();
@@ -107,11 +113,16 @@ export class UI {
   menu(save) {
     const el = h('div', 'scr menu');
     const next = Math.min(save.d.unlocked, LEVELS.length);
-    const total = save.totalStars();
-    const D = DIFFS[save.diff];
+    el.day = localDay();
+    el.refreshDay = () => this.menu(save);
+    const cp = save.runFor(), festival = save.runFor(XMAS.id);
+    const D = DIFFS[cp?.diff || save.diff];
     const chip = D.id !== DEFAULT_DIFF ? ` <i class="dchip d-${D.id}">${D.name}</i>` : '';
+    const title = cp ? t('run.resume', { n: cp.wave + 1 }) : (next > 1 ? t('menu.continue', { n: next }) : t('menu.start')) + chip;
+    const detail = cp ? t('run.hint', { id: cp.id, d: D.name, g: cp.gold, l: cp.lives }) : save.dailyBest(el.day) ? t('daily.gold') :
+      next > 1 ? LEVELS[next - 1].name + ' · ' + next + ' / ' + LEVELS.length : t('menu.playHint');
     const tip = `<span class="tip">${t('menu.tip', { s: BUILD_DWELL })}</span>`;
-    const inv = nextChallenge(save.d, LEVELS.length);
+    const inv = !cp && nextChallenge(save.d, LEVELS.length);
     // guests: a login card where the controls tip goes, ahead of the difficulty invitation
     // ("Not now" hides it until the next visit)
     const guest = this.app.cloud.available && !save.user && !this.loginLater;
@@ -123,10 +134,13 @@ export class UI {
         <div class="tagline">${t('tagline')}</div>
       </div>
       <div class="menu-btns">
-        <button class="btn big gold story-lead" data-a="play">${ICON.play}<span class="xmas-copy"><b>${save.d.unlocked > 1 ? t('menu.continue', { n: next }) : t('menu.start')}${chip}</b><small>${save.d.unlocked > 1 ? t('menu.storyHintCont', { n: Math.min(save.d.unlocked, LEVELS.length), m: LEVELS.length }) : t('menu.storyHint', { m: LEVELS.length })}</small></span></button>
-        <button class="btn big xmas-btn xmas-lead" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span class="xmas-copy"><b>${t('menu.xmas')}</b><small>${t('menu.xmasHint')}</small></span><em class="xmas-badge">${t('menu.xmasBadge')}</em></button>
-        <button class="btn" data-a="levels">${ICON.sword}<span>${t('menu.levels')}</span><em>${total} / ${LEVELS.length * 3 * DIFF_ORDER.length} ★</em></button>
-        <button class="btn" data-a="perks">${ICON.hammer}<span>${t('menu.perks')}</span>${save.freeStars() > 0 ? `<em class="dot">${t('menu.perksDot')}</em>` : ''}</button>
+        <button class="btn big gold story-lead" data-a="play">${ICON.play}<span class="xmas-copy"><b>${title}</b><small>${detail}</small></span></button>
+        ${dailyButton(this, save, el.day)}
+        <div class="menu-pair">
+          <button class="btn" data-a="levels" aria-label="${t('menu.levels')}">${ICON.sword}<span>${t('menu.levelShort')}</span><em>${save.storyStars()}★</em></button>
+          <button class="btn" data-a="perks" aria-label="${t('menu.perks')}">${ICON.hammer}<span>${t('menu.perkShort')}</span>${save.canBuy() ? `<em class="dot">${save.freeStars()}★</em>` : ''}</button>
+        </div>
+        <button class="btn xmas-btn xmas-lead" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span>${festival ? t('run.festival', { n: festival.wave + 1 }) : t('menu.xmas')}</span><em>${t('menu.xmasBadge')}</em></button>
         <div class="row">
           <button class="btn sq" data-a="settings" aria-label="${t('menu.settings')}">${ICON.gear}</button>
           <button class="btn sq" data-a="mute" aria-label="${this.app.soundOff() ? t('unmute') : t('mute')}">${this.app.soundOff() ? ICON.muted : ICON.sound}</button>
@@ -138,9 +152,10 @@ export class UI {
       ${this.app.cloud.available ? `<button class="acct${save.user ? '' : ' guest'}" data-a="account"><i>${ICON.user}</i><span>${save.user ? esc(save.user.name) : t('acct.login')}</span><b class="sync s-${this.app.cloud.state}" data-sync></b></button>` : ''}`;
     el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'play') this.app.play(next);
+      if (a === 'play') cp ? this.app.continueRun(cp) : this.app.play(next);
+      else if (a === 'daily') dailyPanel(this, save);
       else if (a === 'levels') this.levels(save);
-      else if (a === 'xmas') this.app.play(XMAS.id);
+      else if (a === 'xmas') festival ? this.app.continueRun(festival) : this.app.play(XMAS.id);
       else if (a === 'perks') this.perks(save);
       else if (a === 'settings') this.settings(save, () => this.menu(save));
       else if (a === 'full') this.app.fullscreen();
@@ -155,6 +170,7 @@ export class UI {
         this.toast(t('invite.toast'));
       }
     });
+    el.keys = { Enter: () => el.querySelector('[data-a=play]').click() };
     this.show(el);
   }
   // the menu's invitation to the next difficulty (see nextChallenge). It takes the place of the controls tip,
@@ -227,6 +243,7 @@ export class UI {
     el.innerHTML = `<div class="panel wide">
       <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('help.title')}</h2></div>
       <div class="help">
+        <div class="hrow"><b>★</b><p>${t('run.explain')} ${t('daily.help')}</p></div>
         ${[1, 2, 3, 4, 5, 6].map((i) => `<div class="hrow"><b>${i}</b><p>${t('help.' + i, { b: BUILD_DWELL, r: REPAIR_DWELL })}</p></div>`).join('\n        ')}
       </div></div>`;
     el.addEventListener('click', (e) => { if (e.target.closest('[data-a=back]')) back(); });
@@ -258,7 +275,7 @@ export class UI {
       el.innerHTML = `<div class="panel wide lv-panel">
         <div class="ph-head"><button class="btn sq ghost" data-a="back">${ICON.back}</button><h2>${t('levels.title')}</h2>
           <div class="seg dseg">${tabs}</div>
-          <span class="pill">${ICON.star}${save.totalStars()} / ${LEVELS.length * 3 * DIFF_ORDER.length}</span></div>
+          <span class="pill">${ICON.star}${save.storyStars()} / ${LEVELS.length * 3 * DIFF_ORDER.length}</span></div>
         <div class="ddesc d-${diff}"><b>${D.name}</b>${D.desc}</div>
         <div class="lvgrid">${cards}</div></div>`;
     };
@@ -274,7 +291,7 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- perks
-  perks(save) {
+  perks(save, back = () => this.menu(save)) {
     const el = h('div', 'scr panel-scr');
     const render = () => {
       el.innerHTML = `<div class="panel">
@@ -290,11 +307,12 @@ export class UI {
     };
     render();
     el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-a=back]')) return this.menu(save);
+      if (e.target.closest('[data-a=back]')) return back();
       if (e.target.closest('[data-a=reset]')) { save.resetPerks(); render(); return; }
       const b = e.target.closest('[data-p]');
       if (b && save.buyPerk(b.dataset.p)) { this.app.sound('upgrade'); render(); }
     });
+    el.keys = { Escape: back };
     this.show(el);
   }
 
@@ -348,9 +366,12 @@ export class UI {
 
   // ---------------------------------------------------------------- pause / results
   pause(save) {
+    const L = this.app.game.L;
+    const cp = !L.daily && save.runFor(L.id, this.app.levelDiff);
     const el = h('div', 'scr panel-scr dim');
     el.innerHTML = `<div class="panel narrow">
       <h2 class="center">${t('pause.title')}</h2>
+      <div class="tomorrow">${L.daily ? t('daily.title') : cp ? t(save.stored === false ? 'run.memory' : 'run.inPause', { n: cp.wave }) : t('run.explain')}</div>
       <div class="col">
         <button class="btn big gold" data-a="resume">${ICON.play}<span>${t('pause.resume')}</span></button>
         <button class="btn" data-a="restart">${ICON.retry}<span>${t('pause.restart')}</span></button>
@@ -373,19 +394,30 @@ export class UI {
     const el = h('div', `scr panel-scr dim result ${r.win ? 'win' : 'lose'}`);
     const L = r.level;
     const D = L.diff || DIFFS[DEFAULT_DIFF];
+    const save = this.app.save, day = localDay();
+    const cp = !r.win && !L.daily && save.runFor(L.id, D.id);
     const hasNext = r.win && L.id < LEVELS.length && !L.special;
-    // the tutorial dressed for December leads straight into the Christmas challenge
-    const xmas = r.win && L.tutorial && !!L.skin;
+    const story = save.runFor(), wonToday = save.dailyBest(day);
     const extra = D.id !== 'easy' ? `<div class="rextra"><span>${ICON.wrench} ${t('res.repairs', { n: r.stats.repairs })}</span><span>${ICON.chest} ${t('res.chests', { n: r.stats.chests })}</span></div>` : '';
-    const go = { next: () => this.app.play(L.id + 1, D.id), xmas: () => this.app.play(XMAS.id, D.id), restart: () => this.app.restart(), quit: () => this.app.quit() };
-    // keyboard: Enter takes the main button, R plays again, Esc goes to the menu. The key badges show on computers only.
-    const main = xmas ? 'xmas' : hasNext ? 'next' : r.win ? 'quit' : 'restart';
-    const kb = (a) => (a === main ? '<kbd>Enter</kbd>' : a === 'restart' ? '<kbd>R</kbd>' : a === 'quit' ? '<kbd>Esc</kbd>' : '');
+    const go = {
+      next: () => this.app.play(L.id + 1, D.id),
+      xmas: () => this.app.play(XMAS.id, D.id),
+      retry: () => this.app.continueRun(cp),
+      restart: () => this.app.restart(), quit: () => this.app.quit(),
+      story: () => story ? this.app.continueRun(story) : this.app.play(save.d.unlocked),
+      perks: () => this.perks(save, () => this.result(r)),
+      daily: () => dailyPanel(this, save, () => this.result(r)),
+    };
+    const main = cp ? 'retry' : !r.win ? 'restart' : hasNext ? 'next' : L.daily ? 'story' : 'quit';
+    const action = (a, icon, text, cls = '') => {
+      const key = a === main ? 'Enter' : a === 'restart' ? 'R' : a === 'quit' ? 'Esc' : '';
+      return `<button class="btn ${a === main ? 'big gold' : cls}" data-a="${a}">${ICON[icon]}<span>${text}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+    };
     el.keys = { Enter: go[main], KeyR: go.restart, Escape: go.quit };
     el.innerHTML = `<div class="panel narrow">
-      <div class="rtitle">${r.win ? t('res.win') : t('res.lose')}</div>
-      <div class="rsub">${L.special ? '' : L.id + ' · '}${L.name} <i class="dchip d-${D.id}">${D.name}</i></div>
-      ${r.win ? `<div class="bigstars">${[0, 1, 2].map((i) => `<i class="bs" style="--d:${0.35 + i * 0.28}s">${ICON.star}</i>`).join('')}</div>` : `<div class="tipbox">${r.tip}</div>`}
+      <div class="rtitle">${r.win ? t(L.daily ? 'daily.won' : 'res.win') : t('res.lose')}</div>
+      <div class="rsub">${L.special ? '' : L.id + ' · '}${L.name} <i class="dchip d-${D.id}">${L.daily ? t('daily.title') : D.name}</i></div>
+      ${r.win && L.daily ? dailySummary(r.award, L.daily.day) : r.win ? `<div class="bigstars">${[0, 1, 2].map((i) => `<i class="bs" style="--d:${0.35 + i * 0.28}s">${ICON.star}</i>`).join('')}</div>` : `<div class="tipbox">${r.tip}</div>`}
       <div class="stats">
         <div><b>${r.stats.kills}</b><span>${t('res.kills')}</span></div>
         <div><b>${r.stats.gold}</b><span>${t('res.gold')}</span></div>
@@ -393,18 +425,25 @@ export class UI {
         <div><b>${r.time}</b><span>${t('res.time')}</span></div>
       </div>
       ${extra}
-      ${r.win && r.newBest ? `<div class="newbest">${t('res.newBest')}</div>` : ''}
+      ${r.win && !L.daily && r.newBest ? `<div class="newbest">${t('res.newBest')}</div>` : ''}
       ${r.win && r.nextDiff ? `<div class="newbest">${t('res.nudge', { d: DIFFS[r.nextDiff].name })}</div>` : ''}
+      <div class="col result-actions">
+        ${hasNext ? action('next', 'next', t('res.next')) : ''}
+        ${main === 'story' ? action('story', 'play', story ? t('run.resume', { n: story.wave + 1 }) : t('daily.story')) : ''}
+        ${cp ? action('retry', 'retry', t('run.offer', { n: cp.wave + 1 })) : ''}
+        ${main === 'restart' ? action('restart', 'retry', t('res.retry')) : ''}
+        ${r.win && save.canBuy() ? action('perks', 'hammer', t('menu.perkBuy', { n: save.freeStars() }), 'perk-cta') : ''}
+        ${!L.daily && r.win ? action('daily', 'star', wonToday ? tomorrow(day) : t('daily.title') + ' · ' + t('daily.3', { boss: ENEMIES[expedition(day).boss].name }), 'day-cta') : ''}
+        ${r.win && L.tutorial && L.skin ? action('xmas', 'snow', t('menu.xmas'), 'xmas-btn') : ''}
+        <div class="result-pair">
+          ${main !== 'restart' ? action('restart', 'retry', t(cp ? 'run.fresh' : 'res.replay'), 'ghost') : ''}
+          ${action('quit', 'home', t('res.menu'), 'ghost')}
+        </div>
+      </div>
       ${this.app.cloud.available && !this.app.save.user ? `<div class="rsave"><b>${ICON.user}${t('res.saveTitle')}</b><small>${t('res.saveSub')}</small>
         <form class="uform"><input type="text" maxlength="${NAME_MAX * 2}" placeholder="${t('acct.placeholder')}" value="${esc(this.app.save.lastName)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${t('acct.placeholder')}">
         <button class="btn sm gold" type="submit">${t('res.saveBtn')}</button></form><div class="uerr"></div></div>` : ''}
-      ${xmas ? `<div class="xinvite"><i class="xm-i">${ICON.snow}</i><span><b>${t('res.xmasTitle')}</b><small>${t('res.xmasSub')}</small></span></div>` : ''}
-      <div class="col">
-        ${xmas ? `<button class="btn big xmas-btn" data-a="xmas"><i class="xm-i">${ICON.snow}</i><span>${t('menu.xmas')}</span>${kb('xmas')}</button>` : ''}
-        ${hasNext ? `<button class="btn${xmas ? '' : ' big gold'}" data-a="next">${ICON.next}<span>${t('res.next')}</span>${kb('next')}</button>` : ''}
-        ${!r.win ? `<button class="btn big gold" data-a="restart">${ICON.retry}<span>${t('res.retry')}</span>${kb('restart')}</button>` : `<button class="btn" data-a="restart">${ICON.retry}<span>${t('res.replay')}</span>${kb('restart')}</button>`}
-        <button class="btn ghost" data-a="quit">${ICON.home}<span>${t('res.menu')}</span>${kb('quit')}</button>
-      </div></div>`;
+      </div>`;
     if (r.win) setTimeout(() => el.querySelectorAll('.bs').forEach((s, i) => { if (i < r.stars) { s.classList.add('on'); setTimeout(() => this.app.sound('coin', { rate: 1 + i * 0.2 }), 350 + i * 280); } }), 10);
     el.addEventListener('click', (e) => { const a = e.target.closest('[data-a]')?.dataset.a; if (go[a]) go[a](); });
     // guest: save right here (progress made so far, including this level, goes into the account)
@@ -449,7 +488,7 @@ export class UI {
     };
     this.introSkip = close; // Enter, see key()
     el.addEventListener('pointerdown', close);
-    setTimeout(close, cards ? 6500 : 3000);
+    setTimeout(close, L.tutorial ? 1250 : cards ? 6500 : 3000);
     return close;
   }
 
@@ -550,7 +589,7 @@ export class UI {
         <button class="btn cdemo hidden" data-a="demolish" data-r="cdemo"><span data-r="cdemoTxt"></span><kbd>X</kbd></button>
       </div>
       <div class="hint hidden" data-r="hint"><i>${ICON.hand}</i><span data-r="hintTxt"></span></div>
-      <div class="marker hidden" data-r="marker">${ICON.arrowDown}</div>
+      <button type="button" class="marker hidden" data-r="marker" data-a="guide" aria-label="${t('tut.go')}">${ICON.arrowDown}</button>
       <div class="tags" data-r="tags"></div>
       <div class="items hidden" data-r="items">${Array.from({ length: SHOP.slots }, (_, i) => `<button class="islot empty" data-a="item" data-i="${i}"><i></i><kbd>${i + 1}</kbd></button>`).join('')}</div>
       <div class="keys">${t('hud.keys')}</div>`;
@@ -600,6 +639,7 @@ export class UI {
 
   setupLevel(sim) {
     this.sim = sim;
+    this.hudEl.classList.toggle('has-shop', !!sim.shop);
     const tg = this.r.tags;
     tg.innerHTML = '';
     this.tags.clear();
@@ -633,7 +673,8 @@ export class UI {
     const D = sim.D;
     const chip = this.r.dchip;
     chip.className = `dchip d-${D.id} ${D.id === DEFAULT_DIFF ? 'hidden' : ''}`;
-    chip.textContent = D.name || '';
+    if (sim.L.daily) chip.classList.remove('hidden');
+    chip.textContent = sim.L.daily ? t('daily.title') : D.name || '';
     this.r.buffs.innerHTML = '';
   }
 
@@ -858,15 +899,25 @@ export class UI {
     if (this.cache._hint !== text) { this.cache._hint = text; this.r.hint.classList.toggle('hidden', !on); if (on) this.r.hintTxt.innerHTML = text; }
   }
   // tutorial arrow above a spot; when the spot is off screen it sits on the screen edge, pointing at it
-  marker(x, y, on) {
+  marker(x, y, on, target = null) {
+    this.focusTarget = on ? target : null;
     const m = this.r.marker;
     if (this.cache._mk !== on) { this.cache._mk = on; m.classList.toggle('hidden', !on); }
     if (!on) return;
     const W = innerWidth, H = innerHeight;
     // the arrow is drawn ~60px above the point; keep it clear of the top HUD and the hint bubble
-    const x0 = 34, x1 = W - 34, y0 = 120, y1 = H - 150;
-    const inside = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const x0 = 34, x1 = W - 34, y0 = Math.min(120, H * .37);
+    const y1 = Math.max(y0 + 8, H - (W <= 560 ? 244 : H <= 480 ? 158 : 188));
+    // A central spot on a short phone may project immediately below the Start
+    // button. In that case put the clickable arrow beside the pad, pointing in.
+    const beside = H <= 500 && Math.abs(x - W / 2) < 124 && y >= 68 && y < 153;
+    const inside = !beside && x >= x0 && x <= x1 && y >= y0 && y <= y1;
     if (this.cache._mkEdge !== !inside) { this.cache._mkEdge = !inside; m.classList.toggle('edge', !inside); }
+    if (beside) {
+      const side = x < W / 2 ? 1 : -1;
+      m.style.transform = `translate3d(${(x + side * 64).toFixed(1)}px, ${Math.max(118, y + 24).toFixed(1)}px, 0) rotate(${side * 90}deg)`;
+      return;
+    }
     if (inside) { m.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; return; }
     // from the screen centre toward the spot, stopped at the safe rectangle
     const cx = W / 2, cy = (y0 + y1) / 2, dx = x - cx, dy = y - cy;

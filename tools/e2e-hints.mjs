@@ -67,7 +67,7 @@ try {
   check('Enter skips the intro', await A.evaluate(() => __app.game.state === 'play' && !document.querySelector('.intro:not(.out)')));
   await end(A, true);
   check('win shows the result screen', await resultShown(A));
-  check('win: Enter on next level, R on replay, Esc on menu', JSON.stringify(await buttons(A)) === '[["next","Enter"],["restart","R"],["quit","Esc"]]', JSON.stringify(await buttons(A)));
+  check('win: Enter on next level, R on replay, Esc on menu', JSON.stringify(await buttons(A)) === '[["next","Enter"],["perks",null],["daily",null],["restart","R"],["quit","Esc"]]', JSON.stringify(await buttons(A)));
   await sleep(1200); // stars
   await A.screenshot({ path: 'shots/result_keys_desktop.png' });
   await A.keyboard.press('Enter');
@@ -96,7 +96,7 @@ try {
   check('Esc goes back to the menu', a3.menu && !a3.paused && a3.demo, JSON.stringify(a3));
   await A.keyboard.press('Enter');
   await sleep(500);
-  check('Enter does nothing on the menu', await A.evaluate(() => !!document.querySelector('.menu:not(.out)') && __app.game.demo));
+  check('Enter continues the story from the menu', await A.evaluate(() => !__app.game.demo && __app.levelId === 3 && __app.game.sim.wave === 0));
   await done(A);
 
   // ------------------------------------------------ last level: Enter goes to the menu
@@ -106,7 +106,7 @@ try {
   await Z.waitForFunction(() => __app.game.ending, { timeout: 8000 }).catch(() => {});
   await Z.keyboard.press('Enter'); await sleep(300); await Z.keyboard.press('Enter');
   await resultShown(Z);
-  check('last level: Enter on menu', JSON.stringify(await buttons(Z)) === '[["restart","R"],["quit","Enter"]]', JSON.stringify(await buttons(Z)));
+  check('last level: Enter on menu', JSON.stringify(await buttons(Z)) === '[["perks",null],["daily",null],["restart","R"],["quit","Enter"]]', JSON.stringify(await buttons(Z)));
   await Z.keyboard.press('Enter');
   await sleep(600);
   check('last level: Enter returns to the menu', await Z.evaluate(() => !!document.querySelector('.menu:not(.out)')));

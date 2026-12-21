@@ -342,7 +342,9 @@ export class Sim {
     if (b.shopLock && b.shopLock !== sc) b.shopLock = null;
     b.shopAct = sc ? this.shopAction(sc) : null;
     // repairs are free, so the step-off lock (which guards against accidental spending) does not apply
-    b.act = pad && (pad !== b.lock || (pad.tower && pad.tower.broken)) ? this.padAction(pad) : null;
+    const route = this.walkTarget;
+    const intended = !route || (route.pad === pad && (pad?.tower || (cell || pad) === route.target));
+    b.act = intended && pad && (pad !== b.lock || (pad.tower && pad.tower.broken)) ? this.padAction(pad) : null;
     if (b.act && b.lastKind && b.lastKind !== b.act.kind) b.dwell = 0;
     b.lastKind = b.act ? b.act.kind : null;
     b.blocked = false;

@@ -14,6 +14,7 @@ import { Game } from './game.js';
 import { LEVELS, levelById } from './core/levels.js';
 import { applyDifficulty, DIFFS } from './core/difficulty.js';
 import { modelViewer } from './viewer.js';
+import { dailyLevel, localDay } from './core/daily.js';
 import { hasProgress } from './core/progress.js';
 import { platform } from './platform.js';
 import { t, setLang, pickLang } from './i18n.js';
@@ -80,6 +81,7 @@ class App {
     await step(t('boot.3'), 0.55);
     this.input = new Input(document.getElementById('view'), ui.stick);
     this.input.onAny = () => this.audio.unlock();
+    this.input.onTap = (x, y) => this.game?.tap(x, y);
     window.addEventListener('pointerdown', () => this.audio.unlock(), { capture: true });
     // a portal that knows the device (CrazyGames) keeps keyboard hints on touchscreen laptops
     const device = this.portalDevice;
@@ -119,7 +121,7 @@ class App {
     await Promise.race([synced, new Promise((r) => setTimeout(r, 1500))]);
     if (params.get('view') === 'models') { this.viewer = modelViewer(this.gfx, this.rig); }
     else if (params.get('level')) this.startLevel(+params.get('level'));
-    else if (platform.features.quickStart && !hasProgress(this.save.d)) this.startLevel(1); // first visit: straight into play
+    else if (platform.features.quickStart && !hasProgress(this.save.d) && !this.save.runFor()) this.startLevel(1); // first visit: straight into play
     else this.menu();
     await step(t('boot.5'), 1);
     this.last = performance.now();
@@ -147,18 +149,19 @@ class App {
     this.ui.menu(this.save);
     this.audio.music(this.season === 'xmas' ? 'xmasCalm' : 'calm');
   }
-  startLevel(id, diff) {
+  startLevel(id, diff, options = {}) {
     const L0 = dress(levelById(id), this.season);
     if (!L0) return this.menu();
     diff = DIFFS[diff] ? diff : DIFFS[params.get('diff')] ? params.get('diff') : this.save.diff;
-    const L = applyDifficulty(L0, diff);
+    const L = options.daily ? dailyLevel(options.daily.day) : applyDifficulty(L0, diff);
+    if (!L.special && !options.checkpoint && this.save.dailyBest(localDay())) L.gold += 20;
     this.ui.hide();
     this.clearGame();
     this.sawInput = false;
     this.input.enabled = false;
-    this.input.release();
+    this.input.reset();
     this.applyGrade(L.theme);
-    this.game = new Game(this, L, { bot: params.get('bot') ? (params.get('bot') === 'casual' ? 'casual' : 'good') : null });
+    this.game = new Game(this, L, { ...options, bot: params.get('bot') ? (params.get('bot') === 'casual' ? 'casual' : 'good') : null });
     this.levelId = id;
     this.levelDiff = diff;
     if (params.get('speed')) this.game.speed = +params.get('speed');
@@ -167,12 +170,19 @@ class App {
     if (params.get('skipIntro')) { this.game.closeIntro && this.game.closeIntro(); this.game.closeIntro = null; this.game.endIntro(); }
   }
   // start a level the player asked for (menu, level select, next / retry). Portals may show an ad first.
-  play(id, diff) {
-    if (!platform.features.ads) { this.startLevel(id, diff); return; }
+  play(id, diff, options = {}) {
     if (this.inBreak) return;
-    this.adBreak().then(() => { if (!this.inBreak) this.startLevel(id, diff); });
+    if (!platform.features.ads || !this.hadPlay) { this.startLevel(id, diff, options); return; }
+    this.adBreak().then(() => { if (!this.inBreak) this.startLevel(id, diff, options); });
   }
-  restart() { this.play(this.levelId || this.game?.L.id || 1, this.levelDiff); }
+  playDaily(daily) { this.play(daily.level, 'easy', { daily }); }
+  continueRun(cp) {
+    if (cp) this.play(cp.id, cp.diff, { checkpoint: cp });
+  }
+  restart() {
+    if (this.game?.L.daily) return this.playDaily(this.game.L.daily);
+    this.play(this.levelId || this.game?.L.id || 1, this.levelDiff);
+  }
   quit() { this.menu(); }
   callWave() { if (this.game && !this.game.demo) this.game.callWave(); }
   toggleSpeed() { if (this.game && !this.game.demo) this.game.toggleSpeed(); }
@@ -183,7 +193,7 @@ class App {
     if (this.inBreak || !this.game || this.game.demo || this.game.over || this.game.state !== 'play') return;
     this.paused = this.game.paused = true;
     this.input.enabled = false;
-    this.input.release();
+    this.input.reset();
     this.ui.pause(this.save);
   }
   resume() {
@@ -194,7 +204,7 @@ class App {
       this.input.enabled = true;
     };
     this.ui.hide();
-    if (platform.features.ads && platform.features.adOnResume !== false) this.adBreak().then(go); else go();
+    if (this.hadPlay && platform.features.ads && platform.features.adOnResume !== false) this.adBreak().then(go); else go();
   }
   togglePause() { if (this.inBreak) return; if (this.paused) this.resume(); else this.pause(); }
 
@@ -204,11 +214,11 @@ class App {
   // screen since the level started. Only changes are reported, so start/stop never repeat.
   trackPlay() {
     const g = this.game;
-    const on = !!(g && !g.demo && g.state === 'play' && !this.paused && !g.over && !this.inBreak && this.sawInput
+    const on = !!(g && !g.demo && !g.waiting && g.state === 'play' && !this.paused && !g.over && !this.inBreak && this.sawInput
       && (platform.features.pauseOnHide === false || !document.hidden));
     if (on === !!this.playing) return;
     this.playing = on;
-    if (on) platform.gameplayStart(); else platform.gameplayStop();
+    if (on) { this.hadPlay = true; platform.gameplayStart(); } else platform.gameplayStop();
   }
   // a natural break: the platform may show an ad. Audio is muted and input frozen while it runs.
   async adBreak() {
@@ -221,7 +231,7 @@ class App {
     this.trackPlay();
     const inputWas = this.input.enabled;
     this.input.enabled = false;
-    this.input.release();
+    this.input.reset();
     try {
       // onAd runs only once an ad actually starts; a miss (cooldown, Basic Launch) must not mute
       await platform.commercialBreak(() => { this.adMuted = true; this.applyMute(); });
@@ -325,6 +335,7 @@ class App {
     g.track(dt * 1000);
     this.autoTier(dt);
     this.trackPlay();
+    if (this.ui.screen?.refreshDay && !(window.__frames % 40) && this.ui.screen.day !== localDay()) this.ui.screen.refreshDay();
     window.__frames = (window.__frames || 0) + 1;
   }
 

@@ -27,6 +27,9 @@ window.CrazyGames = { SDK: {
     __cg.push('requestAd:' + type);
     if (q.get('ads') === 'off') { cb.adError({ code: 'adsDisabled', message: 'basic launch' }); return; }
     cb.adStarted();
+    // Sample inside the simulated ad, so time spent waiting for a busy test browser
+    // cannot turn the post-ad state into the "during" observation.
+    setTimeout(() => { window.__duringAd = { paused: __app.paused, muted: __app.audio.muted, inBreak: __app.inBreak }; }, 125);
     window.__adMuted = !!(window.__app && __app.audio.muted);
     window.__adInput = !!(window.__app && __app.input.enabled);
     window.__adPaused = !!(window.__app && __app.paused);
@@ -139,8 +142,8 @@ ev = await events(A.page);
 check('level end fires gameplayStop', ev[ev.length - 1] === 'gameplayStop', JSON.stringify(ev.slice(-3)));
 const n0 = ev.length;
 await A.page.click('.scr.result.in [data-a=next]');
-await sleep(150);
-const during = await A.page.evaluate(() => ({ paused: __app.paused, muted: __app.audio.muted, inBreak: __app.inBreak }));
+await A.page.waitForFunction(() => !!window.__duringAd);
+const during = await A.page.evaluate(() => window.__duringAd);
 await sleep(700);
 const after = await A.page.evaluate(() => ({
   paused: __app.paused, muted: __app.audio.muted, adMuted: window.__adMuted, adInput: window.__adInput,
@@ -210,7 +213,7 @@ const dbg = await D.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.
 check('debug URL switches are ignored', dbg.level === 1 && dbg.demo && dbg.speed === 1 && !dbg.viewer, JSON.stringify(dbg));
 await D.page.browserContext().close();
 
-// ---------------------------------------------------------------- a returning player lands on the menu, and Play goes through an ad
+// ---------------------------------------------------------------- a returning player lands on the menu, and Play starts immediately
 const C = await open();
 await C.page.evaluate(() => localStorage.setItem('builders-stand.v1', JSON.stringify({ unlocked: 3, stars: { easy: { 1: 3, 2: 2 } } })));
 await C.page.reload({ waitUntil: 'load' });
@@ -222,7 +225,7 @@ const n1 = (await events(C.page)).length;
 await C.page.click('[data-a=play]');
 await sleep(900);
 const fromMenu = await C.page.evaluate(() => ({ ev: __cg.slice(), level: __app.game?.L.id, demo: __app.game?.demo }));
-check('menu -> play goes through a midgame ad', fromMenu.ev.slice(n1).join() === 'requestAd:midgame,adFinished' && fromMenu.level === 3 && !fromMenu.demo, JSON.stringify(fromMenu));
+check('no ad before the first real gameplay of a new session', fromMenu.ev.slice(n1).length === 0 && fromMenu.level === 3 && !fromMenu.demo, JSON.stringify(fromMenu));
 await C.page.browserContext().close();
 
 // ---------------------------------------------------------------- an ad blocker removes the SDK

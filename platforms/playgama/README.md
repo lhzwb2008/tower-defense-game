@@ -26,12 +26,12 @@ npm run e2e:playgama
 | 存档 | 启动时 `storage.get`，变更后 `storage.set`。游戏代码仍调用 localStorage，这两个键被转到 Bridge | 审核要求不要把进度只存在 localStorage |
 | 云登录 | 关闭 | 不使用自己的账号服务器 |
 | 全屏按钮 | 隐藏 | 页面自带全屏 |
-| 首次打开 | 欢迎主页，圣诞挑战标成限时活动，主线故事仍是第一个大按钮 | 先看开机和选关，再发 `game_ready` |
+| 首次打开 | 主菜单首先提供主线续玩、每日守岛，另有圣诞挑战 | 先看开机和选关，再发 `game_ready` |
 | 语言 | `platform.language` | 按平台语言 |
 | 设备 | `device.type` | 桌面不要因为触摸屏就改成手机提示 |
 | 静音 | 启动时看 `isAudioEnabled`，之后跟 `AUDIO_STATE_CHANGED` | 平台静音不能被游戏里的按钮打开 |
 | 暂停 | 跟 `PAUSE_STATE_CHANGED`，切到别的标签页不再自己暂停 | 平台会通知失焦和广告 |
-| 广告 | 开始、下一关、重试时 `showInterstitial('level_completed')` | 间隔由 Bridge 控制，太密的调用会被跳过 |
+| 广告 | 本次访问实际玩过后，在下一关或重试时调用 `showInterstitial('level_completed')` | 间隔由 Bridge 控制，太密的调用会被跳过 |
 
 Bridge 没加载，或者这次广告被跳过（`failed`）时，游戏直接继续。
 
