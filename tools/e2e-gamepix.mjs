@@ -8,7 +8,7 @@ const FILE = 'file://' + path.resolve('platforms/gamepix/dist/index.html');
 const SDK_URL = 'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js';
 const FAKE_SDK = `window.__gp = [];
 const q = new URLSearchParams(location.search);
-const listeners = {};
+const listeners = window.__gpListeners = {};
 window.GamePix = {
   lang() { return q.get('locale') || 'en'; },
   lifecycle: {
@@ -77,6 +77,7 @@ const boot = await A.page.evaluate(() => ({
 }));
 check('SDK locale, welcome menu, no cloud or fullscreen', boot.lang === 'en' && boot.title === 'Cloudhold' && boot.menu && boot.demo === true && /Christmas Challenge/.test(boot.xmas) && /Live event/.test(boot.xmas) && !boot.acct && !boot.cloud && boot.fullVisible === 0, JSON.stringify(boot));
 check('pause and resume are registered, loaded fired, gameStart has not', boot.ev.includes('on:pause') && boot.ev.includes('on:resume') && boot.ev.includes('loaded') && !boot.ev.includes('gameStart'), JSON.stringify(boot.ev));
+check('load progress reaches 100 once, then loaded', boot.ev.filter(e => e.startsWith('loading:') || e === 'loaded').join() === 'loading:0,loading:10,loading:30,loading:55,loading:75,loading:100,loaded');
 check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.external));
 await A.page.click('[data-a=play]');
 await sleep(900);
@@ -84,6 +85,21 @@ await A.page.mouse.click(640, 400);
 await sleep(500);
 const started = await A.page.evaluate(() => __gp.filter((e) => e === 'gameStart').length);
 check('gameStart once the player acts', started === 1, String(started));
+const soundTest = await A.page.evaluate(() => {
+  const fire = name => window.__gpListeners[name].forEach(f => f());
+  const history = [];
+  const sample = () => history.push([__app.audio.muted, !!__app.paused, __app.muted]);
+  GamePix.soundOff(); fire('soundOff'); __app.toggleMute(); sample();
+  fire('pause'); fire('soundOn'); sample();
+  fire('soundOff'); fire('resume'); sample();
+  GamePix.soundOn(); sample();
+  __app.toggleMute(); GamePix.soundOff(); GamePix.soundOn(); sample();
+  __app.toggleMute();
+  return { history, starts: __gp.filter(e => e === 'gameStart').length };
+});
+const expected = [[true,false,false],[true,true,false],[true,false,false],[false,false,false],[true,false,true]];
+check('portal sound commands respect pause and saved mute', JSON.stringify(soundTest.history) === JSON.stringify(expected), JSON.stringify(soundTest));
+check('one start across pause and resume', soundTest.starts === 1);
 check('no page errors', A.errs.length === 0, JSON.stringify(A.errs.slice(0, 5)));
 await A.page.browserContext().close();
 

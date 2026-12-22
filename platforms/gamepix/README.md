@@ -16,6 +16,7 @@ platforms/gamepix/
 ```sh
 npm run build:gamepix
 npm run e2e:gamepix
+npm run e2e:gamepix:archive -- /path/to/downloaded-build.zip  # 可选，使用官方 SDK 实测每日守岛开局
 ```
 
 ## 和原版的区别
@@ -27,11 +28,14 @@ npm run e2e:gamepix
 | 首次打开 | 主菜单首先提供主线续玩、每日守岛，另有圣诞挑战 | 先看开机和选关，玩家自己点进去 |
 | 语言 | `GamePix.lang()`，没有就用英语 | 按播放器选择的语言 |
 | 加载 | `loading` / `loaded` / `gameStart` | 手动生命周期，统计才准 |
-| 暂停 | `pause` 强制静音并暂停，`resume` 恢复 | 广告和播放器界面都会发这两个事件 |
+| 声音和暂停 | `pause` 和 `soundOff` 各自保持静音。收到恢复通知后仍遵守玩家设置 | 广告、播放器暂停和独立声音开关都可用 |
 | 广告 | 本次访问实际玩过后，在下一关或重试时调用 `ads.interstitial()` | 暂停后继续不插广告 |
 
 SDK 没加载或这次没有广告时，游戏直接继续。
 
 ## 提交
 
-上传 `release/cloudhold-gamepix.zip`。后台如果不收压缩包，就上传 `dist/index.html`。说明见 [GamePix SDK](https://partners.gamepix.com/sdk/doc/javascript)。
+1. 上传 `release/cloudhold-gamepix.zip`，确认 Build ready 生成了新的构建号。
+2. 通过 Download build 下载这一版 ZIP，运行 `npm run check:gamepix -- /path/to/downloaded-build.zip`。检查根目录入口、版本和 SDK，再逐字节比对本次构建。
+3. 在待发布版本预览里确认 LOADED 先于 GAME_START，测试暂停恢复、声音开关以及模拟广告。确认审核后版本已显示 live。
+4. 事件约定见 [GamePix SDK](https://partners.gamepix.com/sdk/doc/javascript)。

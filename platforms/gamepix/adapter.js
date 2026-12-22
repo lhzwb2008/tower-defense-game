@@ -3,9 +3,14 @@
 // which is how GamePix syncs saves. The game stays playable when the SDK is missing.
 // SDK reference: https://partners.gamepix.com/sdk/doc/javascript
 const sdk = () => (typeof window !== 'undefined' ? window.GamePix : undefined);
-let forceMute = false;
+// Pause and audio commands are independent. Neither should change the saved preference.
+let playerPaused = false;
+let playerMuted = false;
 let held = false;
 let adOn = null;
+let ready = false;
+let started = false;
+let pendingStart = false;
 
 function apply() {
   const app = window.__app;
@@ -14,22 +19,42 @@ function apply() {
   if (app.ui) app.ui.muteState(app.soundOff());
 }
 
+function setPlayerMuted(value) {
+  // The v3 player can call both the public listener and the legacy alias.
+  if (playerMuted === value) return;
+  playerMuted = value;
+  apply();
+}
+const onSoundOff = () => setPlayerMuted(true);
+const onSoundOn = () => setPlayerMuted(false);
+
 function onPause() {
-  forceMute = true;
+  playerPaused = true;
   apply();
   try { adOn && adOn(); } catch (e) { console.warn('[gamepix] pause', e); }
   const app = window.__app;
   if (!app || app.inBreak || !app.game || app.game.demo || app.paused) return;
-  held = true;
   app.pause();
+  held = !!app.paused;
 }
 
 function onResume() {
-  forceMute = false;
+  playerPaused = false;
   apply();
   const app = window.__app;
   if (held && app && !app.inBreak) app.resume();
   held = false;
+}
+
+// GamePix counts one start per session. If input beats the Player acknowledgement,
+// remember it without blocking rendering, controls or the local save.
+function reportStart() {
+  const g = sdk();
+  if (!ready || started || !pendingStart || typeof g?.lifecycle?.gameStart !== 'function') return;
+  try {
+    g.lifecycle.gameStart();
+    started = true;
+  } catch (e) { console.warn('[gamepix] gameStart', e); }
 }
 
 function keepPageStill() {
@@ -43,12 +68,12 @@ export const platform = {
   features: {
     cloud: false, // progress stays in localStorage; the SDK syncs it with the GamePix player
     fullscreen: false,
-    quickStart: false, // welcome menu first; the Christmas challenge is the highlighted way in
+    quickStart: false, // main menu with story progress and Daily Defense
     debugParams: false,
     ads: true,
     adOnResume: false,
   },
-  forcedMute() { return forceMute; },
+  forcedMute() { return playerPaused || playerMuted; },
   async init() {
     keepPageStill();
     const g = sdk();
@@ -57,7 +82,12 @@ export const platform = {
       if (g.events && typeof g.events.on === 'function') {
         g.events.on('pause', onPause);
         g.events.on('resume', onResume);
+        g.events.on('soundOff', onSoundOff);
+        g.events.on('soundOn', onSoundOn);
       }
+      // Older GamePix players still check these slots before dispatching sound.
+      g.soundOff = onSoundOff;
+      g.soundOn = onSoundOn;
     } catch (e) { console.warn('[gamepix] events', e); }
     let lang;
     try { lang = typeof g.lang === 'function' ? g.lang() : undefined; } catch (e) { console.warn('[gamepix] lang', e); }
@@ -69,26 +99,26 @@ export const platform = {
     if (!g?.lifecycle || typeof g.lifecycle.loading !== 'function') return;
     try { g.lifecycle.loading(percent); } catch { /* ignore */ }
   },
-  loadingFinished() {
+  async loadingFinished() {
     const g = sdk();
     if (!g?.lifecycle) return;
-    try { g.lifecycle.loading(100); } catch { /* ignore */ }
+    // The last boot step in src/main.js has already reported 100%.
     try {
-      const done = g.lifecycle.loaded();
-      if (done && typeof done.then === 'function') done.catch((e) => console.warn('[gamepix] loaded', e));
+      await g.lifecycle.loaded();
+      ready = true;
+      reportStart();
     } catch (e) { console.warn('[gamepix] loaded', e); }
   },
   // gameStart is once per session, the first time someone is actually playing
   gameplayStart() {
-    const g = sdk();
-    if (!g?.lifecycle || typeof g.lifecycle.gameStart !== 'function') return;
-    try { g.lifecycle.gameStart(); } catch (e) { console.warn('[gamepix] gameStart', e); }
+    pendingStart = true;
+    reportStart();
   },
   gameplayStop() {},
   // The SDK pauses (and then resumes) around the ad. onAd runs from that pause, only when an ad starts.
   async commercialBreak(onAd) {
     const g = sdk();
-    if (!g?.ads || typeof g.ads.interstitial !== 'function') return;
+    if (!ready || !g?.ads || typeof g.ads.interstitial !== 'function') return;
     adOn = onAd;
     try { await g.ads.interstitial(); } catch (e) { console.warn('[gamepix] interstitial', e); } finally { adOn = null; }
   },
