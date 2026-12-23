@@ -16,6 +16,7 @@
     "build:crazygames": "node build.mjs --platform crazygames",
     "build:gamepix": "node build.mjs --platform gamepix && npm run check:gamepix",
     "check:gamepix": "node tools/check-gamepix.mjs",
+    "e2e:playgama:storage": "node tools/e2e-playgama-storage.mjs",
     "build:playgama": "node build.mjs --platform playgama",
     "serve": "node dist/server.mjs --static dist",
     "sim": "node tools/sim-test.mjs",

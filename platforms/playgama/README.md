@@ -16,6 +16,7 @@ platforms/playgama/
 
 ```sh
 npm run build:playgama
+npm run e2e:playgama:storage  # 用公开 SDK 和独立页面复查 ZIP 中的存档，需联网
 npm run e2e:playgama
 ```
 
@@ -23,7 +24,7 @@ npm run e2e:playgama
 
 | 项目 | Playgama 版 | 依据 |
 |---|---|---|
-| 存档 | 启动时 `storage.get`，变更后 `storage.set`。游戏代码仍调用 localStorage，这两个键被转到 Bridge | 审核要求不要把进度只存在 localStorage |
+| 存档 | 启动时 `storage.get`，变更后 `storage.set`。只在编译游戏代码时注入存档接口，保留浏览器原生存储供 SDK 使用 | 审核要求不要把进度只存在 localStorage |
 | 云登录 | 关闭 | 不使用自己的账号服务器 |
 | 全屏按钮 | 隐藏 | 页面自带全屏 |
 | 首次打开 | 主菜单首先提供主线续玩、每日守岛，另有圣诞挑战 | 先看开机和选关，再发 `game_ready` |

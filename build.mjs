@@ -36,6 +36,8 @@ const res = await esbuild.build({
   write: false,
   legalComments: 'eof', // keeps the three.js MIT notice in the shipped file
   define: { 'process.env.NODE_ENV': '"production"', __AUDIO_WORKER__: JSON.stringify(worker.outputFiles[0].text) },
+  // Keep app save calls scoped to Bridge without patching the SDK's Storage API.
+  inject: plat === 'playgama' ? [path.join(pdir, 'storage.js')] : [],
   plugins: plat ? [platformPlugin] : [],
   logLevel: 'warning',
 });
