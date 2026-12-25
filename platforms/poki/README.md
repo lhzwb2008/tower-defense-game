@@ -45,7 +45,7 @@ SDK 事件的时机（`src/main.js` 的 `trackPlay` / `adBreak`）：
 4. 看完 10 段录屏后，上传缩略图 `submission/thumbnail.png`，跑玩家匹配测试（Player fit test）。合格线：平均游玩 3 分钟以上，25% 以上的玩家玩超过 3 分钟。
 5. 达标后跑真实页面测试（Web fit test，约 7 天），目标转化率 65% 以上、平均游玩 5 分钟以上，然后申请终审。
 
-**测试期间不要把游戏发到其他网页游戏平台**，否则 Poki 只会给一次性买断费，不给长期分成。
+Cloudhold 已在自有网站、CrazyGames、GamePix 和 Playgama 发布。申请时如实填写既有发行记录。若收到独占或买断提议，交由开发者确认条款。
 
 ## 还需要你处理的
 
