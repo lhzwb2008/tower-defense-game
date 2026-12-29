@@ -22,13 +22,13 @@ const t0 = Date.now();
 const platformPlugin = {
   name: 'platform',
   setup(b) {
-    b.onResolve({ filter: /^\.\/platform\.js$/ }, (args) => (args.importer === path.resolve('src/main.js') ? { path: path.join(pdir, 'adapter.js') } : undefined));
+    b.onResolve({ filter: /^\.\/platform\.js$/ }, (args) => (['main.js', 'launch.js'].some(f => args.importer === path.resolve('src', f)) ? { path: path.join(pdir, 'adapter.js') } : undefined));
   },
 };
 // audio synthesis worker, inlined as a string and started from a Blob URL at runtime
 const worker = await esbuild.build({ entryPoints: ['src/audio/worker.js'], bundle: true, format: 'iife', minify: !dev, write: false, target: ['es2020', 'safari15'], logLevel: 'warning' });
 const res = await esbuild.build({
-  entryPoints: ['src/main.js'],
+  entryPoints: ['src/launch.js'],
   bundle: true,
   format: 'iife',
   minify: !dev,

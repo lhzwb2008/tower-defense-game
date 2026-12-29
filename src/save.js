@@ -26,19 +26,22 @@ const runs = (raw, unlocked) => {
 const keyOf = (user) => (user ? KEY + '@' + user.key : KEY);
 
 export class Save {
-  constructor() {
-    const dev = load(DEVICE) || {};
+  constructor({ temporary = false } = {}) {
+    this.temporary = temporary;
+    const dev = temporary ? {} : load(DEVICE) || {};
     // settings used to live inside the guest save
-    this.settings = { ...SETTINGS, ...(load(KEY)?.settings || {}), ...(dev.settings || {}) };
+    this.settings = { ...SETTINGS, ...(!temporary && load(KEY)?.settings || {}), ...(dev.settings || {}) };
     this.user = dev.user && typeof dev.user.key === 'string' && typeof dev.user.name === 'string' ? dev.user : null; // { key, name }
     this.lastName = typeof dev.lastName === 'string' ? dev.lastName : '';
-    const raw = load(keyOf(this.user));
+    const raw = temporary ? null : load(keyOf(this.user));
+    this.firstVisit = !raw && !this.user && !dev.lastName && !dev.settings;
     this.d = sanitize(raw);
     this.runs = runs(raw, this.d.unlocked);
     this.sig = JSON.stringify(this.d);
     this.onChange = null; // progress (not settings) changed; the cloud sync listens
   }
   write() {
+    if (this.temporary) { this.stored = false; return; }
     store(DEVICE, { user: this.user, lastName: this.lastName, settings: this.settings });
     this.stored = store(keyOf(this.user), { ...this.d, runs: this.runs });
     const sig = JSON.stringify(sanitize(this.d));

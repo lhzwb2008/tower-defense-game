@@ -20,6 +20,19 @@ const go = (s, target, pad) => {
   }
   for (let i = 0; i < 4 / DT; i++) s.step();
 };
+// A short dwell is reserved for the first tutorial arrow tower.
+for (const fast of [true,false]) {
+  const s = new Sim(applyDifficulty(LEVELS[0]));
+  const pad = s.pads.find(p => p.id === 'a'), start = s.gold;
+  Object.assign(s.builder,{ x:pad.x, z:pad.z, vx:0, vz:0 });
+  if (!fast) s.stats.built=1;
+  let elapsed=0;
+  while (!pad.tower && elapsed < 4) { s.step(); elapsed+=DT; }
+  assert(pad.tower);
+  assert.equal(start-s.gold,60);
+  assert(Math.abs(elapsed-(fast ? 0.9 : s.dwellTime)) < 2*DT);
+}
+console.log('PASS first build timing, regular dwell and full cost');
 let routes = 0;
 const problems = [];
 for (const map of maps) {

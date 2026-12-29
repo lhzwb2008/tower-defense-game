@@ -1,4 +1,5 @@
 // One level in play: fixed-step simulation + presentation (views, effects, sound, HUD, camera, tutorial).
+import { mark } from './milestones.js';
 import * as THREE from 'three';
 import { Sim, DT } from './core/sim.js';
 import { buildLayout } from './core/layout.js';
@@ -43,6 +44,7 @@ export class Game {
     this.sim = new Sim(L, { perks: L.daily ? {} : app.save.d.perks, layout: this.lay, seed: L.daily?.day ?? (Date.now() % 100000) + L.id });
     this.resumed = !!opts.checkpoint && restore(this.sim, opts.checkpoint);
     this.waiting = this.resumed;
+    this.opening = !!(opts.opening && L.tutorial && !this.resumed && !this.demo);
     const q = app.gfx.q;
     this.world = new World(app.gfx, this.lay, q, { portraits: app.ui?.portraits?.tower });
     this.world.buildShop(this.sim.shop);
@@ -96,7 +98,7 @@ export class Game {
     }
     app.ui.setupLevel(this.sim);
     if (opts.bot) this.bot = new Bot(this.sim, opts.bot);
-    if (this.resumed || L.daily) {
+    if (this.resumed || L.daily || (this.tut && document.documentElement.classList.contains('is-touch'))) {
       this.audio.music(this.track('calm'));
       this.endIntro();
     } else this.startIntro();
@@ -144,8 +146,16 @@ export class Game {
     this.ui.hint(null);
   }
   callWave() {
+    if (this.demo || this.paused || this.over || this.state !== 'play' || this.app.inBreak || this.sim.phase !== 'prep') return;
+    if (this.opening && this.sim.wave === 0 && !this.sim.stats.built) {
+      const pad = this.sim.pads.find(p => p.id === 'a');
+      this.walkTo(pad, pad);
+      return;
+    }
     this.wake();
-    if (this.sim.phase === 'prep') { this.sim.startWave(); this.handleEvents(); }
+    this.app.sawInput = true;
+    this.sim.startWave();
+    this.handleEvents();
   }
   walkTo(target, pad = null) {
     if (!target || this.demo || this.paused || this.over || this.state !== 'play' || this.bot || this.app.inBreak) return;
@@ -442,6 +452,7 @@ export class Game {
         }
         case 'mine': { const p = ev.pad; fx.mineCoin(p.x, 1.3, p.z); if (Math.hypot(p.x - this.rig.target.x, p.z - this.rig.target.z) < 12) this.sfx('mine', p.x, p.z, { vol: 0.5 }); break; }
         case 'build': {
+          if (!this.demo) mark('first-tower');
           const p = ev.pad;
           this.towers.set(p, fx, false);
           fx.dust(p.x, p.z);
@@ -479,6 +490,7 @@ export class Game {
           break;
         }
         case 'wave': {
+          if (!this.demo) mark('first-wave');
           const W = this.L.waves[ev.n - 1];
           const fresh = [...new Set(W.groups.map((g) => g.e))].filter((t) => this.news.enemies.includes(t) && !this.introduced?.has(t));
           this.introduced = this.introduced || new Set();
@@ -491,6 +503,7 @@ export class Game {
           break;
         }
         case 'waveClear': {
+          if (!this.demo) mark('first-clear');
           const cp = !this.demo && !this.bot && checkpoint(sim);
           const saved = cp && this.app.save.saveRun(cp);
           const lines = [ev.bonus && t('g.bonus', { n: ev.bonus }), cp && t(saved ? 'run.saved' : 'run.memory')];
@@ -583,8 +596,11 @@ export class Game {
     this.frame++;
     const zd = this.demo ? 0 : app.input.update();
     if (zd) rig.zoom = Math.max(0.7, Math.min(1.7, rig.zoom + zd));
-    if (this.waiting && !this.paused && (app.input.move.x || app.input.move.z)) this.wake();
-    const simDt = this.state === 'play' && !this.paused && !this.waiting ? dt : 0;
+    if (!this.demo && !this.paused && this.state === 'play' && !app.inBreak && (app.input.move.x || app.input.move.z)) {
+      this.wake();
+      app.sawInput = true;
+    }
+    const simDt = this.state === 'play' && !this.paused && !this.waiting && (!this.opening || app.sawInput) ? dt : 0;
     if (simDt > 0 && !sim.result) {
       if (this.bot) this.bot.update(simDt);
       else {
@@ -916,17 +932,20 @@ class Tutorial {
       case 2: text = t('tut.call'); if (this.t > 12) text = null; break;
       case 3:
         text = sim.coins.length ? t('tut.coins') : t('tut.auto');
-        if (this.t > 9) this.go(4);
+        if (this.t > (g.opening ? 5 : 9)) this.go(4);
         break;
       case 4: {
         const p = sim.pads.find((q) => q.id === 'b');
-        if (p.open && !p.tower && sim.gold >= 60) { target = p; text = t('tut.second'); }
+        if (p.open && !p.tower && sim.gold >= sim.padAction(p)?.cost) {
+          target = p;
+          text = t(g.walk?.pad === p ? 'tut.walking' : b.onPad === p ? 'tut.building' : 'tut.second');
+        }
         if (this.t > 20) this.go(5);
         break;
       }
       case 5: {
         const p = sim.pads.find((q) => q.id === 'a');
-        if (p.tower && p.tower.lv === 0) { target = p; text = t('tut.upgrade'); }
+        if (p.tower && p.tower.lv === 0 && sim.gold >= sim.padAction(p)?.cost) { target = p; text = t('tut.upgrade'); }
         if (this.t > 25) this.go(6);
         break;
       }

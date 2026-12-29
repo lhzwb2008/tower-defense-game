@@ -27,7 +27,7 @@ Try Daily Defense for a shorter fight. A different boss guards the island each d
 
 **Controls**
 
-Click or tap the gold arrow or a glowing pad to build. Select a tower to upgrade or repair it. You can also walk to a pad and stand still for three seconds.
+On mobile, tap the gold arrow or the build card for your first tower. The first wave follows automatically. Tap a glowing pad to build. Select a tower to upgrade or repair it. You can also walk to a pad and stand still for three seconds.
 
 Desktop
 Move with WASD, the arrow keys or a mouse drag. Enter or Space starts a wave. E buys an item and 1, 2 and 3 use items. Press X twice to demolish a tower. F changes speed, P or Esc pauses and M mutes. Zoom with the mouse wheel.
@@ -61,6 +61,8 @@ and in December the first level a new player gets is that snowy Christmas night,
 the Christmas challenge offered as soon as it is cleared. Swap back to the covers above after the holidays.
 
 ## Update notes (Submit new version)
+
+Cloudhold 1.2.0 — First-time mobile players can tap the gold arrow or the build card to send Tinker straight to the first tower. The first build finishes sooner and wave one follows automatically. Returning players keep their checkpoints, perks and Daily Defense progress. Startup now draws only the portraits needed on screen.
 
 Cloudhold 1.1.0 adds tap-to-build navigation and a shorter first tutorial, local checkpoints at cleared story waves, a three-wave Daily Defense with rotating bosses and permanent perk rewards, and compact portrait and landscape layouts. No interstitial before the first play of a session. Existing saves remain compatible.
 

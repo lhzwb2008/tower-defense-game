@@ -353,7 +353,9 @@ export class Sim {
       if (this.gold >= b.act.cost) {
         if (sp < 0.9) {
           if (b.dwell === 0) this.emit('dwellStart', { pad, kind: b.act.kind });
-          const T = b.act.kind === 'repair' ? REPAIR_DWELL : this.dwellTime;
+          // Only the tutorial's first build gets a shorter wait.
+          const first = this.L.tutorial && !this.wave && !this.stats.built && pad.id === 'a' && !pad.tower;
+          const T = b.act.kind === 'repair' ? REPAIR_DWELL : first ? Math.min(0.9, this.dwellTime) : this.dwellTime;
           b.dwell += (dt / T) * (haste ? HASTE.dwell : 1);
           if (b.dwell >= 1) { this.doAction(pad, b.act); b.dwell = 0; b.lock = pad; b.act = null; }
         }

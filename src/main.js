@@ -1,5 +1,6 @@
 // App bootstrap: boot sequence, menu (with a bot-played demo level behind it), level flow, settings, fullscreen,
 // and the platform hooks (gameplay events, ad breaks) that portal builds plug into via ./platform.js.
+import { mark } from './milestones.js';
 import { Gfx, detectQuality, QUALITY, isMobile } from './gfx/renderer.js';
 import { CameraRig } from './gfx/camera.js';
 import { U } from './gfx/materials.js';
@@ -40,20 +41,15 @@ function fatal(msg) {
 }
 
 class App {
-  async boot() {
+  async boot(pinfo, timedOut) {
     this.platform = platform;
     const bootText = () => {
       const logo = document.querySelectorAll('.boot-logo span');
       if (logo.length === 2) { logo[0].textContent = t('logo.1'); logo[1].textContent = t('logo.2'); }
       if (bootMsg) bootMsg.textContent = t('boot.0');
     };
-    // URL or the browser while the SDK answers. Init runs before Save: Playgama has to install its
-    // storage first, and a portal locale is only known after init.
-    setLang(pickLang({ url: params.get('lang') }));
-    bootText();
-    // a platform SDK that never answers must not keep the game from starting
-    const pinfo = (await Promise.race([platform.init().catch(() => null), new Promise((r) => setTimeout(r, 6000))])) || {};
-    this.save = new Save();
+    this.save = new Save({ temporary: timedOut && platform.name === 'gamepix' });
+    mark('save-read');
     this.season = season(params.get('season'));
     const s = this.save.settings;
     setLang(pickLang({ url: params.get('lang'), saved: s.lang, platform: pinfo.lang }));
@@ -69,8 +65,8 @@ class App {
     this.audio = new AudioSys();
     this.audio.setVolume(s.music, s.sfx);
     this.applyMute();
-    this.audio.ensure();
-    const audioDone = this.audio.generate((p) => { this.audioP = p; });
+    const prepareAudio = () => this.audio.generate(p => { this.audioP = p; });
+    mark('renderer');
     await step(t('boot.2'), 0.3);
     const ui = (this.ui = new UI(document.getElementById('ui'), this));
     ui.portraits = renderPortraits(this.gfx.renderer);
@@ -103,10 +99,7 @@ class App {
     this.input.bind('Escape', () => this.togglePause());
     this.input.bind('KeyF', () => this.game && !this.paused && this.toggleSpeed());
     this.input.bind('KeyM', () => this.toggleMute());
-    // gameplayStart waits for the player's first input in a level (see trackPlay)
-    const saw = () => { this.sawInput = true; };
-    window.addEventListener('pointerdown', saw, { capture: true });
-    window.addEventListener('keydown', saw, { capture: true });
+    // Start only on a game action. Menu taps, mute and pause don't count.
     document.addEventListener('visibilitychange', () => {
       if (platform.features.pauseOnHide === false) return; // CrazyGames already stops the page when it loses focus
       if (document.hidden && this.game && !this.game.over && !this.paused) this.pause();
@@ -116,20 +109,25 @@ class App {
     document.addEventListener('fullscreenchange', fsChange);
     document.addEventListener('webkitfullscreenchange', fsChange);
     await step(t('boot.4'), 0.75);
-    if (params.get('waitAudio')) await audioDone;
+    if (params.get('waitAudio')) { this.audio.ensure(); await prepareAudio(); }
     // usually done by now; waiting a little lets the menu open with progress from other devices
     await Promise.race([synced, new Promise((r) => setTimeout(r, 1500))]);
     if (params.get('view') === 'models') { this.viewer = modelViewer(this.gfx, this.rig); }
     else if (params.get('level')) this.startLevel(+params.get('level'));
-    else if (platform.features.quickStart && !hasProgress(this.save.d) && !this.save.runFor()) this.startLevel(1); // first visit: straight into play
+    else if (this.save.firstVisit && !timedOut && document.documentElement.classList.contains('is-touch') &&
+             !this.save.runFor() && !hasProgress(this.save.d)) this.startLevel(1, this.save.diff, { opening: true });
     else this.menu();
     await step(t('boot.5'), 1);
     this.last = performance.now();
-    requestAnimationFrame((t) => this.frame(t));
-    setTimeout(() => document.getElementById('boot').classList.add('done'), 120);
-    window.__ready = true;
     window.__app = this;
-    platform.loadingFinished();
+    this.frame(this.last);
+    if (this._errShown) throw Error('Unable to draw the first frame');
+    document.getElementById('boot').classList.add('done');
+    window.__ready = true;
+    if (!params.get('waitAudio')) requestAnimationFrame(() => {
+      this.audio.ensure();
+      prepareAudio().catch(e => console.warn('[audio]', e));
+    });
   }
 
   // ---------------------------------------------------------------- flow
@@ -140,6 +138,7 @@ class App {
     this.gfx.grade.uHurt.value = 0;
   }
   menu() {
+    mark('menu');
     this.clearGame();
     const k = Math.min(LEVELS.length, Math.max(1, this.save.d.unlocked)) - 1;
     const L = dress(LEVELS[k], this.season);
@@ -162,6 +161,7 @@ class App {
     this.input.reset();
     this.applyGrade(L.theme);
     this.game = new Game(this, L, { ...options, bot: params.get('bot') ? (params.get('bot') === 'casual' ? 'casual' : 'good') : null });
+    mark('level');
     this.levelId = id;
     this.levelDiff = diff;
     if (params.get('speed')) this.game.speed = +params.get('speed');
@@ -184,7 +184,7 @@ class App {
     this.play(this.levelId || this.game?.L.id || 1, this.levelDiff);
   }
   quit() { this.menu(); }
-  callWave() { if (this.game && !this.game.demo) this.game.callWave(); }
+  callWave() { if (this.game && !this.game.demo && !this.paused && !this.inBreak && this.game.state === 'play') this.game.callWave(); }
   toggleSpeed() { if (this.game && !this.game.demo) this.game.toggleSpeed(); }
   useItem(i) { if (this.game && !this.game.demo && !this.paused) this.game.useItem(i); }
   shopNow() { if (this.game && !this.game.demo && !this.paused) this.game.shopNow(); }
@@ -210,15 +210,20 @@ class App {
 
   // ---------------------------------------------------------------- platform: gameplay events, ad breaks
   // Called every frame: tells the platform when real play starts and stops. Playing = a level (not the menu demo)
-  // in progress, not paused, not over, no ad showing, page visible, and the player has touched a key or the
-  // screen since the level started. Only changes are reported, so start/stop never repeat.
+  // in progress, not paused, not over, no ad showing, page visible, and the player has issued a movement
+  // or gameplay command since the level started. Only changes are reported, so start/stop never repeat.
   trackPlay() {
     const g = this.game;
     const on = !!(g && !g.demo && !g.waiting && g.state === 'play' && !this.paused && !g.over && !this.inBreak && this.sawInput
       && (platform.features.pauseOnHide === false || !document.hidden));
     if (on === !!this.playing) return;
     this.playing = on;
-    if (on) { this.hadPlay = true; platform.gameplayStart(); } else platform.gameplayStop();
+    if (on) {
+      if (g.opening && !this.hadPlay) this.save.write();
+      mark('play');
+      this.hadPlay = true;
+      platform.gameplayStart();
+    } else platform.gameplayStop();
   }
   // a natural break: the platform may show an ad. Audio is muted and input frozen while it runs.
   async adBreak() {
@@ -354,4 +359,4 @@ class App {
   }
 }
 
-new App().boot().catch((e) => { fatal(e && e.message ? e.message : String(e)); console.error(e); });
+export const start = (info, timedOut) => new App().boot(info, timedOut);

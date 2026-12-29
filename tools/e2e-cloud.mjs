@@ -36,6 +36,7 @@ async function device(viewport) {
     const st = await page.evaluate(() => ({ boot: document.getElementById('boot-msg')?.textContent, fatal: document.getElementById('fatal')?.textContent, errors: window.__errors }));
     throw new Error(`game did not start at ${viewport.width}x${viewport.height}: ${JSON.stringify(st)} ${JSON.stringify(page.errs)}`);
   });
+  if (await page.$('.hud [data-a=first-menu]:not(.hidden)')) await page.tap('.hud [data-a=first-menu]');
   await sleep(900);
   return page;
 }
@@ -57,7 +58,7 @@ try {
   const A = await device({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const sign = await A.evaluate(() => { const s = document.querySelector('.menu:not(.out) .sign'); return s && getComputedStyle(s).display !== 'none' && s.textContent; });
   check('menu shows the design by wenbo signature', sign === 'design by wenbo', String(sign));
-  check('guest sees the login chip', (await chip(A))?.text === '登录 · 保存进度', JSON.stringify(await chip(A)));
+  check('guest sees the login chip', (await chip(A))?.text === '登录存档', JSON.stringify(await chip(A)));
   await A.evaluate(() => { __app.save.finish(1, 3, 10, 'easy'); __app.ui.menu(__app.save); });
   await sleep(400); // the old menu fades out for 260 ms
   await A.tap('.menu:not(.out) .acct');
@@ -138,7 +139,7 @@ try {
   await A.waitForSelector('.menu:not(.out) .acct', { timeout: 10000 });
   await sleep(300);
   const out = await A.evaluate(() => ({ chip: document.querySelector('.menu:not(.out) .acct').textContent.trim(), stars: __app.save.totalStars(), user: __app.save.user }));
-  check('logout returns to an empty guest', out.chip === '登录 · 保存进度' && out.stars === 0 && out.user === null, JSON.stringify(out));
+  check('logout returns to an empty guest', out.chip === '登录存档' && out.stars === 0 && out.user === null, JSON.stringify(out));
   await login(A, 'FlipWenbo', true);
   check('logging in again restores everything', await A.evaluate(() => __app.save.totalStars() === 11 && __app.save.dailyBest(20808)?.lives === 12 && __app.save.perkRank('speed') === 1));
 

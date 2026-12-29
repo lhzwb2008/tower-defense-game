@@ -93,10 +93,10 @@ check('no fullscreen buttons of our own', boot.fullVisible === 0, String(boot.fu
 check('no gameplayStart before the first input', !ev.includes('gameplayStart'), JSON.stringify(ev));
 
 await A.page.click('[data-a=play]');
-await sleep(900);
+await A.page.waitForSelector('.intro .ititle');
 const entered = await A.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, intro: document.querySelector('.intro .ititle')?.textContent || '' }));
 check('Play opens level 1 with its intro', entered.level === 1 && entered.demo === false && /Level 1/.test(entered.intro), JSON.stringify(entered));
-// the next click dismisses the level intro and counts as the first input
+// Dismiss the intro, then move the builder to start gameplay.
 await A.page.mouse.click(640, 400);
 await sleep(600);
 await A.page.keyboard.down('KeyD'); await sleep(500); await A.page.keyboard.up('KeyD');
@@ -144,7 +144,10 @@ const lv2 = await A.page.evaluate(() => __app.game?.L.id);
 ev = await events(A.page);
 check('next level: ad break first, then level 2', JSON.stringify(ev.slice(n0, n0 + 2)) === '["commercialBreak","commercialBreakDone"]' && lv2 === 2, JSON.stringify({ ev: ev.slice(n0), lv2 }));
 await A.page.mouse.click(640, 400);
-await sleep(600);
+await A.page.waitForFunction(() => __app.game.state === 'play');
+check('intro dismissal is not a gameplay command', !(await events(A.page)).slice(n0).includes('gameplayStart'));
+await A.page.keyboard.press('KeyD');
+await A.page.waitForFunction(() => __app.playing);
 ev = await events(A.page);
 check('gameplayStart again after the first input in level 2', ev[ev.length - 1] === 'gameplayStart', JSON.stringify(ev.slice(n0)));
 

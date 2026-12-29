@@ -4,7 +4,7 @@
 
 ```
 platforms/crazygames/
-  adapter.js        接 CrazyGames SDK v3：关云存档和全屏按钮、首次打开停在欢迎主页、
+  adapter.js        接 CrazyGames SDK v3：关云存档和全屏按钮、手机新玩家从第一块石台开始、
                     关卡之间请求 midgame 广告、跟随平台静音和语言
   head.html         构建时插入 <head> 的 SDK 脚本
   submission/       提交文案（listing.md）。封面和预览视频也放这里
@@ -28,7 +28,7 @@ npm run build && npm run assets:crazygames   # 重新生成 submission/ 里的�
 |---|---|---|---|
 | 云存档 | 用户名登录 + 自己的服务器 | 关闭，只存本地 | Basic Launch 不允许外部登录 |
 | 全屏按钮 | 有 | 隐藏 | 平台自带全屏，游戏里再做一个会冲突 |
-| 首次打开 | 主菜单 | 主菜单首先提供主线续玩、每日守岛，另有圣诞挑战 | 先看开机和选关，玩家自己点进去 |
+| 首次打开 | 手机新玩家直达石台 | 新玩家用手机或平板进入建塔教学，桌面和回访玩家进入主菜单 | 静音、暂停和跳过介绍不计为开玩 |
 | 调试参数 | 有 | 忽略 | 不要把开发工具带上线 |
 | 语言 | 浏览器语言 | SDK 的 `locale`，没有就用英语 | 平台要求按系统语言 |
 | 静音 | 游戏内按钮 | 平台的 `muteAudio` 优先，游戏内按钮关不掉 | Full Launch 硬性要求 |
@@ -39,7 +39,7 @@ npm run build && npm run assets:crazygames   # 重新生成 submission/ 里的�
 SDK 事件的时机（`src/main.js`）：
 
 - `loadingStart()` / `loadingStop()`：SDK 初始化完成后、画面出来时。
-- `gameplayStart()`：关卡里玩家第一次按键或点击后才发。
+- `gameplayStart()`：关卡里首次移动、指定建造目标或主动开波后才发。
 - `gameplayStop()`：暂停、关卡结束、回主菜单时发。切到别的标签页不发。
 - `requestAd('midgame')`：只有广告真的开始播（`adStarted`）才静音、暂停。没广告、冷却中、Basic Launch 关掉广告时走 `adError`，游戏立刻继续。
 

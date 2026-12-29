@@ -30,7 +30,9 @@ async function visit(w, h, i) {
   });
   const wait = f => p.waitForFunction(f, { timeout: 18000 });
   const ready = async () => {
-    await wait(() => window.__ready && __app.ui.screen?.classList.contains('menu'));
+    await wait(() => window.__ready);
+    if (await p.$('.hud [data-a="first-menu"]:not(.hidden)')) await p.tap('[data-a="first-menu"]');
+    await wait(() => __app.ui.screen?.classList.contains('menu'));
     await sleep(720);
   };
   const click = async selector => {

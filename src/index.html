@@ -1,9 +1,9 @@
 <!doctype html>
 <!-- 云屿守望 · Cloudhold © 2026 wenbo. All rights reserved. No copying, hosting or redistribution without written permission. -->
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="game-build" content="cloudhold-1.1.0">
+<meta name="game-build" content="cloudhold-1.2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#10172a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,9 +24,9 @@
 <div id="app">
   <canvas id="view"></canvas>
   <div id="ui"></div>
-  <div id="boot">
-    <div class="boot-logo"><span>云屿</span><span>守望</span></div>
-    <div class="boot-sub" id="boot-msg">正在搭建脚手架…</div>
+  <div id="boot" role="status">
+    <div class="boot-logo"><span data-zh="云屿">Cloud</span><span data-zh="守望">hold</span></div>
+    <div class="boot-sub" id="boot-msg" data-zh="正在准备岛屿…">Preparing the island…</div>
     <div class="boot-bar"><i id="boot-fill"></i></div>
   </div>
 </div>

@@ -68,7 +68,6 @@ export const platform = {
   features: {
     cloud: false, // progress stays in localStorage; the SDK syncs it with the GamePix player
     fullscreen: false,
-    quickStart: false, // main menu with story progress and Daily Defense
     debugParams: false,
     ads: true,
     adOnResume: false,

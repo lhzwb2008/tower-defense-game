@@ -25,7 +25,6 @@ export const platform = {
   features: {
     cloud: false, // Poki blocks external requests; progress stays in localStorage
     fullscreen: false, // the Poki page has its own fullscreen button
-    quickStart: false, // welcome menu first; the Christmas challenge is the highlighted way in
     debugParams: false, // "remove all development tools" (?bot=, ?level=, ?view=models ...)
     ads: true,
   },

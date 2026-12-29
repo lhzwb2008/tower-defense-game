@@ -4,7 +4,6 @@
 // SDK reference: https://docs.crazygames.com/sdk/intro/
 const sdk = () => (typeof window !== 'undefined' && window.CrazyGames ? window.CrazyGames.SDK : undefined);
 let ready = false;
-let booted = false;
 let forceMute = false;
 
 function call(name) {
@@ -40,7 +39,6 @@ export const platform = {
   features: {
     cloud: false, // no external login; progress stays in localStorage until a Full Launch cloud save
     fullscreen: false, // CrazyGames provides fullscreen
-    quickStart: false, // welcome menu first; the Christmas challenge is the highlighted way in
     debugParams: false,
     ads: true, // midgame between levels; Basic Launch answers with adsDisabled and the game continues
     adOnResume: false, // a pause menu is not a level break
@@ -59,7 +57,7 @@ export const platform = {
     if (game) {
       syncMute(game.settings);
       if (typeof game.addSettingsChangeListener === 'function') game.addSettingsChangeListener(syncMute);
-      call(booted ? 'loadingStop' : 'loadingStart');
+      call('loadingStart');
     }
     let lang, device;
     try {
@@ -70,7 +68,6 @@ export const platform = {
     return { lang, device };
   },
   loadingFinished() {
-    booted = true;
     call('loadingStop');
   },
   gameplayStart() { call('gameplayStart'); },

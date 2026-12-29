@@ -4,7 +4,7 @@
 
 ```
 platforms/poki/
-  adapter.js        Poki 定制逻辑：接 Poki SDK、关掉云存档和全屏按钮、首次打开停在欢迎主页、关掉调试参数
+  adapter.js        Poki 定制逻辑：接 Poki SDK、关掉云存档和全屏按钮、手机新玩家从第一块石台开始、关掉调试参数
   head.html         构建时插入 <head> 的 Poki SDK 脚本
   submission/       提交材料：缩略图、截图、表单和商店页文案（listing.md）
   dist/             构建出的 index.html（自动生成，不进 git）
@@ -25,14 +25,14 @@ npm run build && node tools/poki-assets.mjs   # 重新生成 submission/ 里的�
 |---|---|---|---|
 | 云存档 | 用户名登录 + 自己的服务器 | 关闭，只存本地 | Poki 禁止外部请求 |
 | 全屏按钮 | 有 | 隐藏 | Poki 页面自带全屏 |
-| 首次打开 | 主菜单 | 主菜单首先提供主线续玩、每日守岛，另有圣诞挑战 | 先看开机和选关，玩家自己点进去 |
+| 首次打开 | 手机新玩家直达石台 | 新玩家用手机或平板进入建塔教学，桌面和回访玩家进入主菜单 | 静音、暂停和跳过介绍不计为开玩 |
 | 调试参数 `?level=` `?bot=` `?view=models` | 有 | 忽略 | Poki 要求去掉开发工具 |
 | 广告 | 无 | 继续游戏前调用 `commercialBreak()`，播放时静音、禁用输入 | Poki SDK 要求 |
 | 鼠标滚轮 | 缩放镜头 | 缩放镜头，并且不让外层 Poki 页面滚动 | Poki 要求不影响外层页面 |
 
 SDK 事件的时机（`src/main.js` 的 `trackPlay` / `adBreak`）：
 
-- `gameplayStart()`：关卡里玩家第一次按键或点击后才发，不在加载时发。
+- `gameplayStart()`：关卡里首次移动、指定建造目标或主动开波后才发，不在加载时发。
 - `gameplayStop()`：暂停、关卡结束、回主菜单、切到后台时发。两种事件不会连续重复。
 - `commercialBreak()`：本次进入实际玩过之后，从暂停回到游戏、点「下一关 / 再来一次 / 重新开始」、从菜单开始关卡时发。回主菜单不发。
 - 广告拦截器屏蔽了 SDK 时，所有调用自动跳过，游戏照常能玩。

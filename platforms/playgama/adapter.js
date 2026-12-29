@@ -45,7 +45,6 @@ export const platform = {
   features: {
     cloud: false,
     fullscreen: false,
-    quickStart: false, // welcome menu first; the Christmas challenge is the highlighted way in
     debugParams: false,
     ads: true,
     adOnResume: false, // the Bridge decides the gap between ads; unpausing is not a level break

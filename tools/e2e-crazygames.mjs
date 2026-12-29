@@ -91,7 +91,7 @@ check('desktop stays on keyboard hints even after a touch', !boot.touch && !touc
 check('no gameplayStart before the first input', !ev.includes('gameplayStart'), JSON.stringify(ev));
 
 await A.page.click('[data-a=play]');
-await sleep(900);
+await A.page.waitForSelector('.intro .ititle');
 const entered = await A.page.evaluate(() => ({ level: __app.game?.L.id, demo: __app.game?.demo, intro: document.querySelector('.intro .ititle')?.textContent || '' }));
 check('Play opens level 1 with its intro', entered.level === 1 && entered.demo === false && /Level 1/.test(entered.intro), JSON.stringify(entered));
 await A.page.mouse.click(640, 400);
@@ -169,7 +169,9 @@ await sleep(600);
 await B.page.click('[data-a=play]');
 await sleep(800);
 await B.page.mouse.click(640, 400);
-await sleep(400);
+await B.page.waitForFunction(() => __app.game.state === 'play');
+await B.page.keyboard.press('KeyD');
+await B.page.waitForFunction(() => __app.playing);
 await B.page.evaluate(() => { __app.game.sim.result = { win: true, stars: 3 }; });
 await B.page.waitForSelector('.scr.result.in', { timeout: 8000 });
 await B.page.click('.scr.result.in [data-a=next]');

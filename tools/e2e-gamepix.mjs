@@ -81,8 +81,10 @@ check('load progress reaches 100 once, then loaded', boot.ev.filter(e => e.start
 check('no requests outside the SDK', A.external.length === 0, JSON.stringify(A.external));
 await A.page.click('[data-a=play]');
 await sleep(900);
-await A.page.mouse.click(640, 400);
-await sleep(500);
+await A.page.waitForFunction(() => __app.game.state === 'play');
+check('no gameStart on intro or idle HUD', await A.page.evaluate(() => !__gp.includes('gameStart')));
+await A.page.click('.hud .marker:not(.hidden)');
+await A.page.waitForFunction(() => __app.playing && __app.game.sim.stats.built === 1);
 const started = await A.page.evaluate(() => __gp.filter((e) => e === 'gameStart').length);
 check('gameStart once the player acts', started === 1, String(started));
 const soundTest = await A.page.evaluate(() => {

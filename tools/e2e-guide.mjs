@@ -49,7 +49,7 @@ const remote = async (name) => { const r = await fetch(url + 'api/users/' + enco
 try {
   // ------------------------------------------------ portrait phone, level 1: where is the build spot?
   const A = await open(PORTRAIT, '?level=1');
-  await A.tap('.intro');
+  check('phone tutorial opens on the build spot without a second tap', await A.evaluate(() => __app.game.state === 'play' && !document.querySelector('.intro')));
   await sleep(300);
   const t1 = await A.evaluate(() => { const g = __app.game, p = g.sim.pads.find((q) => q.id === 'a'); return { spot: g.spot && { x: g.spot.x, z: g.spot.z }, pad: { x: p.x, z: p.z } }; });
   check('level 1 starts by flying the camera to the first build spot', t1.spot && t1.spot.x === t1.pad.x && t1.spot.z === t1.pad.z, JSON.stringify(t1));
@@ -85,6 +85,7 @@ try {
   // ------------------------------------------------ guest menu card, first visit
   for (const [n, vp] of [['desktop', DESKTOP], ['landscape phone', LANDSCAPE], ['568x320', SMALL], ['portrait', PORTRAIT]]) {
     const M = await open(vp);
+    if (vp.isMobile) await M.tap('.hud [data-a=first-menu]');
     await sleep(500);
     const o = await M.evaluate(() => {
       const m = document.querySelector('.menu:not(.out)'), c = m.querySelector('.invite.login'), r = (e) => e.getBoundingClientRect();

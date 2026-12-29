@@ -3,6 +3,7 @@ export class Input {
   constructor(el, stickEl) {
     this.el = el;
     this.keys = new Set();
+    this.taps = new Set();
     this.move = { x: 0, z: 0 };
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, active: false };
     this.pinch = null;
@@ -17,6 +18,8 @@ export class Input {
     on(window, 'keydown', (e) => {
       if (e.target instanceof HTMLInputElement && e.target.type === 'text') return; // typing a username, not playing
       if (e.repeat && !/^(Arrow|Key[WASD])/.test(e.code)) return;
+      // Preserve a brief direction tap even if keydown and keyup fall between frames.
+      if (this.enabled && !e.repeat && /^(?:Arrow(?:Left|Right|Up|Down)|Key[WASD])$/.test(e.code)) this.taps.add(e.code);
       this.keys.add(e.code);
       this.onAny && this.onAny();
       const h = this.handlers[e.code];
@@ -89,7 +92,7 @@ export class Input {
       if (tap) this.onTap?.(e.clientX, e.clientY);
     }
   }
-  reset() { this.pointers.clear(); this.pinch = null; this.release(); }
+  reset() { this.taps.clear(); this.pointers.clear(); this.pinch = null; this.release(); }
   release() {
     const s = this.stick;
     s.id = null; s.x = s.y = 0; s.active = false;
@@ -107,11 +110,12 @@ export class Input {
   }
   update() {
     let x = 0, z = 0;
-    const k = this.keys;
-    if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
-    if (k.has('KeyW') || k.has('ArrowUp')) z -= 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) z += 1;
+    const down = key => this.keys.has(key) || this.taps.has(key);
+    if (down('KeyA') || down('ArrowLeft')) x -= 1;
+    if (down('KeyD') || down('ArrowRight')) x += 1;
+    if (down('KeyW') || down('ArrowUp')) z -= 1;
+    if (down('KeyS') || down('ArrowDown')) z += 1;
+    this.taps.clear();
     if (this.stick.active) {
       const m = Math.hypot(this.stick.x, this.stick.y);
       if (m > 0.12) { const g = Math.min(1, (m - 0.12) / 0.7); x += (this.stick.x / m) * g; z += (this.stick.y / m) * g; }

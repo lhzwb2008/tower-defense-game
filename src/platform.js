@@ -3,7 +3,6 @@
 //
 //   features.cloud       username cloud saves (needs our own server, so portals turn it off)
 //   features.fullscreen  in-game fullscreen buttons (portals provide their own)
-//   features.quickStart  a first-time player goes straight into level 1 instead of the menu
 //   features.debugParams URL switches such as ?level=, ?bot=, ?view=models (developer tools)
 //   features.ads         commercialBreak() may show an ad (main.js then waits for it before play resumes)
 //   features.adOnResume  an ad break when leaving the pause menu (default on; CrazyGames only ads between levels)
@@ -16,7 +15,7 @@
 //   forcedMute()         the portal's mute switch; it wins over the in-game mute button
 export const platform = {
   name: 'web',
-  features: { cloud: true, fullscreen: true, quickStart: false, debugParams: true, ads: false },
+  features: { cloud: true, fullscreen: true, debugParams: true, ads: false },
   async init() { return {}; },
   loadingFinished() {},
   gameplayStart() {},

@@ -52,7 +52,13 @@ export class UI {
     const H = this.hudEl;
     H.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'guide' && this.focusTarget) {
+      if (a === 'first-menu' && this.app.game?.opening && !this.app.hadPlay) {
+        this.app.save.write();
+        this.app.menu();
+      } else if (a === 'first-build' && this.hudEl.classList.contains('first-build')) {
+        const p = this.buildTarget;
+        if (p?.open && !p.tower && this.sim.gold >= this.sim.padAction(p)?.cost) this.app.game.walkTo(p, p);
+      } else if (a === 'guide' && this.focusTarget) {
         const spot = this.focusTarget;
         this.app.game.walkTo(spot, this.sim.pads.includes(spot) ? spot : null);
       }
@@ -65,7 +71,7 @@ export class UI {
       else if (a === 'demolish') this.app.demolishNow();
       else if (a === 'item') this.app.useItem(+e.target.closest('[data-a]').dataset.i);
     });
-    H.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .minimap')) e.stopPropagation(); });
+    H.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .minimap, .first-build .hint')) e.stopPropagation(); });
     root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) app.sound('click'); });
     window.addEventListener('keydown', (e) => this.key(e), true);
   }
@@ -568,6 +574,7 @@ export class UI {
       </div>
       <div class="tc">
         <div class="wave"><i class="dchip hidden" data-r="dchip"></i><span data-r="waveTxt">${t('hud.prep')}</span><div class="preview" data-r="preview"></div><span class="cd" data-r="cd"></span></div>
+        <button class="btn first-menu hidden" data-r="firstMenu" data-a="first-menu">☰ ${t('tut.menu')}</button>
         <button class="btn call gold" data-a="call"><span data-r="callTxt">${t('hud.call')}</span><kbd>Enter</kbd></button>
         <div class="boss hidden" data-r="boss"><span data-r="bossName"></span><div class="bar"><i data-r="bossFill"></i></div></div>
       </div>
@@ -585,10 +592,11 @@ export class UI {
           <div class="cstats" data-r="cstats"></div>
           <div class="cbar"><i data-r="cfill"></i><span data-r="cmsg"></span></div>
         </div>
+        <button class="first-card hidden" data-a="first-build" data-r="firstCard" aria-label="${t('tut.buildFirst')}"></button>
         <button class="btn gold cbuy hidden" data-a="buy" data-r="cbuy"><span data-r="cbuyTxt"></span><kbd>E</kbd></button>
         <button class="btn cdemo hidden" data-a="demolish" data-r="cdemo"><span data-r="cdemoTxt"></span><kbd>X</kbd></button>
       </div>
-      <div class="hint hidden" data-r="hint"><i>${ICON.hand}</i><span data-r="hintTxt"></span></div>
+      <div class="hint hidden" data-r="hint" data-a="first-build"><i>${ICON.hand}</i><span data-r="hintTxt"></span></div>
       <button type="button" class="marker hidden" data-r="marker" data-a="guide" aria-label="${t('tut.go')}">${ICON.arrowDown}</button>
       <div class="tags" data-r="tags"></div>
       <div class="items hidden" data-r="items">${Array.from({ length: SHOP.slots }, (_, i) => `<button class="islot empty" data-a="item" data-i="${i}"><i></i><kbd>${i + 1}</kbd></button>`).join('')}</div>
@@ -723,7 +731,29 @@ export class UI {
       }).join('');
     }
     this.buffBar(sim);
-    const callable = prep && sim.wave < sim.waves;
+    const game = this.app.game;
+    const guide = !!(prep && sim.L.tutorial && !sim.wave && !sim.stats.built);
+    // The first and second suggested pads may be off camera on a phone.
+    const target = guide ? sim.pads.find(p => p.id === 'a') :
+      game?.tut?.step === 4 && this.focusTarget?.id === 'b' ? this.focusTarget : null;
+    this.buildTarget = target?.open && !target.tower && sim.gold >= sim.padAction(target)?.cost ? target : null;
+    const guided = !!this.buildTarget;
+    if (this.cache._guide !== guided) {
+      this.cache._guide = guided;
+      this.hudEl.classList.toggle('guided', guided);
+    }
+    const menu = !!(game?.opening && !this.app.hadPlay);
+    if (this.cache._firstMenu !== menu) {
+      this.cache._firstMenu = menu;
+      this.r.firstMenu.classList.toggle('hidden', !menu);
+    }
+    const first = guided && game.walk?.pad !== target && sim.builder.onPad !== target && !sim.builder.dwell;
+    if (this.cache._first !== first) {
+      this.cache._first = first;
+      this.hudEl.classList.toggle('first-build', first);
+      this.r.firstCard.classList.toggle('hidden', !first);
+    }
+    const callable = prep && sim.wave < sim.waves && !guide;
     if (this.cache._callVis !== callable) { this.cache._callVis = callable; this.hudEl.querySelector('.call').classList.toggle('hidden', !callable); }
     if (callable) this.set('callTxt', sim.wave === 0 ? t('hud.callFirst') : t('hud.callEarly', { g: Math.max(0, Math.floor(sim.prepT) * 2) }));
     // boss bar
@@ -777,7 +807,7 @@ export class UI {
     }
     if (b.shopCell) return this.shopCard();
     if (this.cache._card >= 2) { this.cache._card = null; this.cache._ckey = null; }
-    const pad = b.onPad || s.nearPad;
+    const pad = this.cache._first ? this.buildTarget : b.onPad || s.nearPad;
 
     const card = this.r.card;
     if (!pad) { if (this.cache._card !== 0) { this.cache._card = 0; card.classList.add('hidden'); } return; }
@@ -801,11 +831,19 @@ export class UI {
       else { msg = t('pad.standRepair'); cls = 'deny'; }
     } else if (!pad.open) { msg = pad.u != null ? (typeof pad.u === 'number' ? t('pad.unlockWave', { n: pad.u }) : t('pad.unlockAfter', { t: sim.pads.find((q) => q.id === pad.u)?.def.name })) : t('pad.locked'); cls = 'lock'; }
     else if (!act) { msg = def.kind === 'mine' ? t('pad.maxMine', { a: tw.store, b: def.levels[tw.lv].store }) : t('pad.maxed'); cls = 'max'; }
+    else if (sim.gold < act.cost && b.lock === pad) { msg = t('pad.poor', { n: act.cost - Math.floor(sim.gold) }); cls = 'deny'; }
     else if (b.onPad !== pad) { msg = tw ? t('pad.goUpgrade') : t('pad.goBuild'); }
     else if (b.lock === pad) { msg = t('pad.leave'); cls = 'lock'; }
     else if (b.blocked) { msg = t('pad.poor', { n: act.cost - Math.floor(sim.gold) }); cls = 'deny'; }
     else if (b.dwell > 0) { fill = b.dwell; msg = tw ? t('pad.upgrading') : t('pad.building'); cls = 'go'; }
     else { msg = Math.hypot(b.vx, b.vz) > 0.9 ? t('pad.still') : t('pad.ready'); }
+    if (this.cache._first) {
+      msg = t(pad.id === 'a' ? 'tut.buildFirst' : 'tut.buildSecond');
+      if (this.cache._buildLabel !== msg) {
+        this.cache._buildLabel = msg;
+        this.r.firstCard.setAttribute('aria-label', msg);
+      }
+    }
     if (def.kind === 'mine' && tw && act && !broken) msg += t('pad.stored', { a: tw.store, b: def.levels[tw.lv].store });
     this.set('cmsg', msg);
     this.r.cfill.style.transform = `scaleX(${fill.toFixed(3)})`;
